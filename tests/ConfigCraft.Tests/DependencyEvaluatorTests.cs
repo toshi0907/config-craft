@@ -237,6 +237,17 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 設定の定義と合わない依存関係を拒否する()
+        {
+            AssertThrows<ArgumentException>(
+                () => Create("", new DependencyRule("none", Equal("a", "1"), disables: true)));
+            AssertThrows<ArgumentException>(
+                () => Create("", new DependencyRule("a", Equal("none", "1"), disables: true)));
+            AssertThrows<ArgumentException>(
+                () => Create("", new DependencyRule("a", Equal("b", "1"), definition: new FlagDefinition("a"))));
+        }
+
+        [TestMethod]
         public void 誤った依存関係は作れない()
         {
             AssertThrows<ArgumentException>(() => new DependencyRule("a", Equal("a", "1")));
@@ -268,7 +279,7 @@ namespace ConfigCraft.Tests
             return new DependencyEvaluator(
                 new SettingDefinitions(definitions),
                 new DependencyRuleSet(rules),
-                ConfigDocument.Parse(values.Replace(",", ",\n") + ","));
+                ConfigDocument.Parse(values.Length == 0 ? "" : values.Replace(",", ",\n") + ","));
         }
 
         private static DependencyCondition Equal(string key, string value)

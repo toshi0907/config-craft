@@ -129,6 +129,24 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 自動設定の反映中に保存可否を調べても値が戻らない()
+        {
+            Create("", @"{""target"":""level"",""value"":4,""when"":{""key"":""tls"",""equals"":1}},
+                  {""target"":""size"",""value"":5,""when"":{""key"":""tls"",""equals"":1}}");
+            string savedSize = null;
+            _group.Find("level").ValueChanged += (sender, e) =>
+            {
+                Assert.IsTrue(_group.CanSave);
+                savedSize = _group.CreateDocument().Entries.Single(entry => entry.Key == "size").Value;
+            };
+
+            CheckTls(true);
+
+            Assert.AreEqual("5", savedSize);
+            Assert.AreEqual("5", _group.Find("size").Value);
+        }
+
+        [TestMethod]
         public void 入力中の文字の末尾の空白を消さない()
         {
             Create("", "");

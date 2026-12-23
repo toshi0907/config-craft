@@ -22,6 +22,7 @@ namespace ConfigCraft.Dependencies
         /// 設定ファイルの値で作成します。ファイルにない設定は初期値にします。
         /// この時点で条件を満たしていても、値の自動設定は行いません。
         /// </summary>
+        /// <exception cref="ArgumentException">依存関係が設定の定義と合いません。</exception>
         public DependencyEvaluator(
             SettingDefinitions definitions, DependencyRuleSet ruleSet, ConfigDocument document)
         {
@@ -36,6 +37,10 @@ namespace ConfigCraft.Dependencies
             if (document == null)
             {
                 throw new ArgumentNullException("document");
+            }
+            foreach (DependencyRule rule in ruleSet.Rules)
+            {
+                ThrowIfMismatched(rule, definitions);
             }
             _definitions = definitions;
             _ruleSet = ruleSet;
@@ -149,6 +154,24 @@ namespace ConfigCraft.Dependencies
                 }
             }
             return document;
+        }
+
+        private static void ThrowIfMismatched(DependencyRule rule, SettingDefinitions definitions)
+        {
+            foreach (string key in rule.Condition.ReferencedKeys.Concat(new[] { rule.TargetKey }))
+            {
+                if (definitions.Find(key) == null)
+                {
+                    throw new ArgumentException(
+                        string.Format("依存関係が、定義されていない設定「{0}」を使っています。", key), "ruleSet");
+                }
+            }
+            if (rule.Definition != null
+                && rule.Definition.GetType() != definitions.Find(rule.TargetKey).GetType())
+            {
+                throw new ArgumentException(
+                    string.Format("依存関係と定義で、設定「{0}」の種類が異なります。", rule.TargetKey), "ruleSet");
+            }
         }
 
         private void ThrowIfUndefined(string key)

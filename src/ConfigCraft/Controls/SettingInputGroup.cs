@@ -78,16 +78,19 @@ namespace ConfigCraft.Controls
 
         private void OnValueChanged(object sender, EventArgs e)
         {
-            // 自動設定などを Control に反映している間の変更は、評価済みなので無視する。
-            if (!_updating)
-            {
-                Update((SettingInput)sender);
-            }
+            Update((SettingInput)sender);
         }
 
         /// <param name="changed">値が変わった Control。特定の Control の変更によらない場合は null。</param>
         private void Update(SettingInput changed)
         {
+            // 評価した結果を Control に反映している間は、まだ反映していない古い表示を変更と見なさない。
+            // 反映中の ValueChanged のほか、その中で CanSave などを使った場合もここに来る。
+            if (_updating)
+            {
+                return;
+            }
+
             _updating = true;
             try
             {
