@@ -1,8 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Globalization;
 using System.Linq;
+using ConfigCraft.Config;
+using ConfigCraft.Definitions;
 
 namespace ConfigCraft.Dependencies
 {
@@ -15,47 +16,67 @@ namespace ConfigCraft.Dependencies
         public abstract IEnumerable<string> ReferencedKeys { get; }
 
         /// <summary>条件を満たすかどうかを返します。</summary>
-        /// <param name="getValue">キーから値を返す関数。値のない設定には空文字列を返します。</param>
+        /// <param name="getValue">キーから値を返す関数。無効な設定には空文字列を返します。</param>
         public abstract bool IsSatisfied(Func<string, string> getValue);
     }
 
     /// <summary>1つの設定の値と、決まった値との比べ方。</summary>
     public enum ComparisonOperator
     {
-        /// <summary>文字列として一致する。</summary>
+        /// <summary>一致する。</summary>
         Equal,
 
-        /// <summary>文字列として一致しない。</summary>
+        /// <summary>一致しない。</summary>
         NotEqual,
 
-        /// <summary>数値として、決まった値以上。</summary>
+        /// <summary>決まった値以上。</summary>
         AtLeast,
 
-        /// <summary>数値として、決まった値以下。</summary>
+        /// <summary>決まった値以下。</summary>
         AtMost
     }
 
-    /// <summary>1つの設定の値を、決まった値と比べる条件。</summary>
+    /// <summary>
+    /// 1つの設定の値を、決まった値と比べる条件。
+    /// 数字の設定は数として比べるため、「7」と「007」は一致します。
+    /// </summary>
     public sealed class ComparisonCondition : DependencyCondition
     {
+        private readonly bool _isNumber;
         private readonly decimal _number;
 
-        /// <exception cref="ArgumentException">数値の比較に、数値でない値が指定されています。</exception>
-        public ComparisonCondition(string key, ComparisonOperator comparison, string value)
+        /// <param name="definition">値を参照する設定の定義。</param>
+        /// <param name="comparison">比べ方。</param>
+        /// <param name="value">比べる相手の値。</param>
+        /// <exception cref="ArgumentException">設定の種類に合わない比べ方か値です。</exception>
+        public ComparisonCondition(SettingDefinition definition, ComparisonOperator comparison, string value)
         {
-            if (key == null)
+            if (definition == null)
             {
-                throw new ArgumentNullException("key");
+                throw new ArgumentNullException("definition");
             }
-            if (value == null)
+            value = EntryLine.NormalizeValue(value);
+
+            _isNumber = definition is NumberDefinition;
+            if (_isNumber && !NumberDefinition.TryParse(value, out _number))
             {
-                throw new ArgumentNullException("value");
+                throw new ArgumentException(
+                    string.Format("「{0}」と比べる値「{1}」は数字ではありません。", definition.Key, value));
             }
-            if (IsNumeric(comparison) && !TryParseNumber(value, out _number))
+            if (!_isNumber && (comparison == ComparisonOperator.AtLeast || comparison == ComparisonOperator.AtMost))
             {
-                throw new ArgumentException("数値ではない値「" + value + "」とは大小を比べられません。", "value");
+                throw new ArgumentException(
+                    string.Format("「{0}」は数字の設定ではないため、大小を比べられません。", definition.Key));
             }
-            Key = key;
+            if (definition is FlagDefinition)
+            {
+                string error = definition.Validate(value);
+                if (error != null)
+                {
+                    throw new ArgumentException(string.Format("「{0}」と比べる値: {1}", definition.Key, error));
+                }
+            }
+            Key = definition.Key;
             Comparison = comparison;
             Value = value;
         }
@@ -73,35 +94,30 @@ namespace ConfigCraft.Dependencies
             get { return new[] { Key }; }
         }
 
-        /// <remarks>大小の比較では、設定の値が空や数値以外なら満たさないものとします。</remarks>
+        /// <remarks>数字の設定の値が空や数字以外なら、どの値とも一致せず、大小の条件も満たしません。</remarks>
         public override bool IsSatisfied(Func<string, string> getValue)
         {
             string actual = getValue(Key);
-            decimal number;
+            decimal number = 0;
+            bool isComparable = !_isNumber || NumberDefinition.TryParse(actual, out number);
             switch (Comparison)
             {
                 case ComparisonOperator.Equal:
-                    return actual == Value;
+                    return isComparable && IsEqual(actual, number);
                 case ComparisonOperator.NotEqual:
-                    return actual != Value;
+                    return !(isComparable && IsEqual(actual, number));
                 case ComparisonOperator.AtLeast:
-                    return TryParseNumber(actual, out number) && number >= _number;
+                    return isComparable && number >= _number;
                 case ComparisonOperator.AtMost:
-                    return TryParseNumber(actual, out number) && number <= _number;
+                    return isComparable && number <= _number;
                 default:
-                    throw new InvalidOperationException("未対応の比較方法です: " + Comparison);
+                    throw new InvalidOperationException("未対応の比べ方です: " + Comparison);
             }
         }
 
-        private static bool IsNumeric(ComparisonOperator comparison)
+        private bool IsEqual(string actual, decimal number)
         {
-            return comparison == ComparisonOperator.AtLeast || comparison == ComparisonOperator.AtMost;
-        }
-
-        private static bool TryParseNumber(string text, out decimal number)
-        {
-            const NumberStyles style = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
-            return decimal.TryParse(text, style, CultureInfo.InvariantCulture, out number);
+            return _isNumber ? number == _number : actual == Value;
         }
     }
 

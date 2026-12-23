@@ -42,19 +42,23 @@
     <Compile Include="Config\ConfigDocument.cs" />
     <Compile Include="Config\ConfigFormatException.cs" />
     <Compile Include="Config\ConfigLine.cs" />
-    <Compile Include="Dependencies\DependencyCondition.cs" />
-    <Compile Include="Dependencies\DependencyEvaluator.cs" />
-    <Compile Include="Dependencies\DependencyRule.cs" />
-    <Compile Include="Dependencies\DependencyRuleSet.cs" />
-    <Compile Include="Dependencies\SettingState.cs" />
     <Compile Include="Controls\ChoiceInput.cs" />
     <Compile Include="Controls\FlagInput.cs" />
     <Compile Include="Controls\NumberInput.cs" />
     <Compile Include="Controls\SettingInput.cs" />
+    <Compile Include="Controls\SettingInputGroup.cs" />
     <Compile Include="Controls\TextInput.cs" />
+    <Compile Include="Definitions\PropertyReader.cs" />
     <Compile Include="Definitions\SettingDefinition.cs" />
     <Compile Include="Definitions\SettingDefinitionException.cs" />
     <Compile Include="Definitions\SettingDefinitions.cs" />
+    <Compile Include="Dependencies\DependencyCondition.cs" />
+    <Compile Include="Dependencies\DependencyEvaluator.cs" />
+    <Compile Include="Dependencies\DependencyException.cs" />
+    <Compile Include="Dependencies\DependencyFile.cs" />
+    <Compile Include="Dependencies\DependencyRule.cs" />
+    <Compile Include="Dependencies\DependencyRuleSet.cs" />
+    <Compile Include="Dependencies\SettingState.cs" />
     <Compile Include="MainForm.cs">
       <SubType>Form</SubType>
     </Compile>

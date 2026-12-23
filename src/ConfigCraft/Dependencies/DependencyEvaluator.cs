@@ -1,42 +1,69 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using ConfigCraft.Config;
+using ConfigCraft.Definitions;
 
 namespace ConfigCraft.Dependencies
 {
     /// <summary>
-    /// 設定の値を保持し、値の変更に応じて依存関係を処理します。
+    /// 定義されたすべての設定の値を保持し、値の変更に応じて依存関係を処理します。
     /// </summary>
     public sealed class DependencyEvaluator
     {
+        private readonly SettingDefinitions _definitions;
         private readonly DependencyRuleSet _ruleSet;
+        private readonly ConfigDocument _source;
         private readonly Dictionary<string, string> _values;
         private Dictionary<string, bool> _enabled;
         private HashSet<DependencyRule> _satisfied;
 
         /// <summary>
-        /// 初期の値で作成します。この時点で条件を満たしていても、値の自動設定は行いません。
+        /// 設定ファイルの値で作成します。ファイルにない設定は初期値にします。
+        /// この時点で条件を満たしていても、値の自動設定は行いません。
         /// </summary>
-        public DependencyEvaluator(DependencyRuleSet ruleSet, IEnumerable<KeyValuePair<string, string>> values)
+        public DependencyEvaluator(
+            SettingDefinitions definitions, DependencyRuleSet ruleSet, ConfigDocument document)
         {
+            if (definitions == null)
+            {
+                throw new ArgumentNullException("definitions");
+            }
             if (ruleSet == null)
             {
                 throw new ArgumentNullException("ruleSet");
             }
-            if (values == null)
+            if (document == null)
             {
-                throw new ArgumentNullException("values");
+                throw new ArgumentNullException("document");
             }
+            _definitions = definitions;
             _ruleSet = ruleSet;
-            _values = values.ToDictionary(p => p.Key, p => p.Value);
+            _source = document;
+            _values = definitions.Items.ToDictionary(d => d.Key, d => d.InitialValue);
+            foreach (EntryLine entry in document.Entries.Where(e => _values.ContainsKey(e.Key)))
+            {
+                _values[entry.Key] = entry.Value;
+            }
             Evaluate();
+        }
+
+        public SettingDefinitions Definitions
+        {
+            get { return _definitions; }
+        }
+
+        /// <summary>保存できるかどうか。選択肢や範囲から外れた値などがあると保存できません。</summary>
+        public bool CanSave
+        {
+            get { return !_definitions.Items.Any(d => GetState(d.Key).PreventsSaving); }
         }
 
         /// <summary>値を返します。無効な設定でも、保持している値を返します。</summary>
         public string GetValue(string key)
         {
-            string value;
-            return _values.TryGetValue(key, out value) ? value : string.Empty;
+            ThrowIfUndefined(key);
+            return _values[key];
         }
 
         /// <summary>
@@ -48,16 +75,8 @@ namespace ConfigCraft.Dependencies
         /// </remarks>
         public void SetValue(string key, string value)
         {
-            if (key == null)
-            {
-                throw new ArgumentNullException("key");
-            }
-            if (value == null)
-            {
-                throw new ArgumentNullException("value");
-            }
-
-            _values[key] = value;
+            ThrowIfUndefined(key);
+            _values[key] = EntryLine.NormalizeValue(value);
             var assigned = new HashSet<DependencyRule>();
             while (true)
             {
@@ -78,17 +97,67 @@ namespace ConfigCraft.Dependencies
             }
         }
 
-        /// <summary>依存関係によって決まる、現在の設定の状態を返します。</summary>
+        /// <summary>現在の設定の状態を返します。</summary>
         public SettingState GetState(string key)
         {
+            ThrowIfUndefined(key);
             List<DependencyRule> rules = _ruleSet.Rules
                 .Where(r => r.TargetKey == key && _satisfied.Contains(r))
                 .ToList();
             return new SettingState(
-                !rules.Any(r => r.Disables),
+                IsEnabled(key),
                 rules.Any(r => r.Requires),
-                rules.Select(r => r.Choices).FirstOrDefault(c => c != null),
-                rules.Select(r => r.Range).FirstOrDefault(r => r != null));
+                rules.Select(r => r.Definition).FirstOrDefault(d => d != null) ?? _definitions.Find(key),
+                _values[key]);
+        }
+
+        /// <summary>
+        /// 現在の値で保存する内容を作成します。元の設定ファイルのコメントや並び順、定義にない設定は維持します。
+        /// 無効な設定は含めず、元のファイルにない設定は末尾に加えます。
+        /// </summary>
+        /// <exception cref="InvalidOperationException">保存できない値があります。</exception>
+        public ConfigDocument CreateDocument()
+        {
+            if (!CanSave)
+            {
+                throw new InvalidOperationException("定義に合わない値があるため保存できません。");
+            }
+
+            var document = new ConfigDocument();
+            foreach (ConfigLine line in _source.Lines)
+            {
+                var entry = line as EntryLine;
+                if (entry == null || !_values.ContainsKey(entry.Key))
+                {
+                    document.Lines.Add(line);
+                }
+                else if (IsEnabled(entry.Key))
+                {
+                    document.Lines.Add(new EntryLine(entry.Key, _values[entry.Key]));
+                }
+            }
+
+            var existingKeys = new HashSet<string>(_source.Entries.Select(e => e.Key));
+            foreach (SettingDefinition definition in _definitions.Items)
+            {
+                if (!existingKeys.Contains(definition.Key) && IsEnabled(definition.Key))
+                {
+                    document.Lines.Add(new EntryLine(definition.Key, _values[definition.Key]));
+                }
+            }
+            return document;
+        }
+
+        private void ThrowIfUndefined(string key)
+        {
+            if (key == null)
+            {
+                throw new ArgumentNullException("key");
+            }
+            if (!_values.ContainsKey(key))
+            {
+                throw new ArgumentException(string.Format("キー「{0}」の設定は定義されていません。", key), "key");
+            }
         }
 
         private void Evaluate()
@@ -101,7 +170,7 @@ namespace ConfigCraft.Dependencies
         // 無効な設定は保存されないため、条件の中では値がないものとして扱う。
         private string GetEffectiveValue(string key)
         {
-            return IsEnabled(key) ? GetValue(key) : string.Empty;
+            return IsEnabled(key) ? _values[key] : string.Empty;
         }
 
         private bool IsEnabled(string key)

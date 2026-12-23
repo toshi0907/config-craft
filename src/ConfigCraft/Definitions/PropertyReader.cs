@@ -1,0 +1,174 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Web.Script.Serialization;
+
+namespace ConfigCraft.Definitions
+{
+    /// <summary>
+    /// JSON オブジェクトの項目を型を確かめて読み取ります。誤りは ArgumentException で通知します。
+    /// </summary>
+    internal sealed class PropertyReader
+    {
+        private readonly Dictionary<string, object> _unread;
+
+        public PropertyReader(object json)
+        {
+            var properties = json as IDictionary<string, object>;
+            if (properties == null)
+            {
+                throw new ArgumentException("JSON のオブジェクトではありません。");
+            }
+            _unread = new Dictionary<string, object>(properties);
+        }
+
+        /// <summary>JSON の文字列を解析し、一番外側のオブジェクトを読み取る PropertyReader を返します。</summary>
+        public static PropertyReader Parse(string json)
+        {
+            object root;
+            try
+            {
+                root = new JavaScriptSerializer().DeserializeObject(json);
+            }
+            catch (ArgumentException ex)
+            {
+                throw new ArgumentException("JSON の形式が正しくありません: " + ex.Message, ex);
+            }
+            catch (InvalidOperationException ex)
+            {
+                throw new ArgumentException("JSON の形式が正しくありません: " + ex.Message, ex);
+            }
+            return new PropertyReader(root);
+        }
+
+        public bool Contains(string name)
+        {
+            return _unread.ContainsKey(name);
+        }
+
+        public string RequiredString(string name)
+        {
+            var value = Take(name) as string;
+            if (value == null)
+            {
+                throw new ArgumentException(string.Format("「{0}」に文字列を指定してください。", name));
+            }
+            return value;
+        }
+
+        public object[] RequiredArray(string name)
+        {
+            var value = Take(name) as object[];
+            if (value == null)
+            {
+                throw new ArgumentException(string.Format("「{0}」に配列を指定してください。", name));
+            }
+            return value;
+        }
+
+        public string[] RequiredStringArray(string name)
+        {
+            object[] values = RequiredArray(name);
+            if (!values.All(value => value is string))
+            {
+                throw new ArgumentException(string.Format("「{0}」には文字列だけを指定してください。", name));
+            }
+            return values.Cast<string>().ToArray();
+        }
+
+        /// <summary>設定の値を読み取ります。数値で書かれている場合は文字列に直します。なければ null を返します。</summary>
+        public string OptionalValue(string name)
+        {
+            object value;
+            if (!_unread.TryGetValue(name, out value))
+            {
+                return null;
+            }
+            if (value is string)
+            {
+                return RequiredString(name);
+            }
+            decimal? number = OptionalNumber(name);
+            return number.Value.ToString(CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>真偽値を読み取ります。なければ false を返します。</summary>
+        public bool OptionalBoolean(string name)
+        {
+            if (!_unread.ContainsKey(name))
+            {
+                return false;
+            }
+            object value = Take(name);
+            if (!(value is bool))
+            {
+                throw new ArgumentException(string.Format("「{0}」に true か false を指定してください。", name));
+            }
+            return (bool)value;
+        }
+
+        /// <summary>オブジェクトを読み取ります。</summary>
+        public PropertyReader RequiredObject(string name)
+        {
+            if (!_unread.ContainsKey(name))
+            {
+                throw new ArgumentException(string.Format("「{0}」を指定してください。", name));
+            }
+            return new PropertyReader(Take(name));
+        }
+
+        public decimal? OptionalNumber(string name)
+        {
+            if (!_unread.ContainsKey(name))
+            {
+                return null;
+            }
+            object value = Take(name);
+            if (value is int || value is long || value is decimal || value is double)
+            {
+                try
+                {
+                    return Convert.ToDecimal(value);
+                }
+                catch (OverflowException)
+                {
+                    throw new ArgumentException(string.Format("「{0}」の数値が大きすぎます。", name));
+                }
+            }
+            throw new ArgumentException(string.Format("「{0}」に数値を指定してください。", name));
+        }
+
+        public int? OptionalInteger(string name)
+        {
+            decimal? value = OptionalNumber(name);
+            if (value == null)
+            {
+                return null;
+            }
+            if (value < int.MinValue || value > int.MaxValue || decimal.Truncate(value.Value) != value)
+            {
+                throw new ArgumentException(string.Format("「{0}」に整数を指定してください。", name));
+            }
+            return (int)value.Value;
+        }
+
+        /// <summary>書き間違いに気付けるように、使わなかった項目を誤りとして扱います。</summary>
+        public void RejectUnread()
+        {
+            if (_unread.Count > 0)
+            {
+                throw new ArgumentException(
+                    string.Format("「{0}」は指定できません。", string.Join("」「", _unread.Keys)));
+            }
+        }
+
+        private object Take(string name)
+        {
+            object value;
+            _unread.TryGetValue(name, out value);
+            _unread.Remove(name);
+            return value;
+        }
+    }
+}

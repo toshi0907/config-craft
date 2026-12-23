@@ -1,0 +1,165 @@
+﻿using System;
+using System.IO;
+using System.Linq;
+using ConfigCraft.Config;
+using ConfigCraft.Definitions;
+using ConfigCraft.Dependencies;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace ConfigCraft.Tests
+{
+    [TestClass]
+    public class DependencyFileTests
+    {
+        private static readonly SettingDefinitions Definitions = new SettingDefinitions(new SettingDefinition[]
+        {
+            new FlagDefinition("tls"),
+            new NumberDefinition("level", 0, 10, 0.5m, 1),
+            new TextDefinition("host"),
+            new ChoiceDefinition("mode", new[] { "fast", "safe" })
+        });
+
+        [TestMethod]
+        public void すべての効果を読み込める()
+        {
+            var evaluator = CreateEvaluator(
+                "tls=0,",
+                @"{""target"":""host"",""when"":{""key"":""tls"",""equals"":1},""disable"":true},
+                  {""target"":""level"",""when"":{""key"":""tls"",""equals"":""1""},""max"":5,""require"":true,""value"":2.5},
+                  {""target"":""mode"",""when"":{""key"":""tls"",""equals"":""1""},""options"":[""off""],""value"":""off""}");
+
+            evaluator.SetValue("tls", "1");
+
+            Assert.IsFalse(evaluator.GetState("host").IsEnabled);
+            SettingState level = evaluator.GetState("level");
+            Assert.IsTrue(level.IsRequired);
+            Assert.AreEqual(0m, ((NumberDefinition)level.Definition).Minimum);
+            Assert.AreEqual(5m, ((NumberDefinition)level.Definition).Maximum);
+            Assert.AreEqual(0.5m, ((NumberDefinition)level.Definition).Step);
+            Assert.AreEqual("2.5", evaluator.GetValue("level"));
+            Assert.AreEqual("off", evaluator.GetValue("mode"));
+            Assert.IsTrue(evaluator.CanSave);
+        }
+
+        [TestMethod]
+        public void 条件を組み合わせて読み込める()
+        {
+            var evaluator = CreateEvaluator(
+                "level=3,",
+                @"{""target"":""host"",""disable"":true,""when"":{""any"":[
+                    {""key"":""mode"",""notEquals"":""fast""},
+                    {""all"":[{""key"":""tls"",""equals"":1},{""key"":""level"",""min"":2,""max"":4}]}]}}");
+            Assert.IsTrue(evaluator.GetState("host").IsEnabled);
+
+            evaluator.SetValue("tls", "1");
+            Assert.IsFalse(evaluator.GetState("host").IsEnabled);
+
+            evaluator.SetValue("level", "5");
+            Assert.IsTrue(evaluator.GetState("host").IsEnabled);
+
+            evaluator.SetValue("mode", "safe");
+            Assert.IsFalse(evaluator.GetState("host").IsEnabled);
+        }
+
+        [TestMethod]
+        public void ファイルから読み込める()
+        {
+            string path = Path.GetTempFileName();
+            try
+            {
+                File.WriteAllText(path, @"{""dependencies"":[]}");
+                Assert.AreEqual(0, DependencyFile.Load(path, Definitions).Rules.Count);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [TestMethod]
+        public void 誤りを通知する()
+        {
+            AssertError("{");
+            AssertError("{}");
+            AssertError(@"{""dependencies"":[],""other"":1}");
+            AssertError(@"{""dependencies"":[1]}");
+
+            const string when = @"""when"":{""key"":""tls"",""equals"":1}";
+            AssertItemError(when + @",""disable"":true");
+            AssertItemError(@"""target"":""host"",""disable"":true");
+            AssertItemError(@"""target"":""none"",""disable"":true," + when);
+            AssertItemError(@"""target"":""host""," + when);
+            AssertItemError(@"""target"":""host"",""disable"":false," + when);
+            AssertItemError(@"""target"":""host"",""disable"":""true""," + when);
+            AssertItemError(@"""target"":""tls"",""disable"":true," + when);
+            AssertItemError(@"""target"":""host"",""options"":[""a""]," + when);
+            AssertItemError(@"""target"":""mode"",""max"":1," + when);
+            AssertItemError(@"""target"":""mode"",""options"":[]," + when);
+            AssertItemError(@"""target"":""level"",""min"":11," + when);
+            AssertItemError(@"""target"":""level"",""value"":11," + when);
+            AssertItemError(@"""target"":""mode"",""value"":""none""," + when);
+            AssertItemError(@"""target"":""host"",""value"":null," + when);
+
+            AssertConditionError(@"""key"":""none"",""equals"":1");
+            AssertConditionError(@"""key"":""tls""");
+            AssertConditionError(@"""key"":""tls"",""equals"":true");
+            AssertConditionError(@"""key"":""tls"",""min"":1");
+            AssertConditionError(@"""key"":""level"",""equals"":""x""");
+            AssertConditionError(@"""key"":""tls"",""equals"":1,""other"":1");
+            AssertConditionError(@"""all"":[]");
+            AssertConditionError(@"""all"":[{""key"":""tls"",""equals"":1}],""any"":[]");
+        }
+
+        [TestMethod]
+        public void 誤りのある依存関係の番号を示す()
+        {
+            const string valid = @"{""target"":""host"",""disable"":true,""when"":{""key"":""tls"",""equals"":1}}";
+
+            StringAssert.StartsWith(
+                AssertError(@"{""dependencies"":[" + valid + @",{""target"":""none""}]}"), "2番目の依存関係:");
+        }
+
+        [TestMethod]
+        public void 循環する無効化を誤りとして通知する()
+        {
+            StringAssert.Contains(
+                AssertError(@"{""dependencies"":[
+                    {""target"":""host"",""disable"":true,""when"":{""key"":""tls"",""equals"":1}},
+                    {""target"":""tls"",""disable"":true,""when"":{""key"":""host"",""equals"":""a""}}]}"),
+                "host → tls → host");
+        }
+
+        private static DependencyEvaluator CreateEvaluator(string config, string items)
+        {
+            return new DependencyEvaluator(
+                Definitions,
+                DependencyFile.Parse(@"{""dependencies"":[" + items + "]}", Definitions),
+                ConfigDocument.Parse(config));
+        }
+
+        private static void AssertConditionError(string properties)
+        {
+            AssertItemError(@"""target"":""host"",""disable"":true,""when"":{" + properties + "}");
+        }
+
+        private static void AssertItemError(string properties)
+        {
+            StringAssert.StartsWith(
+                AssertError(@"{""dependencies"":[{" + properties + "}]}"), "1番目の依存関係:");
+        }
+
+        private static string AssertError(string json)
+        {
+            try
+            {
+                DependencyFile.Parse(json, Definitions);
+            }
+            catch (DependencyException ex)
+            {
+                return ex.Message;
+            }
+            Assert.Fail("DependencyException が発生しませんでした: " + json);
+            return null;
+        }
+    }
+}

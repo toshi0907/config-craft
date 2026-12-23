@@ -1,17 +1,29 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Linq;
+using ConfigCraft.Config;
+using ConfigCraft.Definitions;
 
 namespace ConfigCraft.Dependencies
 {
     /// <summary>
-    /// 1つの依存関係を表します。条件を満たす間、対象の設定に効果を与えます。
+    /// 1つの依存関係を表します。条件を満たす間、対象の設定に効果を与えます。作成後に内容は変わりません。
     /// </summary>
     public sealed class DependencyRule
     {
-        /// <exception cref="ArgumentException">条件が対象の設定そのものを参照しています。</exception>
-        public DependencyRule(string targetKey, DependencyCondition condition)
+        /// <param name="targetKey">効果を与える対象の設定のキー。</param>
+        /// <param name="condition">条件。</param>
+        /// <param name="disables">対象を無効にするかどうか。</param>
+        /// <param name="requires">対象を必須にするかどうか。</param>
+        /// <param name="definition">選択肢や数字の範囲を変えた、対象の定義。変えない場合は null。</param>
+        /// <param name="assignedValue">条件を満たした時に対象へ設定する値。設定しない場合は null。</param>
+        /// <exception cref="ArgumentException">条件が対象自身を参照しているか、定義が対象のものではありません。</exception>
+        public DependencyRule(
+            string targetKey,
+            DependencyCondition condition,
+            bool disables = false,
+            bool requires = false,
+            SettingDefinition definition = null,
+            string assignedValue = null)
         {
             if (targetKey == null)
             {
@@ -23,10 +35,18 @@ namespace ConfigCraft.Dependencies
             }
             if (condition.ReferencedKeys.Contains(targetKey))
             {
-                throw new ArgumentException("「" + targetKey + "」の条件に、その設定自身は使えません。", "condition");
+                throw new ArgumentException(string.Format("「{0}」の条件に、その設定自身は使えません。", targetKey));
+            }
+            if (definition != null && definition.Key != targetKey)
+            {
+                throw new ArgumentException(string.Format("「{0}」の定義ではありません。", targetKey));
             }
             TargetKey = targetKey;
             Condition = condition;
+            Disables = disables;
+            Requires = requires;
+            Definition = definition;
+            AssignedValue = assignedValue == null ? null : EntryLine.NormalizeValue(assignedValue);
         }
 
         /// <summary>効果を与える対象の設定のキー。</summary>
@@ -35,39 +55,15 @@ namespace ConfigCraft.Dependencies
         public DependencyCondition Condition { get; private set; }
 
         /// <summary>対象を無効にするかどうか。</summary>
-        public bool Disables { get; set; }
+        public bool Disables { get; private set; }
 
         /// <summary>対象を必須にするかどうか。</summary>
-        public bool Requires { get; set; }
+        public bool Requires { get; private set; }
 
-        /// <summary>対象の選択肢。変えない場合は null。</summary>
-        public ReadOnlyCollection<string> Choices { get; set; }
-
-        /// <summary>対象の数値の範囲。変えない場合は null。</summary>
-        public NumberRange Range { get; set; }
+        /// <summary>選択肢や数字の範囲を変えた、対象の定義。変えない場合は null。</summary>
+        public SettingDefinition Definition { get; private set; }
 
         /// <summary>条件を満たした時に対象へ設定する値。設定しない場合は null。</summary>
-        public string AssignedValue { get; set; }
-    }
-
-    /// <summary>数値の範囲。</summary>
-    public sealed class NumberRange
-    {
-        /// <param name="minimum">最小値。定義どおりにする場合は null。</param>
-        /// <param name="maximum">最大値。定義どおりにする場合は null。</param>
-        /// <exception cref="ArgumentException">最小値が最大値を超えています。</exception>
-        public NumberRange(decimal? minimum, decimal? maximum)
-        {
-            if (minimum > maximum)
-            {
-                throw new ArgumentException("最小値が最大値を超えています。");
-            }
-            Minimum = minimum;
-            Maximum = maximum;
-        }
-
-        public decimal? Minimum { get; private set; }
-
-        public decimal? Maximum { get; private set; }
+        public string AssignedValue { get; private set; }
     }
 }
