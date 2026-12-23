@@ -1,0 +1,261 @@
+﻿using System;
+using System.Linq;
+using System.Windows.Forms;
+using ConfigCraft.Config;
+using ConfigCraft.Controls;
+using ConfigCraft.Definitions;
+using ConfigCraft.Dependencies;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace ConfigCraft.Tests
+{
+    [TestClass]
+    public class SettingInputGroupTests
+    {
+        private SettingInputGroup _group;
+
+        [TestCleanup]
+        public void Cleanup()
+        {
+            _group.Dispose();
+        }
+
+        [TestMethod]
+        public void 値を変えると別のControlの有効と無効が切り替わる()
+        {
+            Create("host=x,", @"{""target"":""host"",""disable"":true,""when"":{""key"":""tls"",""equals"":1}}");
+            Control host = _group.Find("host").Control;
+            Assert.IsTrue(host.Enabled);
+
+            CheckTls(true);
+            Assert.IsFalse(host.Enabled);
+            Assert.AreEqual("x", host.Text);
+            Assert.IsFalse(_group.CreateDocument().Entries.Any(e => e.Key == "host"));
+
+            CheckTls(false);
+            Assert.IsTrue(host.Enabled);
+            Assert.AreEqual("x", host.Text);
+        }
+
+        [TestMethod]
+        public void 値を変えると別のControlが必須になる()
+        {
+            Create("", @"{""target"":""host"",""require"":true,""when"":{""key"":""tls"",""equals"":1}}");
+            Assert.IsNull(_group.GetError("host"));
+
+            CheckTls(true);
+            Assert.IsNotNull(_group.GetError("host"));
+            Assert.IsTrue(_group.CanSave);
+
+            _group.Find("host").Control.Text = "x";
+            Assert.IsNull(_group.GetError("host"));
+        }
+
+        [TestMethod]
+        public void 値を変えると別のControlの選択肢が変わる()
+        {
+            Create("", @"{""target"":""mode"",""options"":[""safe"",""off""],""when"":{""key"":""tls"",""equals"":1}}");
+            var mode = (ComboBox)_group.Find("mode").Control;
+
+            CheckTls(true);
+            CollectionAssert.AreEqual(new[] { "safe", "off" }, mode.Items);
+            Assert.AreEqual("fast", _group.Find("mode").Value);
+            Assert.IsNotNull(_group.GetError("mode"));
+            Assert.IsFalse(_group.CanSave);
+
+            mode.SelectedItem = "off";
+            Assert.IsNull(_group.GetError("mode"));
+            Assert.IsTrue(_group.CanSave);
+
+            mode.SelectedItem = "safe";
+            CheckTls(false);
+            CollectionAssert.AreEqual(new[] { "fast", "safe" }, mode.Items);
+            Assert.AreEqual("safe", mode.SelectedItem);
+        }
+
+        [TestMethod]
+        public void 値を変えると別のControlの範囲と値が変わる()
+        {
+            Create("", @"{""target"":""level"",""min"":3,""value"":4,""when"":{""key"":""tls"",""equals"":1}}");
+            var level = (NumericUpDown)_group.Find("level").Control;
+
+            CheckTls(true);
+
+            Assert.AreEqual(3m, level.Minimum);
+            Assert.AreEqual(4m, level.Value);
+            Assert.AreEqual("4", _group.Find("level").Value);
+        }
+
+        [TestMethod]
+        public void 開いた時の値に依存関係を反映する()
+        {
+            Create(
+                "tls=1,\nlevel=2,",
+                @"{""target"":""host"",""disable"":true,""when"":{""key"":""tls"",""equals"":1}},
+                  {""target"":""level"",""value"":4,""when"":{""key"":""tls"",""equals"":1}}");
+
+            Assert.IsFalse(_group.Find("host").Control.Enabled);
+            Assert.AreEqual("2", _group.Find("level").Value);
+        }
+
+        [TestMethod]
+        public void 入力途中の数字を失わず自動設定を優先する()
+        {
+            Create("", @"{""target"":""level"",""value"":4,""when"":{""key"":""tls"",""equals"":1}}");
+            Control levelText = _group.Find("level").Control.Controls.OfType<TextBox>().Single();
+            Control sizeText = _group.Find("size").Control.Controls.OfType<TextBox>().Single();
+
+            levelText.Text = "7";
+            sizeText.Text = "8";
+            CheckTls(true);
+            Assert.AreEqual("4", _group.Find("level").Value);
+            Assert.AreEqual("8", _group.Find("size").Value);
+
+            sizeText.Text = "9";
+            Assert.AreEqual("9", _group.CreateDocument().Entries.Single(e => e.Key == "size").Value);
+        }
+
+        [TestMethod]
+        public void 保存時に確定した数字による自動設定を失わない()
+        {
+            Create("", @"{""target"":""size"",""value"":4,""when"":{""key"":""level"",""equals"":7}}");
+            _group.Find("level").Control.Controls.OfType<TextBox>().Single().Text = "7";
+
+            ConfigDocument document = _group.CreateDocument();
+
+            Assert.AreEqual("7", document.Entries.Single(e => e.Key == "level").Value);
+            Assert.AreEqual("4", document.Entries.Single(e => e.Key == "size").Value);
+            Assert.AreEqual("4", _group.Find("size").Value);
+        }
+
+        [TestMethod]
+        public void 自動設定の反映中に保存可否を調べても値が戻らない()
+        {
+            Create("", @"{""target"":""level"",""value"":4,""when"":{""key"":""tls"",""equals"":1}},
+                  {""target"":""size"",""value"":5,""when"":{""key"":""tls"",""equals"":1}}");
+            string savedSize = null;
+            _group.Find("level").ValueChanged += (sender, e) =>
+            {
+                Assert.IsTrue(_group.CanSave);
+                savedSize = _group.CreateDocument().Entries.Single(entry => entry.Key == "size").Value;
+            };
+
+            CheckTls(true);
+
+            Assert.AreEqual("5", savedSize);
+            Assert.AreEqual("5", _group.Find("size").Value);
+        }
+
+        [TestMethod]
+        public void 入力途中の数字が確定した通知の中でも新しい値を保存する()
+        {
+            Create("", @"{""target"":""size"",""value"":4,""when"":{""key"":""level"",""equals"":7}}");
+            ConfigDocument saved = null;
+            _group.Find("level").ValueChanged += (sender, e) => saved = _group.CreateDocument();
+            _group.Find("level").Control.Controls.OfType<TextBox>().Single().Text = "7";
+
+            Assert.IsTrue(_group.CanSave);
+
+            Assert.AreEqual("7", saved.Entries.Single(e => e.Key == "level").Value);
+            Assert.AreEqual("4", saved.Entries.Single(e => e.Key == "size").Value);
+        }
+
+        [TestMethod]
+        public void 自動設定の反映中に代入された値を失わない()
+        {
+            Create("", @"{""target"":""level"",""value"":4,""when"":{""key"":""tls"",""equals"":1}},
+                  {""target"":""host"",""disable"":true,""when"":{""key"":""size"",""equals"":9}}");
+            _group.Find("level").ValueChanged += (sender, e) => _group.Find("size").Value = "9";
+
+            CheckTls(true);
+
+            Assert.AreEqual("4", _group.Find("level").Value);
+            Assert.AreEqual("9", _group.Find("size").Value);
+            Assert.AreEqual("9", _group.CreateDocument().Entries.Single(e => e.Key == "size").Value);
+            Assert.IsFalse(_group.Find("host").Control.Enabled);
+        }
+
+        [TestMethod]
+        public void 自動設定の反映中に入力途中になった数字を失わない()
+        {
+            Create("", @"{""target"":""level"",""value"":4,""when"":{""key"":""tls"",""equals"":1}}");
+            Control sizeText = _group.Find("size").Control.Controls.OfType<TextBox>().Single();
+            _group.Find("level").ValueChanged += (sender, e) => sizeText.Text = "9";
+
+            CheckTls(true);
+
+            Assert.AreEqual("9", _group.Find("size").Value);
+            Assert.AreEqual("9", _group.CreateDocument().Entries.Single(e => e.Key == "size").Value);
+        }
+
+        [TestMethod]
+        public void 自動設定の反映中に入力途中になった数字も保存する()
+        {
+            Create("", @"{""target"":""level"",""value"":4,""when"":{""key"":""tls"",""equals"":1}}");
+            Control sizeText = _group.Find("size").Control.Controls.OfType<TextBox>().Single();
+            ConfigDocument saved = null;
+            _group.Find("level").ValueChanged += (sender, e) =>
+            {
+                sizeText.Text = "9";
+                saved = _group.CreateDocument();
+            };
+
+            CheckTls(true);
+
+            Assert.AreEqual("9", saved.Entries.Single(e => e.Key == "size").Value);
+        }
+
+        [TestMethod]
+        public void 自動設定と代入が変え合う場合は例外にする()
+        {
+            Create("", @"{""target"":""level"",""value"":4,""when"":{""key"":""size"",""equals"":9}},
+                  {""target"":""level"",""value"":4,""when"":{""key"":""tls"",""equals"":1}},
+                  {""target"":""size"",""value"":9,""when"":{""key"":""level"",""equals"":7}},
+                  {""target"":""size"",""value"":0,""when"":{""key"":""level"",""equals"":4}}");
+            SettingInput level = _group.Find("level");
+            level.ValueChanged += (sender, e) => level.Value = "7";
+
+            try
+            {
+                CheckTls(true);
+            }
+            catch (InvalidOperationException)
+            {
+                return;
+            }
+            Assert.Fail("InvalidOperationException が発生しませんでした。");
+        }
+
+        [TestMethod]
+        public void 入力中の文字の末尾の空白を消さない()
+        {
+            Create("", "");
+            Control host = _group.Find("host").Control;
+
+            host.Text = "a ";
+
+            Assert.AreEqual("a ", host.Text);
+        }
+
+        private void CheckTls(bool isChecked)
+        {
+            ((CheckBox)_group.Find("tls").Control).CheckState =
+                isChecked ? CheckState.Checked : CheckState.Unchecked;
+        }
+
+        private void Create(string config, string dependencies)
+        {
+            var definitions = new SettingDefinitions(new SettingDefinition[]
+            {
+                new FlagDefinition("tls"),
+                new TextDefinition("host"),
+                new NumberDefinition("level", 0, 10),
+                new NumberDefinition("size", 0, 10),
+                new ChoiceDefinition("mode", new[] { "fast", "safe" })
+            });
+            _group = new SettingInputGroup(
+                DependencyFile.Parse(@"{""dependencies"":[" + dependencies + "]}", definitions),
+                ConfigDocument.Parse(config));
+        }
+    }
+}

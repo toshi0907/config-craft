@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Text;
-using System.Web.Script.Serialization;
 using ConfigCraft.Config;
 
 namespace ConfigCraft.Definitions
@@ -61,28 +60,9 @@ namespace ConfigCraft.Definitions
                 throw new ArgumentNullException("json");
             }
 
-            object root;
             try
             {
-                root = new JavaScriptSerializer().DeserializeObject(json);
-            }
-            catch (ArgumentException ex)
-            {
-                throw new SettingDefinitionException("JSON の形式が正しくありません: " + ex.Message, ex);
-            }
-            catch (InvalidOperationException ex)
-            {
-                throw new SettingDefinitionException("JSON の形式が正しくありません: " + ex.Message, ex);
-            }
-            catch (FormatException ex)
-            {
-                // 「\uZZZZ」のような誤ったエスケープ。
-                throw new SettingDefinitionException("JSON の形式が正しくありません: " + ex.Message, ex);
-            }
-
-            try
-            {
-                var reader = new PropertyReader(root);
+                PropertyReader reader = PropertyReader.Parse(json);
                 object[] settings = reader.RequiredArray("settings");
                 reader.RejectUnread();
                 return new SettingDefinitions(settings.Select(ParseItem).ToList());
@@ -127,104 +107,9 @@ namespace ConfigCraft.Definitions
                 case "text":
                     return new TextDefinition(key, reader.OptionalInteger("maxLength"));
                 case "choice":
-                    object[] options = reader.RequiredArray("options");
-                    if (!options.All(option => option is string))
-                    {
-                        throw new ArgumentException("「options」には文字列だけを指定してください。");
-                    }
-                    return new ChoiceDefinition(key, options.Cast<string>());
+                    return new ChoiceDefinition(key, reader.RequiredStringArray("options"));
                 default:
                     throw new ArgumentException(string.Format("種類「{0}」はありません。", type));
-            }
-        }
-
-        /// <summary>
-        /// JSON オブジェクトの項目を型を確かめて読み取ります。誤りは ArgumentException で通知します。
-        /// </summary>
-        private sealed class PropertyReader
-        {
-            private readonly Dictionary<string, object> _unread;
-
-            public PropertyReader(object json)
-            {
-                var properties = json as IDictionary<string, object>;
-                if (properties == null)
-                {
-                    throw new ArgumentException("JSON のオブジェクトではありません。");
-                }
-                _unread = new Dictionary<string, object>(properties);
-            }
-
-            public string RequiredString(string name)
-            {
-                var value = Take(name) as string;
-                if (value == null)
-                {
-                    throw new ArgumentException(string.Format("「{0}」に文字列を指定してください。", name));
-                }
-                return value;
-            }
-
-            public object[] RequiredArray(string name)
-            {
-                var value = Take(name) as object[];
-                if (value == null)
-                {
-                    throw new ArgumentException(string.Format("「{0}」に配列を指定してください。", name));
-                }
-                return value;
-            }
-
-            public decimal? OptionalNumber(string name)
-            {
-                if (!_unread.ContainsKey(name))
-                {
-                    return null;
-                }
-                object value = Take(name);
-                if (value is double)
-                {
-                    // 指数表記や桁数の多すぎる数は double で渡され、桁が失われていることがある。
-                    throw new ArgumentException(
-                        string.Format("「{0}」に指数表記や桁数の多すぎる数値は使えません。", name));
-                }
-                if (value is int || value is long || value is decimal)
-                {
-                    return Convert.ToDecimal(value);
-                }
-                throw new ArgumentException(string.Format("「{0}」に数値を指定してください。", name));
-            }
-
-            public int? OptionalInteger(string name)
-            {
-                decimal? value = OptionalNumber(name);
-                if (value == null)
-                {
-                    return null;
-                }
-                if (value < int.MinValue || value > int.MaxValue || decimal.Truncate(value.Value) != value)
-                {
-                    throw new ArgumentException(string.Format("「{0}」に整数を指定してください。", name));
-                }
-                return (int)value.Value;
-            }
-
-            /// <summary>書き間違いに気付けるように、使わなかった項目を誤りとして扱います。</summary>
-            public void RejectUnread()
-            {
-                if (_unread.Count > 0)
-                {
-                    throw new ArgumentException(
-                        string.Format("「{0}」は指定できません。", string.Join("」「", _unread.Keys)));
-                }
-            }
-
-            private object Take(string name)
-            {
-                object value;
-                _unread.TryGetValue(name, out value);
-                _unread.Remove(name);
-                return value;
             }
         }
     }

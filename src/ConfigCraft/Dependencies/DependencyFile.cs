@@ -1,0 +1,165 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using ConfigCraft.Config;
+using ConfigCraft.Definitions;
+
+namespace ConfigCraft.Dependencies
+{
+    /// <summary>
+    /// 依存関係ファイル（JSON）を読み込みます。
+    /// </summary>
+    public static class DependencyFile
+    {
+        /// <summary>UTF-8 のファイルを読み込みます。BOM の有無は問いません。</summary>
+        /// <exception cref="DecoderFallbackException">UTF-8 として読み込めません。</exception>
+        /// <exception cref="DependencyException">依存関係に誤りがあります。</exception>
+        public static DependencyRuleSet Load(string path, SettingDefinitions definitions)
+        {
+            return Parse(Utf8File.ReadAllText(path), definitions);
+        }
+
+        /// <summary>JSON の文字列を解析します。</summary>
+        /// <param name="json">JSON の文字列。</param>
+        /// <param name="definitions">依存関係の対象と条件に使う設定の定義。</param>
+        /// <exception cref="DependencyException">依存関係に誤りがあります。</exception>
+        public static DependencyRuleSet Parse(string json, SettingDefinitions definitions)
+        {
+            if (json == null)
+            {
+                throw new ArgumentNullException("json");
+            }
+            if (definitions == null)
+            {
+                throw new ArgumentNullException("definitions");
+            }
+
+            try
+            {
+                PropertyReader reader = PropertyReader.Parse(json);
+                object[] items = reader.RequiredArray("dependencies");
+                reader.RejectUnread();
+                List<DependencyRule> rules = items
+                    .Select((item, index) => ParseItem(item, index, definitions))
+                    .ToList();
+                return new DependencyRuleSet(definitions, rules);
+            }
+            catch (ArgumentException ex)
+            {
+                throw new DependencyException(ex.Message, ex);
+            }
+        }
+
+        private static DependencyRule ParseItem(object item, int index, SettingDefinitions definitions)
+        {
+            try
+            {
+                return ParseRule(new PropertyReader(item), definitions);
+            }
+            catch (ArgumentException ex)
+            {
+                throw new DependencyException(string.Format("{0}番目の依存関係: {1}", index + 1, ex.Message), ex);
+            }
+        }
+
+        private static DependencyRule ParseRule(PropertyReader reader, SettingDefinitions definitions)
+        {
+            SettingDefinition target = FindDefinition(reader.RequiredString("target"), definitions);
+            DependencyCondition condition = ParseCondition(reader.RequiredObject("when"), definitions);
+            var rule = new DependencyRule(
+                target,
+                condition,
+                reader.OptionalBoolean("disable"),
+                reader.OptionalBoolean("require"),
+                ParseDefinition(reader, target),
+                reader.OptionalValue("value"));
+            reader.RejectUnread();
+            if (!rule.Disables && !rule.Requires && rule.Definition == null && rule.AssignedValue == null)
+            {
+                throw new ArgumentException("対象をどう変えるかが指定されていません。");
+            }
+            return rule;
+        }
+
+        // 種類に合わない「options」「min」「max」は読まずに残し、RejectUnread で誤りとして通知する。
+        private static SettingDefinition ParseDefinition(PropertyReader reader, SettingDefinition target)
+        {
+            if (target is ChoiceDefinition && reader.Contains("options"))
+            {
+                return new ChoiceDefinition(target.Key, reader.RequiredStringArray("options"));
+            }
+            var number = target as NumberDefinition;
+            if (number != null && (reader.Contains("min") || reader.Contains("max")))
+            {
+                return new NumberDefinition(
+                    number.Key,
+                    reader.OptionalNumber("min") ?? number.Minimum,
+                    reader.OptionalNumber("max") ?? number.Maximum,
+                    number.Step,
+                    number.DecimalPlaces);
+            }
+            return null;
+        }
+
+        private static DependencyCondition ParseCondition(PropertyReader reader, SettingDefinitions definitions)
+        {
+            DependencyCondition condition;
+            if (reader.Contains("all"))
+            {
+                condition = ParseComposite(reader, "all", ConditionCombination.All, definitions);
+            }
+            else if (reader.Contains("any"))
+            {
+                condition = ParseComposite(reader, "any", ConditionCombination.Any, definitions);
+            }
+            else
+            {
+                condition = ParseComparison(reader, definitions);
+            }
+            reader.RejectUnread();
+            return condition;
+        }
+
+        private static DependencyCondition ParseComposite(
+            PropertyReader reader, string name, ConditionCombination combination, SettingDefinitions definitions)
+        {
+            return new CompositeCondition(
+                combination,
+                reader.RequiredArray(name).Select(item => ParseCondition(new PropertyReader(item), definitions)));
+        }
+
+        private static DependencyCondition ParseComparison(PropertyReader reader, SettingDefinitions definitions)
+        {
+            SettingDefinition source = FindDefinition(reader.RequiredString("key"), definitions);
+            var comparisons = new Dictionary<string, ComparisonOperator>
+            {
+                { "equals", ComparisonOperator.Equal },
+                { "notEquals", ComparisonOperator.NotEqual },
+                { "min", ComparisonOperator.AtLeast },
+                { "max", ComparisonOperator.AtMost }
+            };
+            List<DependencyCondition> conditions = comparisons
+                .Where(c => reader.Contains(c.Key))
+                .Select(c => new ComparisonCondition(source, c.Value, reader.OptionalValue(c.Key)))
+                .ToList<DependencyCondition>();
+            if (conditions.Count == 0)
+            {
+                throw new ArgumentException(string.Format("「{0}」と比べる値が指定されていません。", source.Key));
+            }
+            return conditions.Count == 1
+                ? conditions[0]
+                : new CompositeCondition(ConditionCombination.All, conditions);
+        }
+
+        private static SettingDefinition FindDefinition(string key, SettingDefinitions definitions)
+        {
+            SettingDefinition definition = definitions.Find(key.Trim());
+            if (definition == null)
+            {
+                throw new ArgumentException(string.Format("キー「{0}」の設定は定義されていません。", key));
+            }
+            return definition;
+        }
+    }
+}

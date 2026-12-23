@@ -41,7 +41,10 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="ConfigDocumentTests.cs" />
+    <Compile Include="DependencyEvaluatorTests.cs" />
+    <Compile Include="DependencyFileTests.cs" />
     <Compile Include="SettingDefinitionsTests.cs" />
+    <Compile Include="SettingInputGroupTests.cs" />
     <Compile Include="SettingInputTests.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
