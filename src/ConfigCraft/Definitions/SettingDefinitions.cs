@@ -1,10 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.IO;
 using System.Linq;
 using System.Text;
 using System.Web.Script.Serialization;
+using ConfigCraft.Config;
 
 namespace ConfigCraft.Definitions
 {
@@ -13,9 +13,6 @@ namespace ConfigCraft.Definitions
     /// </summary>
     public class SettingDefinitions
     {
-        // 不正なバイト列は文字化けさせず例外にする。
-        private static readonly Encoding FileEncoding = new UTF8Encoding(false, true);
-
         private readonly Dictionary<string, SettingDefinition> _byKey;
 
         /// <exception cref="ArgumentException">キーが重複しています。</exception>
@@ -52,7 +49,7 @@ namespace ConfigCraft.Definitions
         /// <exception cref="SettingDefinitionException">定義に誤りがあります。</exception>
         public static SettingDefinitions Load(string path)
         {
-            return Parse(File.ReadAllText(path, FileEncoding));
+            return Parse(Utf8File.ReadAllText(path));
         }
 
         /// <summary>JSON の文字列を解析します。</summary>
@@ -75,6 +72,11 @@ namespace ConfigCraft.Definitions
             }
             catch (InvalidOperationException ex)
             {
+                throw new SettingDefinitionException("JSON の形式が正しくありません: " + ex.Message, ex);
+            }
+            catch (FormatException ex)
+            {
+                // 「\uZZZZ」のような誤ったエスケープ。
                 throw new SettingDefinitionException("JSON の形式が正しくありません: " + ex.Message, ex);
             }
 
@@ -180,16 +182,15 @@ namespace ConfigCraft.Definitions
                     return null;
                 }
                 object value = Take(name);
-                if (value is int || value is long || value is decimal || value is double)
+                if (value is double)
                 {
-                    try
-                    {
-                        return Convert.ToDecimal(value);
-                    }
-                    catch (OverflowException)
-                    {
-                        throw new ArgumentException(string.Format("「{0}」の数値が大きすぎます。", name));
-                    }
+                    // 指数表記や桁数の多すぎる数は double で渡され、桁が失われていることがある。
+                    throw new ArgumentException(
+                        string.Format("「{0}」に指数表記や桁数の多すぎる数値は使えません。", name));
+                }
+                if (value is int || value is long || value is decimal)
+                {
+                    return Convert.ToDecimal(value);
                 }
                 throw new ArgumentException(string.Format("「{0}」に数値を指定してください。", name));
             }

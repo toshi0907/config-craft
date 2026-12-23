@@ -42,6 +42,7 @@
     <Compile Include="Config\ConfigDocument.cs" />
     <Compile Include="Config\ConfigFormatException.cs" />
     <Compile Include="Config\ConfigLine.cs" />
+    <Compile Include="Config\Utf8File.cs" />
     <Compile Include="Controls\ChoiceInput.cs" />
     <Compile Include="Controls\FlagInput.cs" />
     <Compile Include="Controls\NumberInput.cs" />
