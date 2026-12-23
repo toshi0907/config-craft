@@ -58,20 +58,7 @@ namespace ConfigCraft.Config
 
         public EntryLine(string key, string value)
         {
-            if (key == null)
-            {
-                throw new ArgumentNullException("key");
-            }
-            key = key.Trim();
-            if (key.Length == 0)
-            {
-                throw new ArgumentException("キーが空です。", "key");
-            }
-            if (key[0] == '#' || key.IndexOf('=') >= 0 || ContainsNewLine(key))
-            {
-                throw new ArgumentException("キーの先頭の「#」、キーの中の「=」と改行は使えません。", "key");
-            }
-            Key = key;
+            Key = NormalizeKey(key);
             Value = value;
         }
 
@@ -83,22 +70,47 @@ namespace ConfigCraft.Config
             get { return _value; }
             set
             {
-                if (value == null)
-                {
-                    throw new ArgumentNullException("value");
-                }
-                value = value.Trim();
-                if (ContainsNewLine(value))
-                {
-                    throw new ArgumentException("値に改行は使えません。", "value");
-                }
-                _value = value;
+                _value = NormalizeValue(value);
             }
         }
 
         public override string ToText()
         {
             return Key + "=" + Value + ",";
+        }
+
+        /// <summary>前後の空白を取り除いたキーを返します。キーとして使えなければ例外にします。</summary>
+        internal static string NormalizeKey(string key)
+        {
+            if (key == null)
+            {
+                throw new ArgumentNullException("key");
+            }
+            key = key.Trim();
+            if (key.Length == 0)
+            {
+                throw new ArgumentException("キーが空です。");
+            }
+            if (key[0] == '#' || key.IndexOf('=') >= 0 || ContainsNewLine(key))
+            {
+                throw new ArgumentException("キーの先頭の「#」、キーの中の「=」と改行は使えません。");
+            }
+            return key;
+        }
+
+        /// <summary>前後の空白を取り除いた値を返します。値として使えなければ例外にします。</summary>
+        internal static string NormalizeValue(string value)
+        {
+            if (value == null)
+            {
+                throw new ArgumentNullException("value");
+            }
+            value = value.Trim();
+            if (ContainsNewLine(value))
+            {
+                throw new ArgumentException("値に改行は使えません。");
+            }
+            return value;
         }
     }
 }

@@ -35,12 +35,22 @@
     <Reference Include="System" />
     <Reference Include="System.Core" />
     <Reference Include="System.Drawing" />
+    <Reference Include="System.Web.Extensions" />
     <Reference Include="System.Windows.Forms" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Config\ConfigDocument.cs" />
     <Compile Include="Config\ConfigFormatException.cs" />
     <Compile Include="Config\ConfigLine.cs" />
+    <Compile Include="Config\Utf8File.cs" />
+    <Compile Include="Controls\ChoiceInput.cs" />
+    <Compile Include="Controls\FlagInput.cs" />
+    <Compile Include="Controls\NumberInput.cs" />
+    <Compile Include="Controls\SettingInput.cs" />
+    <Compile Include="Controls\TextInput.cs" />
+    <Compile Include="Definitions\SettingDefinition.cs" />
+    <Compile Include="Definitions\SettingDefinitionException.cs" />
+    <Compile Include="Definitions\SettingDefinitions.cs" />
     <Compile Include="MainForm.cs">
       <SubType>Form</SubType>
     </Compile>
