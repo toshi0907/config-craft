@@ -1,0 +1,161 @@
+﻿using System;
+using System.IO;
+using System.Linq;
+using System.Text;
+using ConfigCraft.Definitions;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace ConfigCraft.Tests
+{
+    [TestClass]
+    public class SettingDefinitionsTests
+    {
+        [TestMethod]
+        public void すべての種類の定義を読み込める()
+        {
+            var definitions = SettingDefinitions.Parse(@"{ ""settings"": [
+                { ""key"": ""debug"", ""type"": ""flag"" },
+                { ""key"": ""rate"", ""type"": ""number"", ""min"": -1.5, ""max"": 10, ""step"": 0.25, ""decimalPlaces"": 2 },
+                { ""key"": ""host"", ""type"": ""text"", ""maxLength"": 20 },
+                { ""key"": ""mode"", ""type"": ""choice"", ""options"": [""fast"", ""safe""] }
+            ] }");
+
+            CollectionAssert.AreEqual(
+                new[] { "debug", "rate", "host", "mode" },
+                definitions.Items.Select(d => d.Key).ToArray());
+            Assert.IsInstanceOfType(definitions.Find("debug"), typeof(FlagDefinition));
+            var rate = (NumberDefinition)definitions.Find("rate");
+            Assert.AreEqual(-1.5m, rate.Minimum);
+            Assert.AreEqual(10m, rate.Maximum);
+            Assert.AreEqual(0.25m, rate.Step);
+            Assert.AreEqual(2, rate.DecimalPlaces);
+            Assert.AreEqual(20, ((TextDefinition)definitions.Find("host")).MaxLength);
+            CollectionAssert.AreEqual(
+                new[] { "fast", "safe" },
+                ((ChoiceDefinition)definitions.Find("mode")).Options);
+            Assert.IsNull(definitions.Find("none"));
+        }
+
+        [TestMethod]
+        public void 制限を省略できる()
+        {
+            var definitions = SettingDefinitions.Parse(
+                @"{""settings"":[{""key"":""n"",""type"":""number""},{""key"":""t"",""type"":""text""}]}");
+
+            var number = (NumberDefinition)definitions.Find("n");
+            Assert.AreEqual(decimal.MinValue, number.Minimum);
+            Assert.AreEqual(decimal.MaxValue, number.Maximum);
+            Assert.AreEqual(1m, number.Step);
+            Assert.AreEqual(0, number.DecimalPlaces);
+            Assert.IsNull(((TextDefinition)definitions.Find("t")).MaxLength);
+        }
+
+        [TestMethod]
+        public void 誤った定義を拒否する()
+        {
+            AssertDefinitionError("");
+            AssertDefinitionError("{");
+            AssertDefinitionError("[]");
+            AssertDefinitionError("{}");
+            AssertDefinitionError(@"{""settings"":[],""other"":1}");
+            AssertDefinitionError(@"{""settings"":[1]}");
+            AssertItemError(@"""type"":""flag""");
+            AssertItemError(@"""key"":""a""");
+            AssertItemError(@"""key"":""a=b"",""type"":""flag""");
+            AssertItemError(@"""key"":""a"",""type"":""unknown""");
+            AssertItemError(@"""key"":""a"",""type"":""flag"",""min"":1");
+            AssertItemError(@"""key"":""a"",""type"":""number"",""min"":""1""");
+            AssertItemError(@"""key"":""a"",""type"":""number"",""min"":null");
+            AssertItemError(@"""key"":""a"",""type"":""number"",""min"":2,""max"":1");
+            AssertItemError(@"""key"":""a"",""type"":""number"",""max"":1e300");
+            AssertItemError(@"""key"":""a"",""type"":""number"",""step"":0");
+            AssertItemError(@"""key"":""a"",""type"":""number"",""step"":0.5");
+            AssertItemError(@"""key"":""a"",""type"":""number"",""decimalPlaces"":29");
+            AssertItemError(@"""key"":""a"",""type"":""number"",""decimalPlaces"":1.5");
+            AssertItemError(@"""key"":""a"",""type"":""text"",""maxLength"":0");
+            AssertItemError(@"""key"":""a"",""type"":""choice""");
+            AssertItemError(@"""key"":""a"",""type"":""choice"",""options"":[]");
+            AssertItemError(@"""key"":""a"",""type"":""choice"",""options"":[1]");
+            AssertItemError(@"""key"":""a"",""type"":""choice"",""options"":[""x"",""x""]");
+        }
+
+        [TestMethod]
+        public void 誤りのある設定の位置を通知する()
+        {
+            StringAssert.StartsWith(
+                AssertDefinitionError(@"{""settings"":[{""key"":""a"",""type"":""flag""},{""key"":""b""}]}"),
+                "2番目の設定:");
+        }
+
+        [TestMethod]
+        public void キーの重複を拒否する()
+        {
+            StringAssert.Contains(
+                AssertDefinitionError(
+                    @"{""settings"":[{""key"":""a"",""type"":""flag""},{""key"":""a"",""type"":""text""}]}"),
+                "「a」");
+        }
+
+        [TestMethod]
+        public void ファイルから読み込める()
+        {
+            string path = Path.GetTempFileName();
+            try
+            {
+                File.WriteAllText(
+                    path, @"{""settings"":[{""key"":""名前"",""type"":""text""}]}", new UTF8Encoding(true));
+
+                Assert.IsNotNull(SettingDefinitions.Load(path).Find("名前"));
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [TestMethod]
+        public void 数字を検査できる()
+        {
+            var integer = new NumberDefinition("n", 1, 10);
+            Assert.IsNull(integer.Validate("1"));
+            Assert.IsNull(integer.Validate("10.0"));
+            Assert.IsNotNull(integer.Validate("0"));
+            Assert.IsNotNull(integer.Validate("11"));
+            Assert.IsNotNull(integer.Validate("1.5"));
+            Assert.IsNotNull(integer.Validate(""));
+            Assert.IsNotNull(integer.Validate("1,0"));
+            Assert.IsNull(new NumberDefinition("n", decimalPlaces: 1).Validate("-1.5"));
+            Assert.IsNotNull(new NumberDefinition("n", decimalPlaces: 1).Validate("1.55"));
+        }
+
+        [TestMethod]
+        public void 初期値は定義に合う()
+        {
+            Assert.AreEqual("0", new FlagDefinition("k").InitialValue);
+            Assert.AreEqual("0", new NumberDefinition("k").InitialValue);
+            Assert.AreEqual("5", new NumberDefinition("k", minimum: 5).InitialValue);
+            Assert.AreEqual("-5.0", new NumberDefinition("k", maximum: -5, decimalPlaces: 1).InitialValue);
+            Assert.AreEqual("", new TextDefinition("k").InitialValue);
+            Assert.AreEqual("a", new ChoiceDefinition("k", new[] { "a", "b" }).InitialValue);
+        }
+
+        private static void AssertItemError(string properties)
+        {
+            AssertDefinitionError(@"{""settings"":[{" + properties + "}]}");
+        }
+
+        private static string AssertDefinitionError(string json)
+        {
+            try
+            {
+                SettingDefinitions.Parse(json);
+            }
+            catch (SettingDefinitionException ex)
+            {
+                return ex.Message;
+            }
+            Assert.Fail("SettingDefinitionException が発生しませんでした: " + json);
+            return null;
+        }
+    }
+}
