@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Windows.Forms;
 using ConfigCraft.Config;
+using ConfigCraft.Definitions;
 using ConfigCraft.Dependencies;
 
 namespace ConfigCraft.Controls
@@ -19,14 +20,13 @@ namespace ConfigCraft.Controls
         private readonly ErrorProvider _errorProvider = new ErrorProvider();
         private bool _updating;
 
-        public SettingInputGroup(DependencyEvaluator evaluator)
+        /// <summary>設定ファイルの値で作成します。ファイルにない設定は初期値にします。</summary>
+        public SettingInputGroup(
+            SettingDefinitions definitions, DependencyRuleSet ruleSet, ConfigDocument document)
         {
-            if (evaluator == null)
-            {
-                throw new ArgumentNullException("evaluator");
-            }
-            _evaluator = evaluator;
-            Inputs = evaluator.Definitions.Items.Select(SettingInput.Create).ToList().AsReadOnly();
+            // Control と値が食い違わないように、ほかから変更できない専用のものを使う。
+            _evaluator = new DependencyEvaluator(definitions, ruleSet, document);
+            Inputs = definitions.Items.Select(SettingInput.Create).ToList().AsReadOnly();
             _byKey = Inputs.ToDictionary(i => i.Key);
 
             ShowStates();
@@ -92,29 +92,22 @@ namespace ConfigCraft.Controls
             try
             {
                 // Value を読むと入力途中の内容が確定するため、ほかの Control の値も変わることがある。
-                // 自動設定した値を上書きしないように、それらを先に評価する。
-                foreach (SettingInput input in Inputs.Where(i => i != changed))
+                // 自動設定した値を古い表示で上書きしないように、評価する前に変更をすべて集める。
+                // 最後の操作を優先するため、changed は最後に評価する。
+                List<KeyValuePair<string, string>> edits = Inputs
+                    .OrderBy(i => i == changed)
+                    .Select(i => new KeyValuePair<string, string>(i.Key, i.Value))
+                    .Where(e => e.Value != _evaluator.GetValue(e.Key))
+                    .ToList();
+                foreach (KeyValuePair<string, string> edit in edits)
                 {
-                    TakeValue(input);
-                }
-                if (changed != null)
-                {
-                    TakeValue(changed);
+                    _evaluator.SetValue(edit.Key, edit.Value);
                 }
                 ShowStates();
             }
             finally
             {
                 _updating = false;
-            }
-        }
-
-        private void TakeValue(SettingInput input)
-        {
-            string value = input.Value;
-            if (value != _evaluator.GetValue(input.Key))
-            {
-                _evaluator.SetValue(input.Key, value);
             }
         }
 

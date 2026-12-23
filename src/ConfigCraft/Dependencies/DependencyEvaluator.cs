@@ -48,11 +48,6 @@ namespace ConfigCraft.Dependencies
             Evaluate();
         }
 
-        public SettingDefinitions Definitions
-        {
-            get { return _definitions; }
-        }
-
         /// <summary>保存できるかどうか。選択肢や範囲から外れた値などがあると保存できません。</summary>
         public bool CanSave
         {
@@ -82,17 +77,20 @@ namespace ConfigCraft.Dependencies
             {
                 HashSet<DependencyRule> before = _satisfied;
                 Evaluate();
+                // 成立中の依存関係のうち、対象ごとに先に書いたものだけを使う。
                 List<DependencyRule> triggered = _ruleSet.Rules
-                    .Where(r => r.AssignedValue != null && _satisfied.Contains(r) && !before.Contains(r))
-                    .Where(assigned.Add)
+                    .Where(r => r.AssignedValue != null && _satisfied.Contains(r))
+                    .GroupBy(r => r.TargetKey)
+                    .Select(g => g.First())
+                    .Where(r => !before.Contains(r) && assigned.Add(r))
                     .ToList();
                 if (triggered.Count == 0)
                 {
                     return;
                 }
-                foreach (IGrouping<string, DependencyRule> group in triggered.GroupBy(r => r.TargetKey))
+                foreach (DependencyRule rule in triggered)
                 {
-                    _values[group.Key] = group.First().AssignedValue;
+                    _values[rule.TargetKey] = rule.AssignedValue;
                 }
             }
         }
@@ -127,9 +125,14 @@ namespace ConfigCraft.Dependencies
             foreach (ConfigLine line in _source.Lines)
             {
                 var entry = line as EntryLine;
-                if (entry == null || !_values.ContainsKey(entry.Key))
+                if (entry == null)
                 {
                     document.Lines.Add(line);
+                }
+                else if (!_values.ContainsKey(entry.Key))
+                {
+                    // 値を書き換えられる行なので、元のファイルの行と共有しない。
+                    document.Lines.Add(new EntryLine(entry.Key, entry.Value));
                 }
                 else if (IsEnabled(entry.Key))
                 {

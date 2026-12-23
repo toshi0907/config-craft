@@ -106,6 +106,7 @@ namespace ConfigCraft.Tests
             AssertConditionError(@"""key"":""tls"",""equals"":true");
             AssertConditionError(@"""key"":""tls"",""min"":1");
             AssertConditionError(@"""key"":""level"",""equals"":""x""");
+            AssertConditionError(@"""key"":""level"",""equals"":""1.00000000000000000000000000001""");
             AssertConditionError(@"""key"":""tls"",""equals"":1,""other"":1");
             AssertConditionError(@"""all"":[]");
             AssertConditionError(@"""all"":[{""key"":""tls"",""equals"":1}],""any"":[]");
@@ -118,6 +119,18 @@ namespace ConfigCraft.Tests
 
             StringAssert.StartsWith(
                 AssertError(@"{""dependencies"":[" + valid + @",{""target"":""none""}]}"), "2番目の依存関係:");
+        }
+
+        [TestMethod]
+        public void 正確に表せない桁数の数値を誤りとして通知する()
+        {
+            const string item = @"{{""dependencies"":[{{""target"":""host"",""value"":{0},
+                ""when"":{{""key"":""level"",""equals"":{1}}}}}]}}";
+            const string longNumber = "1.00000000000000000000000000001";
+
+            StringAssert.Contains(AssertError(string.Format(item, "0", longNumber)), longNumber);
+            // 文字列の中の数字は対象にしない。
+            DependencyFile.Parse(string.Format(item, @"""\""" + longNumber + @"""", "-1.50"), Definitions);
         }
 
         [TestMethod]

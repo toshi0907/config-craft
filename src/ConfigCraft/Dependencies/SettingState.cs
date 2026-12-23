@@ -17,7 +17,9 @@ namespace ConfigCraft.Dependencies
             if (isEnabled)
             {
                 bool isEmpty = value.Length == 0;
-                Error = isEmpty && isRequired ? "必須の項目が入力されていません。" : definition.Validate(value);
+                Error = !isEmpty ? definition.Validate(value)
+                    : isRequired ? "必須の項目が入力されていません。"
+                    : null;
                 PreventsSaving = !isEmpty && Error != null;
             }
         }

@@ -116,6 +116,19 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 保存時に確定した数字による自動設定を失わない()
+        {
+            Create("", @"{""target"":""size"",""value"":4,""when"":{""key"":""level"",""equals"":7}}");
+            _group.Find("level").Control.Controls.OfType<TextBox>().Single().Text = "7";
+
+            ConfigDocument document = _group.CreateDocument();
+
+            Assert.AreEqual("7", document.Entries.Single(e => e.Key == "level").Value);
+            Assert.AreEqual("4", document.Entries.Single(e => e.Key == "size").Value);
+            Assert.AreEqual("4", _group.Find("size").Value);
+        }
+
+        [TestMethod]
         public void 入力中の文字の末尾の空白を消さない()
         {
             Create("", "");
@@ -142,10 +155,10 @@ namespace ConfigCraft.Tests
                 new NumberDefinition("size", 0, 10),
                 new ChoiceDefinition("mode", new[] { "fast", "safe" })
             });
-            _group = new SettingInputGroup(new DependencyEvaluator(
+            _group = new SettingInputGroup(
                 definitions,
                 DependencyFile.Parse(@"{""dependencies"":[" + dependencies + "]}", definitions),
-                ConfigDocument.Parse(config)));
+                ConfigDocument.Parse(config));
         }
     }
 }

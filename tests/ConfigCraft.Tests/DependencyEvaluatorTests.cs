@@ -83,6 +83,7 @@ namespace ConfigCraft.Tests
                 new DependencyRule("level", Equal("a", "1"), requires: true));
             evaluator.SetValue("level", "");
             Assert.IsNull(evaluator.GetState("b").Error);
+            Assert.IsNull(evaluator.GetState("level").Error);
 
             evaluator.SetValue("a", "1");
 
@@ -111,6 +112,9 @@ namespace ConfigCraft.Tests
             evaluator.SetValue("a", "1");
             Assert.AreEqual("# 注釈\r\n\r\nother=z,\r\na=1,\r\nc=,\r\n", evaluator.CreateDocument().ToText());
 
+            // 作成した内容を書き換えても、次に作成する内容には影響しない。
+            evaluator.CreateDocument().Entries.Single(e => e.Key == "other").Value = "changed";
+
             evaluator.SetValue("a", "0");
             evaluator.SetValue("b", "3");
             Assert.AreEqual(
@@ -132,6 +136,24 @@ namespace ConfigCraft.Tests
 
             evaluator.SetValue("a", "0");
             evaluator.SetValue("a", "1");
+            Assert.AreEqual("y", evaluator.GetValue("b"));
+        }
+
+        [TestMethod]
+        public void 自動設定は成立中の先に書いた依存関係を優先する()
+        {
+            var evaluator = Create(
+                "a=0,c=0",
+                new DependencyRule("b", Equal("a", "1"), assignedValue: "x"),
+                new DependencyRule("b", Equal("c", "1"), assignedValue: "y"));
+
+            evaluator.SetValue("a", "1");
+            evaluator.SetValue("c", "1");
+            Assert.AreEqual("x", evaluator.GetValue("b"));
+
+            evaluator.SetValue("a", "0");
+            evaluator.SetValue("c", "0");
+            evaluator.SetValue("c", "1");
             Assert.AreEqual("y", evaluator.GetValue("b"));
         }
 

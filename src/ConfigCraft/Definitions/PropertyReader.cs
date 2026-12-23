@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 
 namespace ConfigCraft.Definitions
@@ -11,6 +12,10 @@ namespace ConfigCraft.Definitions
     /// </summary>
     internal sealed class PropertyReader
     {
+        // 文字列の中の数字を拾わないように、文字列にも一致させる。
+        private static readonly Regex StringOrNumber = new Regex(
+            @"""(?:\\.|[^""\\])*""|'(?:\\.|[^'\\])*'|(?<number>-?[0-9]+(?:\.[0-9]+)?)", RegexOptions.Singleline);
+
         private readonly Dictionary<string, object> _unread;
 
         public PropertyReader(object json)
@@ -44,6 +49,7 @@ namespace ConfigCraft.Definitions
                 // 「\uZZZZ」のような誤ったエスケープ。
                 throw new ArgumentException("JSON の形式が正しくありません: " + ex.Message, ex);
             }
+            RejectRoundedNumbers(json);
             return new PropertyReader(root);
         }
 
@@ -164,6 +170,20 @@ namespace ConfigCraft.Definitions
             {
                 throw new ArgumentException(
                     string.Format("「{0}」は指定できません。", string.Join("」「", _unread.Keys)));
+            }
+        }
+
+        // JavaScriptSerializer は桁数の多すぎる小数を黙って丸めるため、元の文字列で確かめる。
+        private static void RejectRoundedNumbers(string json)
+        {
+            foreach (Match match in StringOrNumber.Matches(json))
+            {
+                Group number = match.Groups["number"];
+                decimal parsed;
+                if (number.Success && !NumberDefinition.TryParse(number.Value, out parsed))
+                {
+                    throw new ArgumentException(string.Format("数値「{0}」は桁数が多すぎます。", number.Value));
+                }
             }
         }
 
