@@ -176,6 +176,57 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 自動設定の反映中に入力途中になった数字を失わない()
+        {
+            Create("", @"{""target"":""level"",""value"":4,""when"":{""key"":""tls"",""equals"":1}}");
+            Control sizeText = _group.Find("size").Control.Controls.OfType<TextBox>().Single();
+            _group.Find("level").ValueChanged += (sender, e) => sizeText.Text = "9";
+
+            CheckTls(true);
+
+            Assert.AreEqual("9", _group.Find("size").Value);
+            Assert.AreEqual("9", _group.CreateDocument().Entries.Single(e => e.Key == "size").Value);
+        }
+
+        [TestMethod]
+        public void 自動設定の反映中に入力途中になった数字も保存する()
+        {
+            Create("", @"{""target"":""level"",""value"":4,""when"":{""key"":""tls"",""equals"":1}}");
+            Control sizeText = _group.Find("size").Control.Controls.OfType<TextBox>().Single();
+            ConfigDocument saved = null;
+            _group.Find("level").ValueChanged += (sender, e) =>
+            {
+                sizeText.Text = "9";
+                saved = _group.CreateDocument();
+            };
+
+            CheckTls(true);
+
+            Assert.AreEqual("9", saved.Entries.Single(e => e.Key == "size").Value);
+        }
+
+        [TestMethod]
+        public void 自動設定と代入が変え合う場合は例外にする()
+        {
+            Create("", @"{""target"":""level"",""value"":4,""when"":{""key"":""size"",""equals"":9}},
+                  {""target"":""level"",""value"":4,""when"":{""key"":""tls"",""equals"":1}},
+                  {""target"":""size"",""value"":9,""when"":{""key"":""level"",""equals"":7}},
+                  {""target"":""size"",""value"":0,""when"":{""key"":""level"",""equals"":4}}");
+            SettingInput level = _group.Find("level");
+            level.ValueChanged += (sender, e) => level.Value = "7";
+
+            try
+            {
+                CheckTls(true);
+            }
+            catch (InvalidOperationException)
+            {
+                return;
+            }
+            Assert.Fail("InvalidOperationException が発生しませんでした。");
+        }
+
+        [TestMethod]
         public void 入力中の文字の末尾の空白を消さない()
         {
             Create("", "");

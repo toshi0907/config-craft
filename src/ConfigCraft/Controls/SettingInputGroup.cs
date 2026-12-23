@@ -14,6 +14,9 @@ namespace ConfigCraft.Controls
     /// </summary>
     public sealed class SettingInputGroup : IDisposable
     {
+        // 反映中の代入を取り込んで反映し直す回数の上限。
+        private const int MaxReflections = 100;
+
         private readonly DependencyEvaluator _evaluator;
         private readonly Dictionary<string, SettingInput> _byKey;
         private readonly ErrorProvider _errorProvider = new ErrorProvider();
@@ -104,9 +107,11 @@ namespace ConfigCraft.Controls
         /// <param name="changed">値が変わった Control。特定の Control の変更によらない場合は null。</param>
         private void Update(SettingInput changed)
         {
-            // 反映中は、まだ反映していない古い表示を変更と見なさない。評価は済んでいる。
+            // 反映中は、まだ反映していない古い表示を変更と見なさない。
+            // 入力途中の内容だけを確定し、OnValueChanged で取り込む。それ以外の評価は済んでいる。
             if (_reflecting)
             {
+                CommitPendingInputs();
                 return;
             }
 
@@ -117,12 +122,8 @@ namespace ConfigCraft.Controls
             }
             try
             {
-                // Value を読むと入力途中の内容が確定する。値が変わればその ValueChanged からここに
-                // 再び入って評価まで済ませるため、このループの後には入力途中の Control は残らない。
-                foreach (SettingInput input in Inputs)
-                {
-                    string committed = input.Value;
-                }
+                // 値が変わればその ValueChanged からここに再び入り、評価まで済ませる。
+                CommitPendingInputs();
 
                 // 自動設定した値を古い表示で上書きしないように、評価する前に変更をすべて集める。
                 // 最後の操作を優先するため、きっかけになった Control は最後に評価する。
@@ -146,17 +147,34 @@ namespace ConfigCraft.Controls
             }
         }
 
+        private void CommitPendingInputs()
+        {
+            foreach (SettingInput input in Inputs)
+            {
+                // Value を読むと、入力途中の内容が確定する。
+                string committed = input.Value;
+            }
+        }
+
+        /// <exception cref="InvalidOperationException">
+        /// 自動設定と、ValueChanged を受け取った側の代入が互いに値を変え続けて、値が決まりません。
+        /// </exception>
         private void Reflect()
         {
             _reflecting = true;
             try
             {
-                do
+                for (int i = 0; i < MaxReflections; i++)
                 {
                     _changedWhileReflecting = false;
                     ShowStates();
+                    if (!_changedWhileReflecting)
+                    {
+                        return;
+                    }
                 }
-                while (_changedWhileReflecting);
+                throw new InvalidOperationException(
+                    "依存関係による自動設定と、ValueChanged の中での代入が、互いに値を変え続けています。");
             }
             finally
             {
@@ -174,8 +192,10 @@ namespace ConfigCraft.Controls
                     input.Definition = state.Definition;
                 }
                 // 入力中の前後の空白を消さないように、変わった時だけ代入する。
+                // Value を読むと入力途中の内容が確定し、評価済みの値も変わることがあるため、先に読む。
+                string shown = input.Value;
                 string value = _evaluator.GetValue(input.Key);
-                if (input.Value != value)
+                if (shown != value)
                 {
                     input.Value = value;
                 }
