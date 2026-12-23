@@ -78,15 +78,48 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
-        public void ファイルに保存して読み込める()
+        public void BOMなしのUTF8で保存して読み込める()
+        {
+            WithTempFile(path =>
+            {
+                ConfigDocument.Parse("名前=テスト,").Save(path);
+
+                CollectionAssert.AreEqual(
+                    new UTF8Encoding(false).GetBytes("名前=テスト,\r\n"),
+                    File.ReadAllBytes(path));
+                Assert.AreEqual("名前=テスト,\r\n", ConfigDocument.Load(path).ToText());
+            });
+        }
+
+        [TestMethod]
+        public void BOM付きのUTF8を読み込める()
+        {
+            WithTempFile(path =>
+            {
+                File.WriteAllText(path, "名前=テスト,", new UTF8Encoding(true));
+
+                Assert.AreEqual("名前", ConfigDocument.Load(path).Entries.Single().Key);
+            });
+        }
+
+        [TestMethod]
+        public void UTF8でないファイルを拒否する()
+        {
+            WithTempFile(path =>
+            {
+                // Shift_JIS の「a=あ,」
+                File.WriteAllBytes(path, new byte[] { 0x61, 0x3D, 0x82, 0xA0, 0x2C });
+
+                AssertArgumentError(() => ConfigDocument.Load(path));
+            });
+        }
+
+        private static void WithTempFile(Action<string> action)
         {
             string path = Path.GetTempFileName();
             try
             {
-                var encoding = new UTF8Encoding(false);
-                ConfigDocument.Parse("名前=テスト,").Save(path, encoding);
-
-                Assert.AreEqual("名前=テスト,\r\n", ConfigDocument.Load(path, encoding).ToText());
+                action(path);
             }
             finally
             {

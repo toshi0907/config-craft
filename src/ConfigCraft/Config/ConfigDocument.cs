@@ -12,6 +12,9 @@ namespace ConfigCraft.Config
     /// </summary>
     public class ConfigDocument
     {
+        // BOM なしの UTF-8。不正なバイト列は文字化けさせず例外にする。
+        private static readonly Encoding FileEncoding = new UTF8Encoding(false, true);
+
         private readonly List<ConfigLine> _lines = new List<ConfigLine>();
 
         /// <summary>コメントと空行を含むすべての行。</summary>
@@ -49,17 +52,18 @@ namespace ConfigCraft.Config
             return document;
         }
 
-        /// <summary>ファイルを読み込みます。BOM がある場合は encoding より優先されます。</summary>
+        /// <summary>UTF-8 のファイルを読み込みます。BOM の有無は問いません。</summary>
+        /// <exception cref="DecoderFallbackException">UTF-8 として読み込めません。</exception>
         /// <exception cref="ConfigFormatException">形式の誤った行があります。</exception>
-        public static ConfigDocument Load(string path, Encoding encoding)
+        public static ConfigDocument Load(string path)
         {
-            return Parse(File.ReadAllText(path, encoding));
+            return Parse(File.ReadAllText(path, FileEncoding));
         }
 
-        /// <summary>ファイルに保存します。</summary>
-        public void Save(string path, Encoding encoding)
+        /// <summary>BOM なしの UTF-8 でファイルに保存します。</summary>
+        public void Save(string path)
         {
-            File.WriteAllText(path, ToText(), encoding);
+            File.WriteAllText(path, ToText(), FileEncoding);
         }
 
         /// <summary>ファイルに書き出す文字列を返します。改行は CRLF です。</summary>
