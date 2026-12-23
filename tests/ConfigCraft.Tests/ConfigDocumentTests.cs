@@ -111,6 +111,12 @@ namespace ConfigCraft.Tests
                 File.WriteAllBytes(path, new byte[] { 0x61, 0x3D, 0x82, 0xA0, 0x2C });
 
                 AssertArgumentError(() => ConfigDocument.Load(path));
+
+                // BOM の後に不正なバイト列がある場合と、UTF-16 の場合
+                File.WriteAllBytes(path, new byte[] { 0xEF, 0xBB, 0xBF, 0x61, 0x3D, 0xFF, 0x2C });
+                AssertArgumentError(() => ConfigDocument.Load(path));
+                File.WriteAllText(path, "a=1,", Encoding.Unicode);
+                AssertArgumentError(() => ConfigDocument.Load(path));
             });
         }
 

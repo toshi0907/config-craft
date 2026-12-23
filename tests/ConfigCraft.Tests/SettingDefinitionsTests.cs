@@ -56,6 +56,7 @@ namespace ConfigCraft.Tests
             AssertDefinitionError("");
             AssertDefinitionError("{");
             AssertDefinitionError("[]");
+            AssertDefinitionError(@"{""settings"":[{""key"":""\uZZZZ"",""type"":""flag""}]}");
             AssertDefinitionError("{}");
             AssertDefinitionError(@"{""settings"":[],""other"":1}");
             AssertDefinitionError(@"{""settings"":[1]}");
@@ -124,6 +125,11 @@ namespace ConfigCraft.Tests
             Assert.IsNotNull(integer.Validate("1.5"));
             Assert.IsNotNull(integer.Validate(""));
             Assert.IsNotNull(integer.Validate("1,0"));
+            Assert.IsNull(integer.Validate("+01." + new string('0', 40)));
+            Assert.IsNotNull(integer.Validate("1." + new string('0', 28) + "1"));
+            Assert.IsNotNull(integer.Validate("0." + new string('9', 32)));
+            Assert.IsNull(new NumberDefinition("n").Validate("-0"));
+            Assert.IsNull(new NumberDefinition("n").Validate("100"));
             Assert.IsNull(new NumberDefinition("n", decimalPlaces: 1).Validate("-1.5"));
             Assert.IsNotNull(new NumberDefinition("n", decimalPlaces: 1).Validate("1.55"));
         }

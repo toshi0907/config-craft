@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text;
+using ConfigCraft.Config;
 using ConfigCraft.Definitions;
 
 namespace ConfigCraft.Dependencies
@@ -12,15 +12,12 @@ namespace ConfigCraft.Dependencies
     /// </summary>
     public static class DependencyFile
     {
-        // 不正なバイト列は文字化けさせず例外にする。
-        private static readonly Encoding FileEncoding = new UTF8Encoding(false, true);
-
         /// <summary>UTF-8 のファイルを読み込みます。BOM の有無は問いません。</summary>
         /// <exception cref="DecoderFallbackException">UTF-8 として読み込めません。</exception>
         /// <exception cref="DependencyException">依存関係に誤りがあります。</exception>
         public static DependencyRuleSet Load(string path, SettingDefinitions definitions)
         {
-            return Parse(File.ReadAllText(path, FileEncoding), definitions);
+            return Parse(Utf8File.ReadAllText(path), definitions);
         }
 
         /// <summary>JSON の文字列を解析します。</summary>

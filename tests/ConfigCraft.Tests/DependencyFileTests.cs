@@ -81,6 +81,7 @@ namespace ConfigCraft.Tests
         {
             AssertError("{");
             AssertError("{}");
+            AssertError(@"{""dependencies"":""\uZZZZ""}");
             AssertError(@"{""dependencies"":[],""other"":1}");
             AssertError(@"{""dependencies"":[1]}");
 

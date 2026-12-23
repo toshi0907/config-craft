@@ -78,7 +78,12 @@ namespace ConfigCraft.Controls
         /// <summary>現在の値が定義に合わない理由。問題がなければ null。</summary>
         public string Error
         {
-            get { return _definition.Validate(Value); }
+            get
+            {
+                // Value を読むと ValueChanged が発生し、その中で定義が差し替わることがあるため、先に読む。
+                string value = Value;
+                return _definition.Validate(value);
+            }
         }
 
         /// <summary>定義の種類に対応する Control を作成します。</summary>
@@ -140,7 +145,7 @@ namespace ConfigCraft.Controls
 
         private void ChangeValue(string value)
         {
-            bool changed = value != _value;
+            bool changed = value.Trim() != _value.Trim();
             _value = value;
             UpdateControl(false);
             if (changed && ValueChanged != null)

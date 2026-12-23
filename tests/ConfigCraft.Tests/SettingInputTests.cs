@@ -76,7 +76,11 @@ namespace ConfigCraft.Tests
             var input = SettingInput.Create(new TextDefinition("k", 5));
             var textBox = (TextBox)input.Control;
 
-            textBox.Text = "a b ";
+            AssertChanges(input, "a b", () =>
+            {
+                textBox.Text = "a b";
+                textBox.Text = "a b ";
+            });
 
             Assert.AreEqual("a b ", textBox.Text);
             Assert.AreEqual("a b", input.Value);
@@ -194,6 +198,17 @@ namespace ConfigCraft.Tests
             input.Value = "3";
             Assert.AreEqual(5m, numeric.Maximum);
             Assert.IsNull(input.Error);
+        }
+
+        [TestMethod]
+        public void 変更通知の中で差し替えた定義で検査する()
+        {
+            var input = SettingInput.Create(new NumberDefinition("k", 0, 10));
+            input.ValueChanged += (sender, e) => input.Definition = new NumberDefinition("k", 0, 5);
+
+            Type((NumericUpDown)input.Control, "8");
+
+            Assert.IsNotNull(input.Error);
         }
 
         [TestMethod]

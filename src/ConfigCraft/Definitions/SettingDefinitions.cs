@@ -1,9 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.IO;
 using System.Linq;
 using System.Text;
+using ConfigCraft.Config;
 
 namespace ConfigCraft.Definitions
 {
@@ -12,9 +12,6 @@ namespace ConfigCraft.Definitions
     /// </summary>
     public class SettingDefinitions
     {
-        // 不正なバイト列は文字化けさせず例外にする。
-        private static readonly Encoding FileEncoding = new UTF8Encoding(false, true);
-
         private readonly Dictionary<string, SettingDefinition> _byKey;
 
         /// <exception cref="ArgumentException">キーが重複しています。</exception>
@@ -51,7 +48,7 @@ namespace ConfigCraft.Definitions
         /// <exception cref="SettingDefinitionException">定義に誤りがあります。</exception>
         public static SettingDefinitions Load(string path)
         {
-            return Parse(File.ReadAllText(path, FileEncoding));
+            return Parse(Utf8File.ReadAllText(path));
         }
 
         /// <summary>JSON の文字列を解析します。</summary>

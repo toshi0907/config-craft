@@ -102,14 +102,16 @@ namespace ConfigCraft.Definitions
             get { return Format(Math.Max(Minimum, Math.Min(Maximum, 0))); }
         }
 
-        /// <summary>設定ファイルの値を数字として読み取ります。</summary>
+        /// <summary>設定ファイルの値を数字として読み取ります。正確に表せない桁数の値は読み取りません。</summary>
         public static bool TryParse(string value, out decimal number)
         {
+            // decimal.TryParse は多すぎる桁を丸めるため、丸められていないことも確かめる。
             return decimal.TryParse(
                 value,
                 NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
                 CultureInfo.InvariantCulture,
-                out number);
+                out number)
+                && TrimDigits(value) == TrimDigits(number.ToString(CultureInfo.InvariantCulture));
         }
 
         /// <summary>小数桁数に丸め、設定ファイルに書く文字列にします。</summary>
@@ -124,7 +126,7 @@ namespace ConfigCraft.Definitions
             decimal number;
             if (!TryParse(value, out number))
             {
-                return string.Format("「{0}」は数字ではありません。", value);
+                return string.Format("「{0}」は数字ではないか、桁数が多すぎます。", value);
             }
             if (number < Minimum)
             {
@@ -141,6 +143,13 @@ namespace ConfigCraft.Definitions
                     : string.Format("「{0}」は小数が {1} 桁を超えています。", value, DecimalPlaces);
             }
             return null;
+        }
+
+        /// <summary>符号と、値に影響しない 0 を取り除きます。</summary>
+        private static string TrimDigits(string number)
+        {
+            number = number.TrimStart('+', '-').TrimStart('0');
+            return number.Contains(".") ? number.TrimEnd('0').TrimEnd('.') : number;
         }
 
         private static bool FitsDecimalPlaces(decimal number, int decimalPlaces)
