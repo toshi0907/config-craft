@@ -1,0 +1,8 @@
+* text=auto
+
+# Visual Studio 用のファイルは CRLF で統一する
+*.cs     text eol=crlf
+*.csproj text eol=crlf
+*.sln    text eol=crlf
+*.config text eol=crlf
+*.resx   text eol=crlf

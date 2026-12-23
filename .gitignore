@@ -1,0 +1,22 @@
+# ビルド出力
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+
+# Visual Studio
+.vs/
+*.suo
+*.user
+*.sdf
+*.opensdf
+
+# テスト結果
+[Tt]est[Rr]esult*/
+
+# NuGet
+packages/
+
+# ReSharper
+_ReSharper*/
+*.DotSettings.user
