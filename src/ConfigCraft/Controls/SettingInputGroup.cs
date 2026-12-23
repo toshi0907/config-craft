@@ -4,7 +4,6 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Windows.Forms;
 using ConfigCraft.Config;
-using ConfigCraft.Definitions;
 using ConfigCraft.Dependencies;
 
 namespace ConfigCraft.Controls
@@ -18,18 +17,25 @@ namespace ConfigCraft.Controls
         private readonly DependencyEvaluator _evaluator;
         private readonly Dictionary<string, SettingInput> _byKey;
         private readonly ErrorProvider _errorProvider = new ErrorProvider();
-        private bool _updating;
+
+        // 評価中の変更のきっかけになった Control。評価中でなければ null。
+        private SettingInput _trigger;
+
+        // 評価した結果を Control に反映している間は true。
+        private bool _reflecting;
+
+        // 反映している間に値が変わり、反映し直す必要があれば true。
+        private bool _changedWhileReflecting;
 
         /// <summary>設定ファイルの値で作成します。ファイルにない設定は初期値にします。</summary>
-        public SettingInputGroup(
-            SettingDefinitions definitions, DependencyRuleSet ruleSet, ConfigDocument document)
+        public SettingInputGroup(DependencyRuleSet ruleSet, ConfigDocument document)
         {
             // Control と値が食い違わないように、ほかから変更できない専用のものを使う。
-            _evaluator = new DependencyEvaluator(definitions, ruleSet, document);
-            Inputs = definitions.Items.Select(SettingInput.Create).ToList().AsReadOnly();
+            _evaluator = new DependencyEvaluator(ruleSet, document);
+            Inputs = ruleSet.Definitions.Items.Select(SettingInput.Create).ToList().AsReadOnly();
             _byKey = Inputs.ToDictionary(i => i.Key);
 
-            ShowStates();
+            Reflect();
             foreach (SettingInput input in Inputs)
             {
                 input.ValueChanged += OnValueChanged;
@@ -78,27 +84,50 @@ namespace ConfigCraft.Controls
 
         private void OnValueChanged(object sender, EventArgs e)
         {
-            Update((SettingInput)sender);
+            var input = (SettingInput)sender;
+            if (!_reflecting)
+            {
+                Update(input);
+                return;
+            }
+
+            // 反映による変更は評価済みの値と一致する。一致しなければ、
+            // ValueChanged を受け取った側が反映中に代入した値なので、失わないように取り込む。
+            if (input.Value != _evaluator.GetValue(input.Key))
+            {
+                _evaluator.SetValue(input.Key, input.Value);
+                _changedWhileReflecting = true;
+            }
         }
 
+        /// <summary>すべての Control の変更を評価し、結果を反映します。</summary>
         /// <param name="changed">値が変わった Control。特定の Control の変更によらない場合は null。</param>
         private void Update(SettingInput changed)
         {
-            // 評価した結果を Control に反映している間は、まだ反映していない古い表示を変更と見なさない。
-            // 反映中の ValueChanged のほか、その中で CanSave などを使った場合もここに来る。
-            if (_updating)
+            // 反映中は、まだ反映していない古い表示を変更と見なさない。評価は済んでいる。
+            if (_reflecting)
             {
                 return;
             }
 
-            _updating = true;
+            bool isOutermost = _trigger == null;
+            if (isOutermost)
+            {
+                _trigger = changed;
+            }
             try
             {
-                // Value を読むと入力途中の内容が確定するため、ほかの Control の値も変わることがある。
+                // Value を読むと入力途中の内容が確定する。値が変わればその ValueChanged からここに
+                // 再び入って評価まで済ませるため、このループの後には入力途中の Control は残らない。
+                foreach (SettingInput input in Inputs)
+                {
+                    string committed = input.Value;
+                }
+
                 // 自動設定した値を古い表示で上書きしないように、評価する前に変更をすべて集める。
-                // 最後の操作を優先するため、changed は最後に評価する。
+                // 最後の操作を優先するため、きっかけになった Control は最後に評価する。
                 List<KeyValuePair<string, string>> edits = Inputs
-                    .OrderBy(i => i == changed)
+                    .OrderBy(i => i == _trigger)
                     .Select(i => new KeyValuePair<string, string>(i.Key, i.Value))
                     .Where(e => e.Value != _evaluator.GetValue(e.Key))
                     .ToList();
@@ -106,11 +135,32 @@ namespace ConfigCraft.Controls
                 {
                     _evaluator.SetValue(edit.Key, edit.Value);
                 }
-                ShowStates();
+                Reflect();
             }
             finally
             {
-                _updating = false;
+                if (isOutermost)
+                {
+                    _trigger = null;
+                }
+            }
+        }
+
+        private void Reflect()
+        {
+            _reflecting = true;
+            try
+            {
+                do
+                {
+                    _changedWhileReflecting = false;
+                    ShowStates();
+                }
+                while (_changedWhileReflecting);
+            }
+            finally
+            {
+                _reflecting = false;
             }
         }
 

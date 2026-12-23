@@ -10,38 +10,40 @@ namespace ConfigCraft.Dependencies
     /// </summary>
     public sealed class DependencyRule
     {
-        /// <param name="targetKey">効果を与える対象の設定のキー。</param>
+        /// <param name="target">効果を与える対象の設定の定義。</param>
         /// <param name="condition">条件。</param>
         /// <param name="disables">対象を無効にするかどうか。</param>
         /// <param name="requires">対象を必須にするかどうか。</param>
         /// <param name="definition">選択肢や数字の範囲を変えた、対象の定義。変えない場合は null。</param>
         /// <param name="assignedValue">条件を満たした時に対象へ設定する値。設定しない場合は null。</param>
-        /// <exception cref="ArgumentException">条件が対象自身を参照しているか、定義が対象のものではありません。</exception>
+        /// <exception cref="ArgumentException">条件が対象自身を参照しているか、変更後の定義のキーか種類が対象と異なります。</exception>
         public DependencyRule(
-            string targetKey,
+            SettingDefinition target,
             DependencyCondition condition,
             bool disables = false,
             bool requires = false,
             SettingDefinition definition = null,
             string assignedValue = null)
         {
-            if (targetKey == null)
+            if (target == null)
             {
-                throw new ArgumentNullException("targetKey");
+                throw new ArgumentNullException("target");
             }
             if (condition == null)
             {
                 throw new ArgumentNullException("condition");
             }
-            if (condition.ReferencedKeys.Contains(targetKey))
+            if (condition.ReferencedDefinitions.Any(d => d.Key == target.Key))
             {
-                throw new ArgumentException(string.Format("「{0}」の条件に、その設定自身は使えません。", targetKey));
+                throw new ArgumentException(string.Format("「{0}」の条件に、その設定自身は使えません。", target.Key));
             }
-            if (definition != null && definition.Key != targetKey)
+            if (definition != null
+                && (definition.Key != target.Key || definition.GetType() != target.GetType()))
             {
-                throw new ArgumentException(string.Format("「{0}」の定義ではありません。", targetKey));
+                throw new ArgumentException(
+                    string.Format("「{0}」とキーか種類が異なる定義には変えられません。", target.Key));
             }
-            TargetKey = targetKey;
+            Target = target;
             Condition = condition;
             Disables = disables;
             Requires = requires;
@@ -49,8 +51,8 @@ namespace ConfigCraft.Dependencies
             AssignedValue = assignedValue == null ? null : EntryLine.NormalizeValue(assignedValue);
         }
 
-        /// <summary>効果を与える対象の設定のキー。</summary>
-        public string TargetKey { get; private set; }
+        /// <summary>効果を与える対象の設定の定義。</summary>
+        public SettingDefinition Target { get; private set; }
 
         public DependencyCondition Condition { get; private set; }
 

@@ -10,10 +10,17 @@ namespace ConfigCraft.Tests
     [TestClass]
     public class DependencyEvaluatorTests
     {
+        private static readonly SettingDefinitions Definitions = new SettingDefinitions(new SettingDefinition[]
+        {
+            new TextDefinition("a"), new TextDefinition("b"), new TextDefinition("c"),
+            new TextDefinition("protocol"), new TextDefinition("tls"), new TextDefinition("certificate"),
+            Choice("x", "y"), new NumberDefinition("level", 0, 10)
+        });
+
         [TestMethod]
         public void 条件を満たす間だけ無効になり値は保持する()
         {
-            var evaluator = Create("a=0,b=x", new DependencyRule("b", Equal("a", "1"), disables: true));
+            var evaluator = Create("a=0,b=x", new DependencyRule(Find("b"), Equal("a", "1"), disables: true));
             Assert.IsTrue(evaluator.GetState("b").IsEnabled);
 
             evaluator.SetValue("a", "1");
@@ -27,7 +34,7 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void 条件を満たす間だけ必須になる()
         {
-            var evaluator = Create("a=0", new DependencyRule("b", Equal("a", "1"), requires: true));
+            var evaluator = Create("a=0", new DependencyRule(Find("b"), Equal("a", "1"), requires: true));
             Assert.IsFalse(evaluator.GetState("b").IsRequired);
 
             evaluator.SetValue("a", "1");
@@ -40,9 +47,9 @@ namespace ConfigCraft.Tests
         {
             var evaluator = Create(
                 "a=1",
-                new DependencyRule("mode", Equal("a", "0"), definition: Choice("p")),
-                new DependencyRule("mode", Equal("a", "1"), definition: Choice("q", "r")),
-                new DependencyRule("mode", Equal("a", "1"), definition: Choice("s")));
+                new DependencyRule(Find("mode"), Equal("a", "0"), definition: Choice("p")),
+                new DependencyRule(Find("mode"), Equal("a", "1"), definition: Choice("q", "r")),
+                new DependencyRule(Find("mode"), Equal("a", "1"), definition: Choice("s")));
 
             CollectionAssert.AreEqual(new[] { "q", "r" }, GetOptions(evaluator));
 
@@ -55,8 +62,8 @@ namespace ConfigCraft.Tests
         {
             var evaluator = Create(
                 "a=0,mode=x,level=8",
-                new DependencyRule("mode", Equal("a", "1"), definition: Choice("y")),
-                new DependencyRule("level", Equal("a", "2"), definition: new NumberDefinition("level", 0, 5)));
+                new DependencyRule(Find("mode"), Equal("a", "1"), definition: Choice("y")),
+                new DependencyRule(Find("level"), Equal("a", "2"), definition: new NumberDefinition("level", 0, 5)));
             Assert.IsTrue(evaluator.CanSave);
 
             evaluator.SetValue("a", "1");
@@ -79,8 +86,8 @@ namespace ConfigCraft.Tests
         {
             var evaluator = Create(
                 "a=0",
-                new DependencyRule("b", Equal("a", "1"), requires: true),
-                new DependencyRule("level", Equal("a", "1"), requires: true));
+                new DependencyRule(Find("b"), Equal("a", "1"), requires: true),
+                new DependencyRule(Find("level"), Equal("a", "1"), requires: true));
             evaluator.SetValue("level", "");
             Assert.IsNull(evaluator.GetState("b").Error);
             Assert.IsNull(evaluator.GetState("level").Error);
@@ -95,17 +102,18 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void 無効な設定だけを除いて保存する()
         {
+            var a = new TextDefinition("a");
+            var b = new NumberDefinition("b", 0, 5);
+            var d = new TextDefinition("d");
+            var disabling = new ComparisonCondition(a, ComparisonOperator.Equal, "1");
             var evaluator = new DependencyEvaluator(
-                new SettingDefinitions(new SettingDefinition[]
-                {
-                    new TextDefinition("a"), new NumberDefinition("b", 0, 5), new TextDefinition("c"),
-                    new TextDefinition("d")
-                }),
-                new DependencyRuleSet(new[]
-                {
-                    new DependencyRule("b", Equal("a", "1"), disables: true),
-                    new DependencyRule("d", Equal("a", "1"), disables: true)
-                }),
+                new DependencyRuleSet(
+                    new SettingDefinitions(new SettingDefinition[] { a, b, new TextDefinition("c"), d }),
+                    new[]
+                    {
+                        new DependencyRule(b, disabling, disables: true),
+                        new DependencyRule(d, disabling, disables: true)
+                    }),
                 ConfigDocument.Parse("# 注釈\nb=99,\n\nother=z,\na=0,\n"));
             Assert.IsFalse(evaluator.CanSave);
 
@@ -125,7 +133,7 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void 条件を満たした時だけ値を自動設定し後から変更できる()
         {
-            var evaluator = Create("a=0,b=x", new DependencyRule("b", Equal("a", "1"), assignedValue: "y"));
+            var evaluator = Create("a=0,b=x", new DependencyRule(Find("b"), Equal("a", "1"), assignedValue: "y"));
 
             evaluator.SetValue("a", "1");
             Assert.AreEqual("y", evaluator.GetValue("b"));
@@ -144,8 +152,8 @@ namespace ConfigCraft.Tests
         {
             var evaluator = Create(
                 "a=0,c=0",
-                new DependencyRule("b", Equal("a", "1"), assignedValue: "x"),
-                new DependencyRule("b", Equal("c", "1"), assignedValue: "y"));
+                new DependencyRule(Find("b"), Equal("a", "1"), assignedValue: "x"),
+                new DependencyRule(Find("b"), Equal("c", "1"), assignedValue: "y"));
 
             evaluator.SetValue("a", "1");
             evaluator.SetValue("c", "1");
@@ -160,7 +168,7 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void 最初から条件を満たしていても読み込んだ値は変えない()
         {
-            var evaluator = Create("a=1,b=x", new DependencyRule("b", Equal("a", "1"), assignedValue: "y"));
+            var evaluator = Create("a=1,b=x", new DependencyRule(Find("b"), Equal("a", "1"), assignedValue: "y"));
 
             Assert.AreEqual("x", evaluator.GetValue("b"));
         }
@@ -170,17 +178,17 @@ namespace ConfigCraft.Tests
         {
             var chained = Create(
                 "a=0,b=0,c=0",
-                new DependencyRule("c", Equal("b", "1"), assignedValue: "1"),
-                new DependencyRule("b", Equal("a", "1"), assignedValue: "1"));
+                new DependencyRule(Find("c"), Equal("b", "1"), assignedValue: "1"),
+                new DependencyRule(Find("b"), Equal("a", "1"), assignedValue: "1"));
             chained.SetValue("a", "1");
             Assert.AreEqual("1", chained.GetValue("c"));
 
             var circular = Create(
                 "a=0,b=0",
-                new DependencyRule("b", Equal("a", "1"), assignedValue: "1"),
-                new DependencyRule("a", Equal("b", "1"), assignedValue: "0"),
-                new DependencyRule("b", Equal("a", "0"), assignedValue: "0"),
-                new DependencyRule("a", Equal("b", "0"), assignedValue: "1"));
+                new DependencyRule(Find("b"), Equal("a", "1"), assignedValue: "1"),
+                new DependencyRule(Find("a"), Equal("b", "1"), assignedValue: "0"),
+                new DependencyRule(Find("b"), Equal("a", "0"), assignedValue: "0"),
+                new DependencyRule(Find("a"), Equal("b", "0"), assignedValue: "1"));
             circular.SetValue("a", "1");
         }
 
@@ -189,8 +197,8 @@ namespace ConfigCraft.Tests
         {
             var evaluator = Create(
                 "protocol=tcp,tls=1",
-                new DependencyRule("certificate", Equal("tls", "1"), requires: true),
-                new DependencyRule("tls", Equal("protocol", "udp"), disables: true));
+                new DependencyRule(Find("certificate"), Equal("tls", "1"), requires: true),
+                new DependencyRule(Find("tls"), Equal("protocol", "udp"), disables: true));
             Assert.IsTrue(evaluator.GetState("certificate").IsRequired);
 
             evaluator.SetValue("protocol", "udp");
@@ -233,25 +241,43 @@ namespace ConfigCraft.Tests
             Assert.IsTrue(any.IsSatisfied(onlyA));
             Assert.IsTrue(all.IsSatisfied(key => "1"));
             Assert.IsFalse(any.IsSatisfied(key => "0"));
-            CollectionAssert.AreEqual(new[] { "a", "b" }, all.ReferencedKeys.ToArray());
+            CollectionAssert.AreEqual(new[] { Find("a"), Find("b") }, all.ReferencedDefinitions.ToArray());
         }
 
         [TestMethod]
-        public void 設定の定義と合わない依存関係を拒否する()
+        public void 別の定義から作った依存関係を拒否する()
+        {
+            var other = new TextDefinition("b");
+            AssertThrows<ArgumentException>(
+                () => Create("a=0", new DependencyRule(other, Equal("a", "1"), disables: true)));
+            AssertThrows<ArgumentException>(() => Create(
+                "a=0",
+                new DependencyRule(
+                    Find("a"),
+                    new CompositeCondition(
+                        ConditionCombination.All,
+                        new[] { Equal("c", "1"), new ComparisonCondition(other, ComparisonOperator.Equal, "1") }),
+                    disables: true)));
+        }
+
+        [TestMethod]
+        public void 対象に合わない自動設定の値を拒否する()
         {
             AssertThrows<ArgumentException>(
-                () => Create("", new DependencyRule("none", Equal("a", "1"), disables: true)));
-            AssertThrows<ArgumentException>(
-                () => Create("", new DependencyRule("a", Equal("none", "1"), disables: true)));
-            AssertThrows<ArgumentException>(
-                () => Create("", new DependencyRule("a", Equal("b", "1"), definition: new FlagDefinition("a"))));
+                () => Create("a=0", new DependencyRule(Find("mode"), Equal("a", "1"), assignedValue: "z")));
+
+            // ほかの依存関係で選べるようになる値は使える。
+            Create(
+                "a=0",
+                new DependencyRule(Find("mode"), Equal("a", "1"), assignedValue: "z"),
+                new DependencyRule(Find("mode"), Equal("b", "1"), definition: Choice("z")));
         }
 
         [TestMethod]
         public void 誤った依存関係は作れない()
         {
-            AssertThrows<ArgumentException>(() => new DependencyRule("a", Equal("a", "1")));
-            AssertThrows<ArgumentException>(() => new DependencyRule("a", Equal("b", "1"), definition: Choice("x")));
+            AssertThrows<ArgumentException>(() => new DependencyRule(Find("a"), Equal("a", "1")));
+            AssertThrows<ArgumentException>(() => new DependencyRule(Find("a"), Equal("b", "1"), definition: new FlagDefinition("a")));
             AssertThrows<ArgumentException>(
                 () => new ComparisonCondition(new NumberDefinition("k"), ComparisonOperator.Equal, "x"));
             AssertThrows<ArgumentException>(
@@ -260,31 +286,29 @@ namespace ConfigCraft.Tests
                 () => new ComparisonCondition(new FlagDefinition("k"), ComparisonOperator.Equal, "true"));
             AssertThrows<ArgumentException>(
                 () => new CompositeCondition(ConditionCombination.All, new DependencyCondition[0]));
-            AssertThrows<ArgumentException>(() => new DependencyRuleSet(new[]
+            AssertThrows<ArgumentException>(() => new DependencyRuleSet(Definitions, new[]
             {
-                new DependencyRule("a", Equal("b", "1"), disables: true),
-                new DependencyRule("b", Equal("c", "1"), disables: true),
-                new DependencyRule("c", Equal("a", "1"), disables: true)
+                new DependencyRule(Find("a"), Equal("b", "1"), disables: true),
+                new DependencyRule(Find("b"), Equal("c", "1"), disables: true),
+                new DependencyRule(Find("c"), Equal("a", "1"), disables: true)
             }));
         }
 
         private static DependencyEvaluator Create(string values, params DependencyRule[] rules)
         {
-            var definitions = new SettingDefinition[]
-            {
-                new TextDefinition("a"), new TextDefinition("b"), new TextDefinition("c"),
-                new TextDefinition("protocol"), new TextDefinition("tls"), new TextDefinition("certificate"),
-                Choice("x", "y"), new NumberDefinition("level", 0, 10)
-            };
             return new DependencyEvaluator(
-                new SettingDefinitions(definitions),
-                new DependencyRuleSet(rules),
-                ConfigDocument.Parse(values.Length == 0 ? "" : values.Replace(",", ",\n") + ","));
+                new DependencyRuleSet(Definitions, rules),
+                ConfigDocument.Parse(values.Replace(",", ",\n") + ","));
+        }
+
+        private static SettingDefinition Find(string key)
+        {
+            return Definitions.Find(key);
         }
 
         private static DependencyCondition Equal(string key, string value)
         {
-            return new ComparisonCondition(new TextDefinition(key), ComparisonOperator.Equal, value);
+            return new ComparisonCondition(Find(key), ComparisonOperator.Equal, value);
         }
 
         private static ChoiceDefinition Choice(params string[] options)

@@ -147,6 +147,35 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 入力途中の数字が確定した通知の中でも新しい値を保存する()
+        {
+            Create("", @"{""target"":""size"",""value"":4,""when"":{""key"":""level"",""equals"":7}}");
+            ConfigDocument saved = null;
+            _group.Find("level").ValueChanged += (sender, e) => saved = _group.CreateDocument();
+            _group.Find("level").Control.Controls.OfType<TextBox>().Single().Text = "7";
+
+            Assert.IsTrue(_group.CanSave);
+
+            Assert.AreEqual("7", saved.Entries.Single(e => e.Key == "level").Value);
+            Assert.AreEqual("4", saved.Entries.Single(e => e.Key == "size").Value);
+        }
+
+        [TestMethod]
+        public void 自動設定の反映中に代入された値を失わない()
+        {
+            Create("", @"{""target"":""level"",""value"":4,""when"":{""key"":""tls"",""equals"":1}},
+                  {""target"":""host"",""disable"":true,""when"":{""key"":""size"",""equals"":9}}");
+            _group.Find("level").ValueChanged += (sender, e) => _group.Find("size").Value = "9";
+
+            CheckTls(true);
+
+            Assert.AreEqual("4", _group.Find("level").Value);
+            Assert.AreEqual("9", _group.Find("size").Value);
+            Assert.AreEqual("9", _group.CreateDocument().Entries.Single(e => e.Key == "size").Value);
+            Assert.IsFalse(_group.Find("host").Control.Enabled);
+        }
+
+        [TestMethod]
         public void 入力中の文字の末尾の空白を消さない()
         {
             Create("", "");
@@ -174,7 +203,6 @@ namespace ConfigCraft.Tests
                 new ChoiceDefinition("mode", new[] { "fast", "safe" })
             });
             _group = new SettingInputGroup(
-                definitions,
                 DependencyFile.Parse(@"{""dependencies"":[" + dependencies + "]}", definitions),
                 ConfigDocument.Parse(config));
         }

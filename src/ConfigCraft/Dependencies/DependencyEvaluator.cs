@@ -22,14 +22,8 @@ namespace ConfigCraft.Dependencies
         /// 設定ファイルの値で作成します。ファイルにない設定は初期値にします。
         /// この時点で条件を満たしていても、値の自動設定は行いません。
         /// </summary>
-        /// <exception cref="ArgumentException">依存関係が設定の定義と合いません。</exception>
-        public DependencyEvaluator(
-            SettingDefinitions definitions, DependencyRuleSet ruleSet, ConfigDocument document)
+        public DependencyEvaluator(DependencyRuleSet ruleSet, ConfigDocument document)
         {
-            if (definitions == null)
-            {
-                throw new ArgumentNullException("definitions");
-            }
             if (ruleSet == null)
             {
                 throw new ArgumentNullException("ruleSet");
@@ -38,14 +32,10 @@ namespace ConfigCraft.Dependencies
             {
                 throw new ArgumentNullException("document");
             }
-            foreach (DependencyRule rule in ruleSet.Rules)
-            {
-                ThrowIfMismatched(rule, definitions);
-            }
-            _definitions = definitions;
+            _definitions = ruleSet.Definitions;
             _ruleSet = ruleSet;
             _source = document;
-            _values = definitions.Items.ToDictionary(d => d.Key, d => d.InitialValue);
+            _values = _definitions.Items.ToDictionary(d => d.Key, d => d.InitialValue);
             foreach (EntryLine entry in document.Entries.Where(e => _values.ContainsKey(e.Key)))
             {
                 _values[entry.Key] = entry.Value;
@@ -85,7 +75,7 @@ namespace ConfigCraft.Dependencies
                 // 成立中の依存関係のうち、対象ごとに先に書いたものだけを使う。
                 List<DependencyRule> triggered = _ruleSet.Rules
                     .Where(r => r.AssignedValue != null && _satisfied.Contains(r))
-                    .GroupBy(r => r.TargetKey)
+                    .GroupBy(r => r.Target.Key)
                     .Select(g => g.First())
                     .Where(r => !before.Contains(r) && assigned.Add(r))
                     .ToList();
@@ -95,7 +85,7 @@ namespace ConfigCraft.Dependencies
                 }
                 foreach (DependencyRule rule in triggered)
                 {
-                    _values[rule.TargetKey] = rule.AssignedValue;
+                    _values[rule.Target.Key] = rule.AssignedValue;
                 }
             }
         }
@@ -105,7 +95,7 @@ namespace ConfigCraft.Dependencies
         {
             ThrowIfUndefined(key);
             List<DependencyRule> rules = _ruleSet.Rules
-                .Where(r => r.TargetKey == key && _satisfied.Contains(r))
+                .Where(r => r.Target.Key == key && _satisfied.Contains(r))
                 .ToList();
             return new SettingState(
                 IsEnabled(key),
@@ -156,24 +146,6 @@ namespace ConfigCraft.Dependencies
             return document;
         }
 
-        private static void ThrowIfMismatched(DependencyRule rule, SettingDefinitions definitions)
-        {
-            foreach (string key in rule.Condition.ReferencedKeys.Concat(new[] { rule.TargetKey }))
-            {
-                if (definitions.Find(key) == null)
-                {
-                    throw new ArgumentException(
-                        string.Format("依存関係が、定義されていない設定「{0}」を使っています。", key), "ruleSet");
-                }
-            }
-            if (rule.Definition != null
-                && rule.Definition.GetType() != definitions.Find(rule.TargetKey).GetType())
-            {
-                throw new ArgumentException(
-                    string.Format("依存関係と定義で、設定「{0}」の種類が異なります。", rule.TargetKey), "ruleSet");
-            }
-        }
-
         private void ThrowIfUndefined(string key)
         {
             if (key == null)
@@ -205,7 +177,7 @@ namespace ConfigCraft.Dependencies
             if (!_enabled.TryGetValue(key, out enabled))
             {
                 enabled = !_ruleSet.Rules.Any(
-                    r => r.Disables && r.TargetKey == key && r.Condition.IsSatisfied(GetEffectiveValue));
+                    r => r.Disables && r.Target.Key == key && r.Condition.IsSatisfied(GetEffectiveValue));
                 _enabled.Add(key, enabled);
             }
             return enabled;

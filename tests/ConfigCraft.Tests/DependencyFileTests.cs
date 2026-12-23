@@ -146,7 +146,6 @@ namespace ConfigCraft.Tests
         private static DependencyEvaluator CreateEvaluator(string config, string items)
         {
             return new DependencyEvaluator(
-                Definitions,
                 DependencyFile.Parse(@"{""dependencies"":[" + items + "]}", Definitions),
                 ConfigDocument.Parse(config));
         }

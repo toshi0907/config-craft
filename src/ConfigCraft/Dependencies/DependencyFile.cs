@@ -41,14 +41,9 @@ namespace ConfigCraft.Dependencies
                 object[] items = reader.RequiredArray("dependencies");
                 reader.RejectUnread();
                 List<DependencyRule> rules = items
-                    .Select((item, index) => AtItem(index, () => ParseRule(new PropertyReader(item), definitions)))
+                    .Select((item, index) => ParseItem(item, index, definitions))
                     .ToList();
-                for (int i = 0; i < rules.Count; i++)
-                {
-                    DependencyRule rule = rules[i];
-                    AtItem(i, () => CheckAssignedValue(rule, rules, definitions));
-                }
-                return new DependencyRuleSet(rules);
+                return new DependencyRuleSet(definitions, rules);
             }
             catch (ArgumentException ex)
             {
@@ -56,12 +51,11 @@ namespace ConfigCraft.Dependencies
             }
         }
 
-        /// <summary>誤りの理由に、何番目の依存関係かを付けます。</summary>
-        private static T AtItem<T>(int index, Func<T> action)
+        private static DependencyRule ParseItem(object item, int index, SettingDefinitions definitions)
         {
             try
             {
-                return action();
+                return ParseRule(new PropertyReader(item), definitions);
             }
             catch (ArgumentException ex)
             {
@@ -74,7 +68,7 @@ namespace ConfigCraft.Dependencies
             SettingDefinition target = FindDefinition(reader.RequiredString("target"), definitions);
             DependencyCondition condition = ParseCondition(reader.RequiredObject("when"), definitions);
             var rule = new DependencyRule(
-                target.Key,
+                target,
                 condition,
                 reader.OptionalBoolean("disable"),
                 reader.OptionalBoolean("require"),
@@ -156,28 +150,6 @@ namespace ConfigCraft.Dependencies
             return conditions.Count == 1
                 ? conditions[0]
                 : new CompositeCondition(ConditionCombination.All, conditions);
-        }
-
-        // 選択肢や範囲は依存関係で変わるため、対象がとり得る定義のどれかに合えばよいものとする。
-        private static bool CheckAssignedValue(
-            DependencyRule rule, IEnumerable<DependencyRule> rules, SettingDefinitions definitions)
-        {
-            if (rule.AssignedValue == null)
-            {
-                return true;
-            }
-            SettingDefinition definition = rule.Definition ?? definitions.Find(rule.TargetKey);
-            string error = definition.Validate(rule.AssignedValue);
-            bool isValid = error == null
-                || definitions.Find(rule.TargetKey).Validate(rule.AssignedValue) == null
-                || rules.Any(r => r.TargetKey == rule.TargetKey
-                    && r.Definition != null
-                    && r.Definition.Validate(rule.AssignedValue) == null);
-            if (!isValid)
-            {
-                throw new ArgumentException("自動設定する値: " + error);
-            }
-            return true;
         }
 
         private static SettingDefinition FindDefinition(string key, SettingDefinitions definitions)

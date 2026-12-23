@@ -7,6 +7,11 @@ namespace ConfigCraft.Config
     /// </summary>
     public abstract class ConfigLine
     {
+        // 行の種類は、このファイルにある3つだけとする。
+        internal ConfigLine()
+        {
+        }
+
         /// <summary>ファイルに書き出す文字列（改行を含まない）を返します。</summary>
         public abstract string ToText();
 

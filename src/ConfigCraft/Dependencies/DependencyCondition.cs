@@ -12,8 +12,8 @@ namespace ConfigCraft.Dependencies
     /// </summary>
     public abstract class DependencyCondition
     {
-        /// <summary>条件の中で値を参照する設定のキー。</summary>
-        public abstract IEnumerable<string> ReferencedKeys { get; }
+        /// <summary>条件の中で値を参照する設定の定義。</summary>
+        public abstract IEnumerable<SettingDefinition> ReferencedDefinitions { get; }
 
         /// <summary>条件を満たすかどうかを返します。</summary>
         /// <param name="getValue">キーから値を返す関数。無効な設定には空文字列を返します。</param>
@@ -76,28 +76,28 @@ namespace ConfigCraft.Dependencies
                     throw new ArgumentException(string.Format("「{0}」と比べる値: {1}", definition.Key, error));
                 }
             }
-            Key = definition.Key;
+            Definition = definition;
             Comparison = comparison;
             Value = value;
         }
 
-        /// <summary>値を参照する設定のキー。</summary>
-        public string Key { get; private set; }
+        /// <summary>値を参照する設定の定義。</summary>
+        public SettingDefinition Definition { get; private set; }
 
         public ComparisonOperator Comparison { get; private set; }
 
         /// <summary>比べる相手の値。</summary>
         public string Value { get; private set; }
 
-        public override IEnumerable<string> ReferencedKeys
+        public override IEnumerable<SettingDefinition> ReferencedDefinitions
         {
-            get { return new[] { Key }; }
+            get { return new[] { Definition }; }
         }
 
         /// <remarks>数字の設定の値が空や数字以外なら、どの値とも一致せず、大小の条件も満たしません。</remarks>
         public override bool IsSatisfied(Func<string, string> getValue)
         {
-            string actual = getValue(Key);
+            string actual = getValue(Definition.Key);
             decimal number = 0;
             bool isComparable = !_isNumber || NumberDefinition.TryParse(actual, out number);
             switch (Comparison)
@@ -153,9 +153,9 @@ namespace ConfigCraft.Dependencies
 
         public ReadOnlyCollection<DependencyCondition> Conditions { get; private set; }
 
-        public override IEnumerable<string> ReferencedKeys
+        public override IEnumerable<SettingDefinition> ReferencedDefinitions
         {
-            get { return Conditions.SelectMany(c => c.ReferencedKeys).Distinct(); }
+            get { return Conditions.SelectMany(c => c.ReferencedDefinitions).Distinct(); }
         }
 
         public override bool IsSatisfied(Func<string, string> getValue)
