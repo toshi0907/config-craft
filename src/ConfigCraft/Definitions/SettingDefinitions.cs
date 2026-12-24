@@ -188,10 +188,11 @@ namespace ConfigCraft.Definitions
             string label = reader.OptionalString("label");
             string description = reader.OptionalString("description");
             string initialValue = reader.OptionalValue("default");
+            bool isRequired = reader.OptionalBoolean("required");
             switch (type)
             {
                 case "flag":
-                    return new FlagDefinition(key, label, description, initialValue);
+                    return new FlagDefinition(key, label, description, initialValue, isRequired);
                 case "number":
                     return new NumberDefinition(
                         key,
@@ -201,13 +202,14 @@ namespace ConfigCraft.Definitions
                         reader.OptionalInteger("decimalPlaces") ?? 0,
                         label,
                         description,
-                        initialValue);
+                        initialValue,
+                        isRequired);
                 case "text":
                     return new TextDefinition(
-                        key, reader.OptionalInteger("maxLength"), label, description, initialValue);
+                        key, reader.OptionalInteger("maxLength"), label, description, initialValue, isRequired);
                 case "choice":
                     return new ChoiceDefinition(
-                        key, reader.RequiredStringArray("options"), label, description, initialValue);
+                        key, reader.RequiredStringArray("options"), label, description, initialValue, isRequired);
                 default:
                     throw new ArgumentException(string.Format("種類「{0}」はありません。", type));
             }

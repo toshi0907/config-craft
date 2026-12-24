@@ -62,6 +62,74 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 定義で必須にした設定は未入力なら依存関係の必須と同じエラーになり保存できる()
+        {
+            var a = new TextDefinition("a", isRequired: true);
+            var b = new TextDefinition("b");
+            var c = new TextDefinition("c");
+            var evaluator = Create(
+                new SettingDefinitions(new SettingDefinition[] { a, b, c }),
+                "c=1,",
+                new DependencyRule(
+                    b, new ComparisonCondition(c, ComparisonOperator.Equal, "1"), requires: true));
+
+            SettingState state = evaluator.GetState("a");
+            Assert.IsTrue(state.IsRequired);
+            Assert.IsNotNull(state.Error);
+            Assert.AreEqual(evaluator.GetState("b").Error, state.Error);
+            Assert.IsFalse(state.PreventsSaving);
+            Assert.IsTrue(evaluator.CanSave);
+            Assert.AreEqual("c=1,\r\na=,\r\nb=,\r\n", evaluator.CreateDocument().ToText());
+
+            evaluator.SetValue("a", "x");
+            Assert.IsTrue(evaluator.GetState("a").IsRequired);
+            Assert.IsNull(evaluator.GetState("a").Error);
+        }
+
+        [TestMethod]
+        public void 定義で必須にした設定は値が空で書かれていればどの種類でもエラーになる()
+        {
+            var evaluator = Create(
+                new SettingDefinitions(new SettingDefinition[]
+                {
+                    new FlagDefinition("flag", isRequired: true),
+                    new NumberDefinition("number", isRequired: true),
+                    new TextDefinition("text", initialValue: "x", isRequired: true),
+                    new ChoiceDefinition("choice", new[] { "x" }, isRequired: true)
+                }),
+                "flag=,\nnumber=,\ntext=,\nchoice=,");
+
+            foreach (string key in new[] { "flag", "number", "text", "choice" })
+            {
+                Assert.IsNotNull(evaluator.GetState(key).Error, key);
+            }
+            Assert.IsTrue(evaluator.CanSave);
+        }
+
+        [TestMethod]
+        public void 無効な設定は定義で必須でもエラーにしない()
+        {
+            var a = new TextDefinition("a");
+            var b = new TextDefinition("b", isRequired: true);
+            var c = new TextDefinition("c", isRequired: true);
+            var evaluator = Create(
+                new SettingDefinitions(
+                    new SettingDefinition[] { a, b, c },
+                    new[] { new CategoryDefinition("分類", new[] { "c" }) }),
+                "",
+                new DependencyRule(
+                    b, new ComparisonCondition(a, ComparisonOperator.Equal, "1"), disables: true));
+            Assert.IsNotNull(evaluator.GetState("b").Error);
+            Assert.IsNotNull(evaluator.GetState("c").Error);
+
+            evaluator.SetValue("a", "1");
+            evaluator.SetCategoryChecked("分類", false);
+
+            Assert.IsNull(evaluator.GetState("b").Error);
+            Assert.IsNull(evaluator.GetState("c").Error);
+        }
+
+        [TestMethod]
         public void 選択肢は先に書いた依存関係を優先する()
         {
             var evaluator = Create(
@@ -323,6 +391,13 @@ namespace ConfigCraft.Tests
         private static SettingDefinition Find(string key)
         {
             return Definitions.Find(key);
+        }
+
+        private static DependencyEvaluator Create(
+            SettingDefinitions definitions, string config, params DependencyRule[] rules)
+        {
+            return new DependencyEvaluator(
+                new DependencyRuleSet(definitions, rules), ConfigDocument.Parse(config));
         }
 
         private static DependencyCondition Equal(string key, string value)

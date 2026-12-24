@@ -284,6 +284,41 @@ namespace ConfigCraft.Tests
                 "1番目の設定: 初期値:");
         }
 
+        [TestMethod]
+        public void すべての種類で必須を指定できる()
+        {
+            var definitions = SettingDefinitions.Parse(@"{ ""settings"": [
+                { ""key"": ""debug"", ""type"": ""flag"", ""required"": true },
+                { ""key"": ""port"", ""type"": ""number"", ""required"": true },
+                { ""key"": ""host"", ""type"": ""text"", ""required"": true },
+                { ""key"": ""mode"", ""type"": ""choice"", ""options"": [""a""], ""required"": true }
+            ] }");
+
+            Assert.IsTrue(definitions.Items.All(d => d.IsRequired));
+        }
+
+        [TestMethod]
+        public void 必須を省略するかfalseにすると必須ではない()
+        {
+            var definitions = SettingDefinitions.Parse(@"{ ""settings"": [
+                { ""key"": ""debug"", ""type"": ""flag"" },
+                { ""key"": ""port"", ""type"": ""number"" },
+                { ""key"": ""host"", ""type"": ""text"" },
+                { ""key"": ""mode"", ""type"": ""choice"", ""options"": [""a""] },
+                { ""key"": ""name"", ""type"": ""text"", ""required"": false }
+            ] }");
+
+            Assert.IsFalse(definitions.Items.Any(d => d.IsRequired));
+        }
+
+        [TestMethod]
+        public void 真偽値ではない必須の指定を拒否する()
+        {
+            AssertItemError(@"""key"":""k"",""type"":""text"",""required"":1");
+            AssertItemError(@"""key"":""k"",""type"":""text"",""required"":""true""");
+            AssertItemError(@"""key"":""k"",""type"":""text"",""required"":null");
+        }
+
         private static void AssertCategoryError(SettingDefinition[] items, params CategoryDefinition[] categories)
         {
             try

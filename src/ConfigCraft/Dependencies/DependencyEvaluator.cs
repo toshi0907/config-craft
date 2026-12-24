@@ -106,11 +106,12 @@ namespace ConfigCraft.Dependencies
             List<DependencyRule> rules = _ruleSet.Rules
                 .Where(r => r.Target.Key == key && _satisfied.Contains(r))
                 .ToList();
+            SettingDefinition definition = _definitions.Find(key);
             return new SettingState(
                 IsVisible(key),
                 IsEnabled(key),
-                rules.Any(r => r.Requires),
-                rules.Select(r => r.Definition).FirstOrDefault(d => d != null) ?? _definitions.Find(key),
+                definition.IsRequired || rules.Any(r => r.Requires),
+                rules.Select(r => r.Definition).FirstOrDefault(d => d != null) ?? definition,
                 _values[key]);
         }
 

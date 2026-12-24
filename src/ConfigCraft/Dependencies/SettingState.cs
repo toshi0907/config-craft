@@ -32,7 +32,7 @@ namespace ConfigCraft.Dependencies
         /// <summary>有効かどうか。無効な設定は操作できず、保存もされません。表示しない設定は常に無効です。</summary>
         public bool IsEnabled { get; private set; }
 
-        /// <summary>必須かどうか。</summary>
+        /// <summary>必須かどうか。定義で常に必須としたか、依存関係で必須にした設定が該当します。</summary>
         public bool IsRequired { get; private set; }
 
         /// <summary>現在の選択肢や数字の範囲を表す定義。</summary>

@@ -92,6 +92,33 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 範囲や選択肢が変わっても定義で必須にした設定は必須のままになる()
+        {
+            var definitions = new SettingDefinitions(new SettingDefinition[]
+            {
+                new FlagDefinition("tls"),
+                new NumberDefinition("level", 0, 10, isRequired: true),
+                new ChoiceDefinition("mode", new[] { "fast", "safe" }, isRequired: true)
+            });
+            DependencyRuleSet ruleSet = DependencyFile.Parse(
+                @"{""dependencies"":[
+                    {""target"":""level"",""when"":{""key"":""tls"",""equals"":1},""max"":5},
+                    {""target"":""mode"",""when"":{""key"":""tls"",""equals"":1},""options"":[""safe""]}]}",
+                definitions);
+            var evaluator = new DependencyEvaluator(
+                ruleSet, ConfigDocument.Parse("tls=1,\nlevel=,\nmode=,"));
+
+            foreach (string key in new[] { "level", "mode" })
+            {
+                SettingState state = evaluator.GetState(key);
+                Assert.AreNotSame(definitions.Find(key), state.Definition, key);
+                Assert.IsTrue(state.Definition.IsRequired, key);
+                Assert.IsTrue(state.IsRequired, key);
+                Assert.IsNotNull(state.Error, key);
+            }
+        }
+
+        [TestMethod]
         public void 条件を組み合わせて読み込める()
         {
             var evaluator = CreateEvaluator(
