@@ -151,6 +151,40 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 反映中に切り替えた直後の通知の中でも新しいチェックで保存する()
+        {
+            Create("size=3,", @"{""target"":""name"",""value"":""auto"",""when"":{""key"":""tls"",""equals"":1}}");
+            Category("詳細&他").Checked = false;
+            ConfigDocument saved = null;
+            _group.Find("size").ValueChanged += (sender, e) => saved = _group.CreateDocument();
+            _group.Find("name").ValueChanged += (sender, e) =>
+            {
+                _group.Find("size").Control.Controls.OfType<TextBox>().Single().Text = "8";
+                Category("詳細&他").Checked = true;
+            };
+
+            ((CheckBox)_group.Find("tls").Control).CheckState = CheckState.Checked;
+
+            Assert.AreEqual("8", saved.Entries.Single(e => e.Key == "size").Value);
+            AssertVisible("tls", "host", "level", "size", "name");
+        }
+
+        [TestMethod]
+        public void CheckBoxのNameを変えても対応するカテゴリは変わらない()
+        {
+            Create("", "");
+            CheckBox network = Category("通信");
+            CheckBox detail = Category("詳細&他");
+            network.Name = "詳細&他";
+            detail.Name = "通信";
+
+            network.Checked = false;
+            detail.Checked = true;
+
+            AssertVisible("level", "size", "name");
+        }
+
+        [TestMethod]
         public void 定義のないカテゴリは指定できない()
         {
             Create("", "");

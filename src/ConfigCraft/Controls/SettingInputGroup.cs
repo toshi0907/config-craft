@@ -20,6 +20,7 @@ namespace ConfigCraft.Controls
 
         private readonly DependencyEvaluator _evaluator;
         private readonly Dictionary<string, SettingInput> _byKey;
+        private readonly Dictionary<CheckBox, string> _categoryNames;
         private readonly ErrorProvider _errorProvider = new ErrorProvider();
 
         // 評価中の変更のきっかけになった Control。評価中でなければ null。
@@ -40,6 +41,8 @@ namespace ConfigCraft.Controls
             _byKey = Inputs.ToDictionary(i => i.Key);
             CategoryCheckBoxes = ruleSet.Definitions.Categories
                 .Select(c => CreateCategoryCheckBox(c.Name)).ToList().AsReadOnly();
+            // Name や Text は配置した画面が変えられるため、対応するカテゴリは別に覚えておく。
+            _categoryNames = CategoryCheckBoxes.ToDictionary(c => c, c => c.Name);
 
             Reflect();
             foreach (SettingInput input in Inputs)
@@ -56,7 +59,7 @@ namespace ConfigCraft.Controls
         public ReadOnlyCollection<SettingInput> Inputs { get; private set; }
 
         /// <summary>
-        /// カテゴリを表す CheckBox。定義の順序で並び、Name と Text はカテゴリの名称です。
+        /// カテゴリを表す CheckBox。定義の順序で並び、Name と Text の初期値はカテゴリの名称です。
         /// チェックを外すと、紐づく設定の Control を非表示にします。
         /// </summary>
         public ReadOnlyCollection<CheckBox> CategoryCheckBoxes { get; private set; }
@@ -131,22 +134,18 @@ namespace ConfigCraft.Controls
 
         private void OnCategoryCheckedChanged(object sender, EventArgs e)
         {
-            // 反映中は、入力途中の内容の確定だけを行う。
             Update(null);
-            if (_reflecting)
-            {
-                AcceptCategoryChecks();
-                _changedWhileReflecting = true;
-            }
         }
 
         private void AcceptCategoryChecks()
         {
             foreach (CheckBox checkBox in CategoryCheckBoxes)
             {
-                if (checkBox.Checked != _evaluator.IsCategoryChecked(checkBox.Name))
+                string name = _categoryNames[checkBox];
+                if (checkBox.Checked != _evaluator.IsCategoryChecked(name))
                 {
-                    _evaluator.SetCategoryChecked(checkBox.Name, checkBox.Checked);
+                    _evaluator.SetCategoryChecked(name, checkBox.Checked);
+                    _changedWhileReflecting = true;
                 }
             }
         }
@@ -156,10 +155,11 @@ namespace ConfigCraft.Controls
         private void Update(SettingInput changed)
         {
             // 反映中は、まだ反映していない古い表示を変更と見なさない。
-            // 入力途中の内容だけを確定し、OnValueChanged で取り込む。それ以外の評価は済んでいる。
+            // 入力途中の内容を確定して OnValueChanged で取り込み、カテゴリのチェックも取り込む。それ以外の評価は済んでいる。
             if (_reflecting)
             {
                 CommitPendingInputs();
+                AcceptCategoryChecks();
                 return;
             }
 
