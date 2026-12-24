@@ -131,15 +131,25 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
-        public void プレビューの更新中に値を変え続けても終わる()
+        public void プレビューの更新中に値が変わり続ける間は表示できないことを知らせる()
         {
             Create("");
             SettingInput host = _group.Find("host");
-            _preview.TextChanged += (sender, e) => host.Value = host.Value == "b" ? "c" : "b";
+            bool edits = true;
+            _preview.TextChanged += (sender, e) =>
+            {
+                if (edits)
+                {
+                    host.Value = host.Value == "b" ? "c" : "b";
+                }
+            };
 
             host.Value = "d";
+            StringAssert.StartsWith(_preview.Text, "プレビューの更新中に値が変わり続けた");
 
+            edits = false;
             Assert.IsTrue(_group.CanSave);
+            Assert.AreEqual(_group.CreateDocument().ToText(), _preview.Text);
         }
 
         [TestMethod]

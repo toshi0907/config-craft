@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.Windows.Forms;
 using ConfigCraft.Config;
 using ConfigCraft.Dependencies;
@@ -35,6 +36,9 @@ namespace ConfigCraft.Controls
 
         // プレビューの内容が変わったかもしれず、まだ通知していなければ true。
         private bool _previewOutdated;
+
+        // プレビューの更新中の変更が終わらず、通知を打ち切っていれば true。
+        private bool _previewUnsettled;
 
         // PreviewOutdated を発生させている間は true。
         private bool _notifying;
@@ -73,7 +77,8 @@ namespace ConfigCraft.Controls
             get
             {
                 Update(null);
-                return !HasErrorPreventingSave;
+                // プレビューの更新中に値が変わり、その反映に失敗していることがある。
+                return !_reflectionFailed && _evaluator.CanSave;
             }
         }
 
@@ -95,7 +100,6 @@ namespace ConfigCraft.Controls
         public ConfigDocument CreateDocument()
         {
             Update(null);
-            // プレビューの更新中に値が変わり、その反映に失敗していることがある。
             if (_reflectionFailed)
             {
                 throw new InvalidOperationException("設定の値を反映できなかったため保存できません。");
@@ -103,12 +107,10 @@ namespace ConfigCraft.Controls
             return _evaluator.CreateDocument();
         }
 
-        /// <summary>
-        /// 確定済みの値に、保存を妨げる問題があるかどうか。<see cref="CanSave"/> と違い、入力途中の数字は確定しません。
-        /// </summary>
-        internal bool HasErrorPreventingSave
+        /// <summary><see cref="CreatePreviewText"/> が、表示できない理由ではなく保存する内容を返すかどうか。</summary>
+        internal bool PreviewsDocument
         {
-            get { return _reflectionFailed || !_evaluator.CanSave; }
+            get { return !_reflectionFailed && !_previewUnsettled && _evaluator.CanSave; }
         }
 
         /// <summary>
@@ -120,6 +122,10 @@ namespace ConfigCraft.Controls
             if (_reflectionFailed)
             {
                 return "設定の値を反映できなかったため、保存する内容を表示できません。\r\n";
+            }
+            if (_previewUnsettled)
+            {
+                return "プレビューの更新中に値が変わり続けたため、保存する内容を表示できません。\r\n";
             }
             return _evaluator.CreatePreviewText();
         }
@@ -202,11 +208,19 @@ namespace ConfigCraft.Controls
                 return;
             }
             _notifying = true;
-            // 受け取った側が値を変え続けても終わるように、回数を制限する。残りは次の変更で通知する。
+            _previewUnsettled = false;
+            // 受け取った側が値を変え続けても終わるように、回数を制限する。
             for (int i = 0; i < MaxReflections && _previewOutdated; i++)
             {
                 _previewOutdated = false;
                 RaisePreviewOutdated();
+            }
+            if (_previewOutdated)
+            {
+                // 古い内容を表示したままにせず、表示できないことを知らせる。次に値を評価した時に通知し直す。
+                _previewUnsettled = true;
+                RaisePreviewOutdated();
+                _previewOutdated = true;
             }
             _notifying = false;
         }
@@ -257,14 +271,19 @@ namespace ConfigCraft.Controls
                 _previewOutdated = true;
             }
             _reflecting = true;
+            ExceptionDispatchInfo error = null;
             try
             {
                 for (int i = 0; i < MaxReflections; i++)
                 {
                     _changedWhileReflecting = false;
-                    ShowStates();
+                    error = ShowStates() ?? error;
                     if (!_changedWhileReflecting)
                     {
+                        if (error != null)
+                        {
+                            error.Throw();
+                        }
                         completed = true;
                         return;
                     }
@@ -283,26 +302,45 @@ namespace ConfigCraft.Controls
             }
         }
 
-        private void ShowStates()
+        /// <summary>
+        /// 評価した結果をすべての Control に表示します。途中で例外が出ても、古い値が残った Control を
+        /// 次の評価で入力と見なさないように、残りの Control にも表示します。
+        /// </summary>
+        /// <returns>最初に出た例外。なければ null。</returns>
+        private ExceptionDispatchInfo ShowStates()
         {
+            ExceptionDispatchInfo error = null;
             foreach (SettingInput input in Inputs)
             {
-                SettingState state = _evaluator.GetState(input.Key);
-                if (input.Definition != state.Definition)
+                try
                 {
-                    input.Definition = state.Definition;
+                    ShowState(input);
                 }
-                // 入力中の前後の空白を消さないように、変わった時だけ代入する。
-                // Value を読むと入力途中の内容が確定し、評価済みの値も変わることがあるため、先に読む。
-                string shown = input.Value;
-                string value = _evaluator.GetValue(input.Key);
-                if (shown != value)
+                catch (Exception e)
                 {
-                    input.Value = value;
+                    error = error ?? ExceptionDispatchInfo.Capture(e);
                 }
-                input.Control.Enabled = state.IsEnabled;
-                _errorProvider.SetError(input.Control, state.Error ?? string.Empty);
             }
+            return error;
+        }
+
+        private void ShowState(SettingInput input)
+        {
+            SettingState state = _evaluator.GetState(input.Key);
+            if (input.Definition != state.Definition)
+            {
+                input.Definition = state.Definition;
+            }
+            // 入力中の前後の空白を消さないように、変わった時だけ代入する。
+            // Value を読むと入力途中の内容が確定し、評価済みの値も変わることがあるため、先に読む。
+            string shown = input.Value;
+            string value = _evaluator.GetValue(input.Key);
+            if (shown != value)
+            {
+                input.Value = value;
+            }
+            input.Control.Enabled = state.IsEnabled;
+            _errorProvider.SetError(input.Control, state.Error ?? string.Empty);
         }
     }
 }

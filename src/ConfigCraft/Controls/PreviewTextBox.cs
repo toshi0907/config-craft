@@ -73,8 +73,8 @@ namespace ConfigCraft.Controls
             }
 
             // Text に代入すると先頭に戻るため、見ていた行までスクロールし直す。
-            // エラーは、保存する内容とは行の並びが違うので先頭から見せる。
-            bool keepsPosition = IsHandleCreated && _source != null && !_source.HasErrorPreventingSave;
+            // 表示できない理由は、保存する内容とは行の並びが違うので先頭から見せる。
+            bool keepsPosition = IsHandleCreated && _source != null && _source.PreviewsDocument;
             int firstLine = keepsPosition ? SendToEdit(EM_GETFIRSTVISIBLELINE, 0) : 0;
             Text = text;
             if (firstLine > 0)

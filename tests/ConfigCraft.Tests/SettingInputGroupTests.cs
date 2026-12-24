@@ -350,6 +350,36 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 反映の途中で例外が出ても自動設定した値を失わない()
+        {
+            Create("size=2,", @"{""target"":""size"",""value"":4,""when"":{""key"":""level"",""equals"":7}}");
+            Control level = _group.Find("level").Control;
+            bool fails = true;
+            level.EnabledChanged += (sender, e) =>
+            {
+                if (level.Enabled && fails)
+                {
+                    fails = false;
+                    throw new NotSupportedException();
+                }
+            };
+            level.Enabled = false;
+
+            try
+            {
+                _group.Find("level").Value = "7";
+                Assert.Fail("NotSupportedException が発生しませんでした。");
+            }
+            catch (NotSupportedException)
+            {
+            }
+
+            ConfigDocument document = _group.CreateDocument();
+            Assert.AreEqual("7", document.Entries.Single(e => e.Key == "level").Value);
+            Assert.AreEqual("4", document.Entries.Single(e => e.Key == "size").Value);
+        }
+
+        [TestMethod]
         public void プレビューの更新中の変更で反映に失敗したら保存できない()
         {
             Assert.IsFalse(RecoverWithFailingEdit(() => _group.CanSave));
