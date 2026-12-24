@@ -43,6 +43,8 @@
     <Compile Include="Config\ConfigFormatException.cs" />
     <Compile Include="Config\ConfigLine.cs" />
     <Compile Include="Config\Utf8File.cs" />
+    <Compile Include="ConfigFile.cs" />
+    <Compile Include="ConfigFileException.cs" />
     <Compile Include="Controls\ChoiceInput.cs" />
     <Compile Include="Controls\FlagInput.cs" />
     <Compile Include="Controls\NumberInput.cs" />
@@ -69,6 +71,8 @@
     <Compile Include="Dependencies\DependencyRule.cs" />
     <Compile Include="Dependencies\DependencyRuleSet.cs" />
     <Compile Include="Dependencies\SettingState.cs" />
+    <Compile Include="FileDialogs.cs" />
+    <Compile Include="IFileDialogs.cs" />
     <Compile Include="MainForm.cs">
       <SubType>Form</SubType>
     </Compile>

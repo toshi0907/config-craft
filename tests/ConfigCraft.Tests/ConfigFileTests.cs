@@ -1,0 +1,112 @@
+﻿using System;
+using System.IO;
+using ConfigCraft.Config;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace ConfigCraft.Tests
+{
+    [TestClass]
+    public class ConfigFileTests
+    {
+        private string _folder;
+        private string _path;
+
+        [TestInitialize]
+        public void フォルダーを作る()
+        {
+            _folder = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+            Directory.CreateDirectory(_folder);
+            _path = Path.Combine(_folder, "app.txt");
+        }
+
+        [TestCleanup]
+        public void フォルダーを消す()
+        {
+            Directory.Delete(_folder, true);
+        }
+
+        [TestMethod]
+        public void 保存した内容を読み込める()
+        {
+            ConfigFile.Save(_path, ConfigDocument.Parse("# 説明\nhost=あ,"));
+
+            Assert.AreEqual("# 説明\r\nhost=あ,\r\n", ConfigFile.Load(_path).ToText());
+
+            ConfigFile.Save(_path, ConfigDocument.Parse("host=い,"));
+
+            Assert.AreEqual("host=い,\r\n", ConfigFile.Load(_path).ToText());
+            Assert.AreEqual(1, Directory.GetFiles(_folder).Length);
+        }
+
+        [TestMethod]
+        public void 形式の誤りをファイル名と行番号で通知する()
+        {
+            File.WriteAllText(_path, "a=1,\nb=2");
+
+            StringAssert.Contains(AssertError(() => ConfigFile.Load(_path)), "2行目: 行末に「,」がありません。");
+        }
+
+        [TestMethod]
+        public void 読み込めない理由を通知する()
+        {
+            StringAssert.Contains(AssertError(() => ConfigFile.Load(_path)), "ファイルがありません。");
+
+            // Shift_JIS の「あ」。
+            File.WriteAllBytes(_path, new byte[] { 0x82, 0xA0 });
+            StringAssert.Contains(AssertError(() => ConfigFile.Load(_path)), "UTF-8");
+
+            using (File.Open(_path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                AssertError(() => ConfigFile.Load(_path));
+            }
+
+            File.Delete(_path);
+            Directory.CreateDirectory(_path);
+            AssertError(() => ConfigFile.Load(_path));
+        }
+
+        [TestMethod]
+        public void 書き込めない理由を通知する()
+        {
+            ConfigDocument document = ConfigDocument.Parse("a=1,");
+
+            Directory.CreateDirectory(_path);
+            AssertError(() => ConfigFile.Save(_path, document));
+            // 書きかけのファイルを残さない。
+            Assert.AreEqual(0, Directory.GetFiles(_folder).Length);
+
+            Directory.Delete(_path);
+            string missing = Path.Combine(Path.Combine(_folder, "none"), "app.txt");
+            AssertError(() => ConfigFile.Save(missing, document));
+        }
+
+        [TestMethod]
+        public void UTF8で表せない文字があればファイルを変更しない()
+        {
+            File.WriteAllText(_path, "a=0,");
+            var document = new ConfigDocument();
+            // 対になる文字のないサロゲート。
+            document.Lines.Add(new EntryLine("a", "\uD800"));
+
+            StringAssert.Contains(AssertError(() => ConfigFile.Save(_path, document)), "UTF-8");
+
+            Assert.AreEqual("a=0,", File.ReadAllText(_path));
+        }
+
+        private static string AssertError(Action action)
+        {
+            try
+            {
+                action();
+            }
+            catch (ConfigFileException ex)
+            {
+                StringAssert.Contains(ex.Message, "「app.txt」");
+                Assert.IsNotNull(ex.InnerException);
+                return ex.Message;
+            }
+            Assert.Fail("ConfigFileException が発生しませんでした。");
+            return null;
+        }
+    }
+}

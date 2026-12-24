@@ -57,7 +57,8 @@ namespace ConfigCraft.Config
             return Parse(Utf8File.ReadAllText(path));
         }
 
-        /// <summary>BOM なしの UTF-8 でファイルに保存します。</summary>
+        /// <summary>BOM なしの UTF-8 でファイルに保存します。保存できなかった場合、元のファイルは変更しません。</summary>
+        /// <exception cref="EncoderFallbackException">UTF-8 で表せない文字があります。</exception>
         public void Save(string path)
         {
             Utf8File.WriteAllText(path, ToText());
