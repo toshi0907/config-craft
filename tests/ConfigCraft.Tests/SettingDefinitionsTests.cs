@@ -51,6 +51,48 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void カテゴリを読み込める()
+        {
+            var definitions = SettingDefinitions.Parse(@"{
+                ""categories"": [{ ""name"": "" 通信 "" }, { ""name"": ""詳細"", ""checked"": false }],
+                ""settings"": [
+                    { ""key"": ""host"", ""type"": ""text"", ""category"": ""通信"" },
+                    { ""key"": ""debug"", ""type"": ""flag"", ""category"": "" 詳細 "" },
+                    { ""key"": ""port"", ""type"": ""number"", ""category"": ""通信"" },
+                    { ""key"": ""name"", ""type"": ""text"" }
+                ] }");
+
+            CollectionAssert.AreEqual(
+                new[] { "通信", "詳細" }, definitions.Categories.Select(c => c.Name).ToArray());
+            CollectionAssert.AreEqual(new[] { "host", "port" }, definitions.Categories[0].SettingKeys);
+            Assert.IsTrue(definitions.Categories[0].IsCheckedInitially);
+            Assert.IsFalse(definitions.Categories[1].IsCheckedInitially);
+            Assert.AreSame(definitions.Categories[1], definitions.FindCategory("debug"));
+            Assert.IsNull(definitions.FindCategory("name"));
+        }
+
+        [TestMethod]
+        public void 誤ったカテゴリを拒否する()
+        {
+            AssertItemError(@"""key"":""k"",""type"":""flag"",""category"":""none""");
+            AssertItemError(@"""key"":""k"",""type"":""flag"",""category"":[""a""]");
+            AssertDefinitionError(@"{""settings"":[],""categories"":{}}");
+            AssertDefinitionError(@"{""settings"":[],""categories"":[{}]}");
+            AssertDefinitionError(@"{""settings"":[],""categories"":[{""name"":"" ""}]}");
+            AssertDefinitionError(@"{""settings"":[],""categories"":[{""name"":""a"",""checked"":1}]}");
+            AssertDefinitionError(@"{""settings"":[],""categories"":[{""name"":""a"",""none"":1}]}");
+            AssertDefinitionError(@"{""settings"":[],""categories"":[{""name"":""a""},{""name"":""a""}]}");
+        }
+
+        [TestMethod]
+        public void 設定を複数のカテゴリや定義のない設定に紐づけられない()
+        {
+            var items = new[] { new FlagDefinition("k") };
+            AssertCategoryError(items, new CategoryDefinition("a", new[] { "k" }), new CategoryDefinition("b", new[] { "k" }));
+            AssertCategoryError(items, new CategoryDefinition("a", new[] { "none" }));
+        }
+
+        [TestMethod]
         public void 誤った定義を拒否する()
         {
             AssertDefinitionError("");
@@ -143,6 +185,19 @@ namespace ConfigCraft.Tests
             Assert.AreEqual("-5.0", new NumberDefinition("k", maximum: -5, decimalPlaces: 1).InitialValue);
             Assert.AreEqual("", new TextDefinition("k").InitialValue);
             Assert.AreEqual("a", new ChoiceDefinition("k", new[] { "a", "b" }).InitialValue);
+        }
+
+        private static void AssertCategoryError(SettingDefinition[] items, params CategoryDefinition[] categories)
+        {
+            try
+            {
+                new SettingDefinitions(items, categories);
+            }
+            catch (ArgumentException)
+            {
+                return;
+            }
+            Assert.Fail("ArgumentException が発生しませんでした。");
         }
 
         private static void AssertItemError(string properties)

@@ -7,7 +7,8 @@ using ConfigCraft.Definitions;
 namespace ConfigCraft.Dependencies
 {
     /// <summary>
-    /// 定義されたすべての設定の値を保持し、値の変更に応じて依存関係を処理します。
+    /// 定義されたすべての設定の値を保持し、値やカテゴリのチェックの変更に応じて依存関係を処理します。
+    /// カテゴリのチェックが外れている設定は、無効な設定として扱います。
     /// </summary>
     public sealed class DependencyEvaluator
     {
@@ -15,12 +16,15 @@ namespace ConfigCraft.Dependencies
         private readonly DependencyRuleSet _ruleSet;
         private readonly ConfigDocument _source;
         private readonly Dictionary<string, string> _values;
+        private readonly Dictionary<string, bool> _categoryChecked;
         private Dictionary<string, bool> _enabled;
         private HashSet<DependencyRule> _satisfied;
 
         /// <summary>
         /// 設定ファイルの値で作成します。ファイルにない設定は初期値にします。
         /// この時点で条件を満たしていても、値の自動設定は行いません。
+        /// カテゴリのチェックは、紐づく設定がファイルにあるかどうかに合わせます。
+        /// ファイルに設定が1つもない場合と、紐づく設定がないカテゴリは、定義の初期状態にします。
         /// </summary>
         public DependencyEvaluator(DependencyRuleSet ruleSet, ConfigDocument document)
         {
@@ -40,6 +44,13 @@ namespace ConfigCraft.Dependencies
             {
                 _values[entry.Key] = entry.Value;
             }
+            var existingKeys = new HashSet<string>(document.Entries.Select(e => e.Key));
+            // 非表示の設定は保存されないため、ファイルにあるかどうかで保存した時のチェックを再現できる。
+            _categoryChecked = _definitions.Categories.ToDictionary(
+                c => c.Name,
+                c => existingKeys.Count == 0 || c.SettingKeys.Count == 0
+                    ? c.IsCheckedInitially
+                    : c.SettingKeys.Any(existingKeys.Contains));
             Evaluate();
         }
 
@@ -67,27 +78,25 @@ namespace ConfigCraft.Dependencies
         {
             ThrowIfUndefined(key);
             _values[key] = EntryLine.NormalizeValue(value);
-            var assigned = new HashSet<DependencyRule>();
-            while (true)
-            {
-                HashSet<DependencyRule> before = _satisfied;
-                Evaluate();
-                // 成立中の依存関係のうち、対象ごとに先に書いたものだけを使う。
-                List<DependencyRule> triggered = _ruleSet.Rules
-                    .Where(r => r.AssignedValue != null && _satisfied.Contains(r))
-                    .GroupBy(r => r.Target.Key)
-                    .Select(g => g.First())
-                    .Where(r => !before.Contains(r) && assigned.Add(r))
-                    .ToList();
-                if (triggered.Count == 0)
-                {
-                    return;
-                }
-                foreach (DependencyRule rule in triggered)
-                {
-                    _values[rule.Target.Key] = rule.AssignedValue;
-                }
-            }
+            ProcessChange();
+        }
+
+        /// <summary>カテゴリがチェックされているかどうかを返します。</summary>
+        public bool IsCategoryChecked(string name)
+        {
+            ThrowIfUndefinedCategory(name);
+            return _categoryChecked[name];
+        }
+
+        /// <summary>
+        /// カテゴリのチェックを変更し、依存関係を処理します。紐づく設定の有効・無効が変わるため、
+        /// 値の変更と同じく、この変更で新たに条件を満たした依存関係の値を自動設定します。
+        /// </summary>
+        public void SetCategoryChecked(string name, bool isChecked)
+        {
+            ThrowIfUndefinedCategory(name);
+            _categoryChecked[name] = isChecked;
+            ProcessChange();
         }
 
         /// <summary>現在の設定の状態を返します。</summary>
@@ -98,6 +107,7 @@ namespace ConfigCraft.Dependencies
                 .Where(r => r.Target.Key == key && _satisfied.Contains(r))
                 .ToList();
             return new SettingState(
+                IsVisible(key),
                 IsEnabled(key),
                 rules.Any(r => r.Requires),
                 rules.Select(r => r.Definition).FirstOrDefault(d => d != null) ?? _definitions.Find(key),
@@ -146,6 +156,31 @@ namespace ConfigCraft.Dependencies
             return document;
         }
 
+        private void ProcessChange()
+        {
+            var assigned = new HashSet<DependencyRule>();
+            while (true)
+            {
+                HashSet<DependencyRule> before = _satisfied;
+                Evaluate();
+                // 成立中の依存関係のうち、対象ごとに先に書いたものだけを使う。
+                List<DependencyRule> triggered = _ruleSet.Rules
+                    .Where(r => r.AssignedValue != null && _satisfied.Contains(r))
+                    .GroupBy(r => r.Target.Key)
+                    .Select(g => g.First())
+                    .Where(r => !before.Contains(r) && assigned.Add(r))
+                    .ToList();
+                if (triggered.Count == 0)
+                {
+                    return;
+                }
+                foreach (DependencyRule rule in triggered)
+                {
+                    _values[rule.Target.Key] = rule.AssignedValue;
+                }
+            }
+        }
+
         private void ThrowIfUndefined(string key)
         {
             if (key == null)
@@ -155,6 +190,18 @@ namespace ConfigCraft.Dependencies
             if (!_values.ContainsKey(key))
             {
                 throw new ArgumentException(string.Format("キー「{0}」の設定は定義されていません。", key), "key");
+            }
+        }
+
+        private void ThrowIfUndefinedCategory(string name)
+        {
+            if (name == null)
+            {
+                throw new ArgumentNullException("name");
+            }
+            if (!_categoryChecked.ContainsKey(name))
+            {
+                throw new ArgumentException(string.Format("カテゴリ「{0}」は定義されていません。", name), "name");
             }
         }
 
@@ -171,12 +218,18 @@ namespace ConfigCraft.Dependencies
             return IsEnabled(key) ? _values[key] : string.Empty;
         }
 
+        private bool IsVisible(string key)
+        {
+            CategoryDefinition category = _definitions.FindCategory(key);
+            return category == null || _categoryChecked[category.Name];
+        }
+
         private bool IsEnabled(string key)
         {
             bool enabled;
             if (!_enabled.TryGetValue(key, out enabled))
             {
-                enabled = !_ruleSet.Rules.Any(
+                enabled = IsVisible(key) && !_ruleSet.Rules.Any(
                     r => r.Disables && r.Target.Key == key && r.Condition.IsSatisfied(GetEffectiveValue));
                 _enabled.Add(key, enabled);
             }

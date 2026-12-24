@@ -9,7 +9,8 @@ using ConfigCraft.Dependencies;
 namespace ConfigCraft.Controls
 {
     /// <summary>
-    /// 定義されたすべての設定の入力用 Control をまとめ、値が変わるたびに依存関係を各 Control に反映します。
+    /// 定義されたすべての設定の入力用 Control と、カテゴリの CheckBox をまとめます。
+    /// 値やチェックが変わるたびに、依存関係と表示の切り替えを各 Control に反映します。
     /// 値の問題点は、Control の横にエラーのアイコンで表示します。
     /// </summary>
     public sealed class SettingInputGroup : IDisposable
@@ -19,6 +20,7 @@ namespace ConfigCraft.Controls
 
         private readonly DependencyEvaluator _evaluator;
         private readonly Dictionary<string, SettingInput> _byKey;
+        private readonly Dictionary<CheckBox, string> _categoryNames;
         private readonly ErrorProvider _errorProvider = new ErrorProvider();
 
         // 評価中の変更のきっかけになった Control。評価中でなければ null。
@@ -37,16 +39,30 @@ namespace ConfigCraft.Controls
             _evaluator = new DependencyEvaluator(ruleSet, document);
             Inputs = ruleSet.Definitions.Items.Select(SettingInput.Create).ToList().AsReadOnly();
             _byKey = Inputs.ToDictionary(i => i.Key);
+            CategoryCheckBoxes = ruleSet.Definitions.Categories
+                .Select(c => CreateCategoryCheckBox(c.Name)).ToList().AsReadOnly();
+            // Name や Text は配置した画面が変えられるため、対応するカテゴリは別に覚えておく。
+            _categoryNames = CategoryCheckBoxes.ToDictionary(c => c, c => c.Name);
 
             Reflect();
             foreach (SettingInput input in Inputs)
             {
                 input.ValueChanged += OnValueChanged;
             }
+            foreach (CheckBox checkBox in CategoryCheckBoxes)
+            {
+                checkBox.CheckedChanged += OnCategoryCheckedChanged;
+            }
         }
 
         /// <summary>すべての入力用 Control。定義の順序で並びます。</summary>
         public ReadOnlyCollection<SettingInput> Inputs { get; private set; }
+
+        /// <summary>
+        /// カテゴリを表す CheckBox。定義の順序で並び、Name と Text の初期値はカテゴリの名称です。
+        /// チェックを外すと、紐づく設定の Control を非表示にします。
+        /// </summary>
+        public ReadOnlyCollection<CheckBox> CategoryCheckBoxes { get; private set; }
 
         /// <summary>保存できるかどうか。選択肢や範囲から外れた値などがあると保存できません。</summary>
         public bool CanSave
@@ -71,7 +87,7 @@ namespace ConfigCraft.Controls
             return _evaluator.GetState(key).Error;
         }
 
-        /// <summary>現在の値で保存する内容を作成します。無効な設定は含めません。</summary>
+        /// <summary>現在の値で保存する内容を作成します。無効な設定と、非表示の設定は含めません。</summary>
         /// <exception cref="InvalidOperationException">保存できない値があります。</exception>
         public ConfigDocument CreateDocument()
         {
@@ -79,7 +95,7 @@ namespace ConfigCraft.Controls
             return _evaluator.CreateDocument();
         }
 
-        /// <summary>エラーの表示を破棄します。入力用 Control は、配置した画面が破棄します。</summary>
+        /// <summary>エラーの表示を破棄します。入力用 Control とカテゴリの CheckBox は、配置した画面が破棄します。</summary>
         public void Dispose()
         {
             _errorProvider.Dispose();
@@ -103,15 +119,47 @@ namespace ConfigCraft.Controls
             }
         }
 
+        private CheckBox CreateCategoryCheckBox(string name)
+        {
+            return new CheckBox
+            {
+                AutoSize = true,
+                Checked = _evaluator.IsCategoryChecked(name),
+                Name = name,
+                Text = name,
+                // 名称の「&」をアクセスキーの指定にせず、そのまま表示する。
+                UseMnemonic = false
+            };
+        }
+
+        private void OnCategoryCheckedChanged(object sender, EventArgs e)
+        {
+            Update(null);
+        }
+
+        private void AcceptCategoryChecks()
+        {
+            foreach (CheckBox checkBox in CategoryCheckBoxes)
+            {
+                string name = _categoryNames[checkBox];
+                if (checkBox.Checked != _evaluator.IsCategoryChecked(name))
+                {
+                    _evaluator.SetCategoryChecked(name, checkBox.Checked);
+                    _changedWhileReflecting = true;
+                }
+            }
+        }
+
         /// <summary>すべての Control の変更を評価し、結果を反映します。</summary>
         /// <param name="changed">値が変わった Control。特定の Control の変更によらない場合は null。</param>
         private void Update(SettingInput changed)
         {
             // 反映中は、まだ反映していない古い表示を変更と見なさない。
-            // 入力途中の内容だけを確定し、OnValueChanged で取り込む。それ以外の評価は済んでいる。
+            // 入力途中の内容を確定して OnValueChanged で取り込み、カテゴリのチェックも取り込む。それ以外の評価は済んでいる。
             if (_reflecting)
             {
                 CommitPendingInputs();
+                AcceptCategoryChecks();
                 return;
             }
 
@@ -136,6 +184,7 @@ namespace ConfigCraft.Controls
                 {
                     _evaluator.SetValue(edit.Key, edit.Value);
                 }
+                AcceptCategoryChecks();
                 Reflect();
             }
             finally
@@ -200,6 +249,7 @@ namespace ConfigCraft.Controls
                     input.Value = value;
                 }
                 input.Control.Enabled = state.IsEnabled;
+                input.Control.Visible = state.IsVisible;
                 _errorProvider.SetError(input.Control, state.Error ?? string.Empty);
             }
         }

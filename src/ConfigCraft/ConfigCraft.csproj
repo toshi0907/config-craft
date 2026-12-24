@@ -49,6 +49,7 @@
     <Compile Include="Controls\SettingInput.cs" />
     <Compile Include="Controls\SettingInputGroup.cs" />
     <Compile Include="Controls\TextInput.cs" />
+    <Compile Include="Definitions\CategoryDefinition.cs" />
     <Compile Include="Definitions\PropertyReader.cs" />
     <Compile Include="Definitions\SettingDefinition.cs" />
     <Compile Include="Definitions\SettingDefinitionException.cs" />
