@@ -303,8 +303,6 @@ namespace ConfigCraft.Tests
                     throw new NotSupportedException();
                 }
             };
-            int changedCount = 0;
-            _group.Changed += (sender, e) => changedCount++;
 
             using (var throwingPreview = new PreviewTextBox { Source = _group })
             using (var preview = new PreviewTextBox { Source = _group })
@@ -323,8 +321,49 @@ namespace ConfigCraft.Tests
 
                 Assert.IsTrue(_group.CanSave);
                 Assert.AreEqual(before, preview.Text);
-                Assert.AreEqual(0, changedCount);
             }
+        }
+
+        [TestMethod]
+        public void 値が変わった後に反映し直せた時もすべてのプレビューを戻す()
+        {
+            CreateUnsettled();
+
+            using (var throwingPreview = new PreviewTextBox { Source = _group })
+            using (var preview = new PreviewTextBox { Source = _group })
+            {
+                throwingPreview.TextChanged += (sender, e) => { throw new NotSupportedException(); };
+                try
+                {
+                    CheckTls(true);
+                    Assert.Fail("InvalidOperationException が発生しませんでした。");
+                }
+                catch (InvalidOperationException)
+                {
+                    StringAssert.StartsWith(preview.Text, "設定の値を反映できなかった");
+                }
+
+                _reassigns = false;
+                Assert.IsTrue(_group.CanSave);
+                Assert.AreEqual(_group.CreateDocument().ToText(), preview.Text);
+            }
+        }
+
+        [TestMethod]
+        public void プレビューの更新中の変更で反映に失敗したら保存できない()
+        {
+            Assert.IsFalse(RecoverWithFailingEdit(() => _group.CanSave));
+            _group.Dispose();
+
+            try
+            {
+                RecoverWithFailingEdit(() => _group.CreateDocument() != null);
+            }
+            catch (InvalidOperationException)
+            {
+                return;
+            }
+            Assert.Fail("InvalidOperationException が発生しませんでした。");
         }
 
         [TestMethod]
@@ -354,6 +393,50 @@ namespace ConfigCraft.Tests
                     level.Value = "7";
                 }
             };
+        }
+
+        /// <summary>
+        /// 1度失敗した反映を save でやり直させ、その時のプレビューの更新中に、反映に失敗する変更を行います。
+        /// </summary>
+        private bool RecoverWithFailingEdit(Func<bool> save)
+        {
+            Create("host=x,", "");
+            Control host = _group.Find("host").Control;
+            host.Enabled = false;
+            bool fails = true;
+            host.EnabledChanged += (sender, e) =>
+            {
+                if (host.Enabled && fails)
+                {
+                    fails = false;
+                    throw new NotSupportedException();
+                }
+            };
+
+            using (var preview = new PreviewTextBox { Source = _group })
+            {
+                try
+                {
+                    save();
+                    Assert.Fail("NotSupportedException が発生しませんでした。");
+                }
+                catch (NotSupportedException)
+                {
+                }
+
+                bool edited = false;
+                preview.TextChanged += (sender, e) =>
+                {
+                    if (!edited)
+                    {
+                        edited = true;
+                        host.Enabled = false;
+                        fails = true;
+                        _group.Find("host").Value = "y";
+                    }
+                };
+                return save();
+            }
         }
 
         private void CheckTls(bool isChecked)

@@ -35,8 +35,7 @@ namespace ConfigCraft.Controls
                 _source = value;
                 if (_source != null)
                 {
-                    _source.Changed += OnSourceChanged;
-                    _source.ReflectionStateChanged += OnSourceChanged;
+                    _source.PreviewOutdated += OnPreviewOutdated;
                 }
                 ShowPreview();
             }
@@ -56,12 +55,11 @@ namespace ConfigCraft.Controls
         {
             if (_source != null)
             {
-                _source.Changed -= OnSourceChanged;
-                _source.ReflectionStateChanged -= OnSourceChanged;
+                _source.PreviewOutdated -= OnPreviewOutdated;
             }
         }
 
-        private void OnSourceChanged(object sender, EventArgs e)
+        private void OnPreviewOutdated(object sender, EventArgs e)
         {
             ShowPreview();
         }

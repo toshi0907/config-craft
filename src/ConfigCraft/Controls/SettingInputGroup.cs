@@ -14,7 +14,7 @@ namespace ConfigCraft.Controls
     /// </summary>
     public sealed class SettingInputGroup : IDisposable
     {
-        // 反映中の代入を取り込んで反映し直す回数の上限。
+        // 反映中の代入を取り込んで反映し直す回数と、プレビューの更新中の変更を通知し直す回数の上限。
         private const int MaxReflections = 100;
 
         private readonly DependencyEvaluator _evaluator;
@@ -30,14 +30,14 @@ namespace ConfigCraft.Controls
         // 反映している間に値が変わり、反映し直す必要があれば true。
         private bool _changedWhileReflecting;
 
-        // 評価した値が変わり、Changed をまだ発生させていなければ true。
-        private bool _changedPending;
-
         // 直前の反映が例外で終わり、値が Control と一致していないかもしれなければ true。
         private bool _reflectionFailed;
 
-        // 失敗した後に反映し直せたことを、まだ通知していなければ true。
-        private bool _recoveryPending;
+        // プレビューの内容が変わったかもしれず、まだ通知していなければ true。
+        private bool _previewOutdated;
+
+        // PreviewOutdated を発生させている間は true。
+        private bool _notifying;
 
         /// <summary>
         /// 設定ファイルの値で作成します。ファイルにない設定は初期値にします。
@@ -58,16 +58,11 @@ namespace ConfigCraft.Controls
         }
 
         /// <summary>
-        /// いずれかの値が変わり、依存関係をすべての Control に反映し終えた時に発生します。
-        /// 1回の操作で複数の値が変わっても、まとめて通知します。
+        /// プレビューの内容が変わったかもしれない時に、評価と反映をすべて終えてから発生します。
+        /// 1回の操作で複数の値が変わっても、まとめて通知します。反映が例外で終わった時も発生します。
+        /// 表示の更新で設定の処理を妨げないように、受け取った側の例外は無視します。
         /// </summary>
-        public event EventHandler Changed;
-
-        /// <summary>
-        /// Control への反映が例外で終わる時と、その後に値が変わらないまま反映し直せた時に発生します。
-        /// 古い内容を表示し続けないように、プレビューの更新に使います。
-        /// </summary>
-        internal event EventHandler ReflectionStateChanged;
+        internal event EventHandler PreviewOutdated;
 
         /// <summary>すべての入力用 Control。定義の順序で並びます。</summary>
         public ReadOnlyCollection<SettingInput> Inputs { get; private set; }
@@ -78,7 +73,7 @@ namespace ConfigCraft.Controls
             get
             {
                 Update(null);
-                return _evaluator.CanSave;
+                return !HasErrorPreventingSave;
             }
         }
 
@@ -100,6 +95,11 @@ namespace ConfigCraft.Controls
         public ConfigDocument CreateDocument()
         {
             Update(null);
+            // プレビューの更新中に値が変わり、その反映に失敗していることがある。
+            if (_reflectionFailed)
+            {
+                throw new InvalidOperationException("設定の値を反映できなかったため保存できません。");
+            }
             return _evaluator.CreateDocument();
         }
 
@@ -183,48 +183,41 @@ namespace ConfigCraft.Controls
                 }
                 Reflect();
             }
-            catch
-            {
-                if (isOutermost)
-                {
-                    // 受け取った側が値を変えた場合も、独立した変更として処理し Changed を発生させる。
-                    _trigger = null;
-                    NotifyReflectionStateChanged();
-                }
-                throw;
-            }
             finally
             {
                 if (isOutermost)
                 {
+                    // 受け取った側が値を変えた場合も、独立した変更として処理できるようにしてから通知する。
                     _trigger = null;
-                }
-            }
-
-            // 受け取った側が値を変えても正しく処理できるように、評価と反映をすべて終えてから通知する。
-            if (isOutermost && (_changedPending || _recoveryPending))
-            {
-                bool valueChanged = _changedPending;
-                _changedPending = false;
-                _recoveryPending = false;
-                if (!valueChanged)
-                {
-                    NotifyReflectionStateChanged();
-                }
-                else if (Changed != null)
-                {
-                    Changed(this, EventArgs.Empty);
+                    NotifyPreviewOutdated();
                 }
             }
         }
 
-        private void NotifyReflectionStateChanged()
+        private void NotifyPreviewOutdated()
         {
-            if (ReflectionStateChanged == null)
+            // 通知中に値が変わった場合は、呼び出しを重ねずに、下の繰り返しで通知し直す。
+            if (_notifying)
             {
                 return;
             }
-            foreach (EventHandler handler in ReflectionStateChanged.GetInvocationList())
+            _notifying = true;
+            // 受け取った側が値を変え続けても終わるように、回数を制限する。残りは次の変更で通知する。
+            for (int i = 0; i < MaxReflections && _previewOutdated; i++)
+            {
+                _previewOutdated = false;
+                RaisePreviewOutdated();
+            }
+            _notifying = false;
+        }
+
+        private void RaisePreviewOutdated()
+        {
+            if (PreviewOutdated == null)
+            {
+                return;
+            }
+            foreach (EventHandler handler in PreviewOutdated.GetInvocationList())
             {
                 try
                 {
@@ -232,8 +225,7 @@ namespace ConfigCraft.Controls
                 }
                 catch
                 {
-                    // 表示の更新での例外で、反映できなかった原因を示す例外や保存の処理を妨げない。
-                    // 残りの受け取り側にも通知を続ける。
+                    // 反映できなかった原因を示す例外や保存の処理を妨げず、残りの受け取り側にも通知を続ける。
                 }
             }
         }
@@ -241,7 +233,7 @@ namespace ConfigCraft.Controls
         private void SetValue(string key, string value)
         {
             _evaluator.SetValue(key, value);
-            _changedPending = true;
+            _previewOutdated = true;
         }
 
         private void CommitPendingInputs()
@@ -259,6 +251,11 @@ namespace ConfigCraft.Controls
         private void Reflect()
         {
             bool completed = false;
+            if (_reflectionFailed)
+            {
+                _reflectionFailed = false;
+                _previewOutdated = true;
+            }
             _reflecting = true;
             try
             {
@@ -278,8 +275,11 @@ namespace ConfigCraft.Controls
             finally
             {
                 _reflecting = false;
-                _recoveryPending = completed && (_recoveryPending || _reflectionFailed);
-                _reflectionFailed = !completed;
+                if (!completed)
+                {
+                    _reflectionFailed = true;
+                    _previewOutdated = true;
+                }
             }
         }
 

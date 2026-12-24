@@ -84,7 +84,7 @@ namespace ConfigCraft.Tests
             Create(@"{""target"":""host"",""disable"":true,""when"":{""key"":""tls"",""equals"":1}},
                   {""target"":""level"",""value"":4,""when"":{""key"":""tls"",""equals"":1}}");
             int count = 0;
-            _group.Changed += (sender, e) => count++;
+            _preview.TextChanged += (sender, e) => count++;
 
             CheckTls(true);
 
@@ -119,15 +119,27 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
-        public void 通知の中で変えた値も反映する()
+        public void プレビューの更新中に変えた値も反映する()
         {
             Create("");
-            _group.Changed += (sender, e) => _group.Find("level").Value = "5";
+            _preview.TextChanged += (sender, e) => _group.Find("level").Value = "5";
 
             _group.Find("host").Value = "b";
 
             StringAssert.Contains(_preview.Text, "host=b,");
             StringAssert.Contains(_preview.Text, "level=5,");
+        }
+
+        [TestMethod]
+        public void プレビューの更新中に値を変え続けても終わる()
+        {
+            Create("");
+            SettingInput host = _group.Find("host");
+            _preview.TextChanged += (sender, e) => host.Value = host.Value == "b" ? "c" : "b";
+
+            host.Value = "d";
+
+            Assert.IsTrue(_group.CanSave);
         }
 
         [TestMethod]
