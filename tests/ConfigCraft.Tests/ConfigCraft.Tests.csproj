@@ -40,6 +40,7 @@
     <Reference Include="System.Windows.Forms" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="CategoryTests.cs" />
     <Compile Include="ConfigDocumentTests.cs" />
     <Compile Include="DependencyEvaluatorTests.cs" />
     <Compile Include="DependencyFileTests.cs" />

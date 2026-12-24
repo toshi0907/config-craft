@@ -1,0 +1,44 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using ConfigCraft.Config;
+
+namespace ConfigCraft.Definitions
+{
+    /// <summary>
+    /// 設定の表示をまとめて切り替えるカテゴリの定義を表します。作成後に内容は変わりません。
+    /// </summary>
+    public sealed class CategoryDefinition
+    {
+        /// <param name="name">画面に表示する名称。前後の空白は無視します。</param>
+        /// <param name="settingKeys">カテゴリに紐づける設定のキー。</param>
+        /// <param name="isCheckedInitially">チェックの初期状態。</param>
+        public CategoryDefinition(string name, IEnumerable<string> settingKeys, bool isCheckedInitially = true)
+        {
+            if (name == null)
+            {
+                throw new ArgumentNullException("name");
+            }
+            if (settingKeys == null)
+            {
+                throw new ArgumentNullException("settingKeys");
+            }
+            Name = name.Trim();
+            if (Name.Length == 0)
+            {
+                throw new ArgumentException("カテゴリの名称が空です。", "name");
+            }
+            SettingKeys = settingKeys.Select(EntryLine.NormalizeKey).ToList().AsReadOnly();
+            IsCheckedInitially = isCheckedInitially;
+        }
+
+        public string Name { get; private set; }
+
+        /// <summary>カテゴリに紐づく設定のキー。</summary>
+        public ReadOnlyCollection<string> SettingKeys { get; private set; }
+
+        /// <summary>チェックの初期状態。</summary>
+        public bool IsCheckedInitially { get; private set; }
+    }
+}

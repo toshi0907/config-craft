@@ -9,7 +9,8 @@ using ConfigCraft.Dependencies;
 namespace ConfigCraft.Controls
 {
     /// <summary>
-    /// 定義されたすべての設定の入力用 Control をまとめ、値が変わるたびに依存関係を各 Control に反映します。
+    /// 定義されたすべての設定の入力用 Control と、カテゴリの CheckBox をまとめます。
+    /// 値やチェックが変わるたびに、依存関係と表示の切り替えを各 Control に反映します。
     /// 値の問題点は、Control の横にエラーのアイコンで表示します。
     /// </summary>
     public sealed class SettingInputGroup : IDisposable
@@ -37,16 +38,28 @@ namespace ConfigCraft.Controls
             _evaluator = new DependencyEvaluator(ruleSet, document);
             Inputs = ruleSet.Definitions.Items.Select(SettingInput.Create).ToList().AsReadOnly();
             _byKey = Inputs.ToDictionary(i => i.Key);
+            CategoryCheckBoxes = ruleSet.Definitions.Categories
+                .Select(c => CreateCategoryCheckBox(c.Name)).ToList().AsReadOnly();
 
             Reflect();
             foreach (SettingInput input in Inputs)
             {
                 input.ValueChanged += OnValueChanged;
             }
+            foreach (CheckBox checkBox in CategoryCheckBoxes)
+            {
+                checkBox.CheckedChanged += OnCategoryCheckedChanged;
+            }
         }
 
         /// <summary>すべての入力用 Control。定義の順序で並びます。</summary>
         public ReadOnlyCollection<SettingInput> Inputs { get; private set; }
+
+        /// <summary>
+        /// カテゴリを表す CheckBox。定義の順序で並び、Name と Text はカテゴリの名称です。
+        /// チェックを外すと、紐づく設定の Control を非表示にします。
+        /// </summary>
+        public ReadOnlyCollection<CheckBox> CategoryCheckBoxes { get; private set; }
 
         /// <summary>保存できるかどうか。選択肢や範囲から外れた値などがあると保存できません。</summary>
         public bool CanSave
@@ -71,7 +84,7 @@ namespace ConfigCraft.Controls
             return _evaluator.GetState(key).Error;
         }
 
-        /// <summary>現在の値で保存する内容を作成します。無効な設定は含めません。</summary>
+        /// <summary>現在の値で保存する内容を作成します。無効な設定と、非表示の設定は含めません。</summary>
         /// <exception cref="InvalidOperationException">保存できない値があります。</exception>
         public ConfigDocument CreateDocument()
         {
@@ -79,7 +92,7 @@ namespace ConfigCraft.Controls
             return _evaluator.CreateDocument();
         }
 
-        /// <summary>エラーの表示を破棄します。入力用 Control は、配置した画面が破棄します。</summary>
+        /// <summary>エラーの表示を破棄します。入力用 Control とカテゴリの CheckBox は、配置した画面が破棄します。</summary>
         public void Dispose()
         {
             _errorProvider.Dispose();
@@ -100,6 +113,41 @@ namespace ConfigCraft.Controls
             {
                 _evaluator.SetValue(input.Key, input.Value);
                 _changedWhileReflecting = true;
+            }
+        }
+
+        private CheckBox CreateCategoryCheckBox(string name)
+        {
+            return new CheckBox
+            {
+                AutoSize = true,
+                Checked = _evaluator.IsCategoryChecked(name),
+                Name = name,
+                Text = name,
+                // 名称の「&」をアクセスキーの指定にせず、そのまま表示する。
+                UseMnemonic = false
+            };
+        }
+
+        private void OnCategoryCheckedChanged(object sender, EventArgs e)
+        {
+            // 反映中は、入力途中の内容の確定だけを行う。
+            Update(null);
+            if (_reflecting)
+            {
+                AcceptCategoryChecks();
+                _changedWhileReflecting = true;
+            }
+        }
+
+        private void AcceptCategoryChecks()
+        {
+            foreach (CheckBox checkBox in CategoryCheckBoxes)
+            {
+                if (checkBox.Checked != _evaluator.IsCategoryChecked(checkBox.Name))
+                {
+                    _evaluator.SetCategoryChecked(checkBox.Name, checkBox.Checked);
+                }
             }
         }
 
@@ -136,6 +184,7 @@ namespace ConfigCraft.Controls
                 {
                     _evaluator.SetValue(edit.Key, edit.Value);
                 }
+                AcceptCategoryChecks();
                 Reflect();
             }
             finally
@@ -200,6 +249,7 @@ namespace ConfigCraft.Controls
                     input.Value = value;
                 }
                 input.Control.Enabled = state.IsEnabled;
+                input.Control.Visible = state.IsVisible;
                 _errorProvider.SetError(input.Control, state.Error ?? string.Empty);
             }
         }
