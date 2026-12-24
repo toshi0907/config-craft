@@ -31,14 +31,12 @@ namespace ConfigCraft.Controls
             get { return _source; }
             set
             {
-                if (_source != null)
-                {
-                    _source.Changed -= OnSourceChanged;
-                }
+                Unsubscribe();
                 _source = value;
                 if (_source != null)
                 {
                     _source.Changed += OnSourceChanged;
+                    _source.ReflectionFailed += OnSourceChanged;
                 }
                 ShowPreview();
             }
@@ -46,12 +44,21 @@ namespace ConfigCraft.Controls
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing && _source != null)
+            if (disposing)
             {
-                _source.Changed -= OnSourceChanged;
+                Unsubscribe();
                 _source = null;
             }
             base.Dispose(disposing);
+        }
+
+        private void Unsubscribe()
+        {
+            if (_source != null)
+            {
+                _source.Changed -= OnSourceChanged;
+                _source.ReflectionFailed -= OnSourceChanged;
+            }
         }
 
         private void OnSourceChanged(object sender, EventArgs e)
@@ -68,7 +75,9 @@ namespace ConfigCraft.Controls
             }
 
             // Text に代入すると先頭に戻るため、見ていた行までスクロールし直す。
-            int firstLine = IsHandleCreated ? SendToEdit(EM_GETFIRSTVISIBLELINE, 0) : 0;
+            // エラーは、保存する内容とは行の並びが違うので先頭から見せる。
+            bool keepsPosition = IsHandleCreated && _source != null && !_source.HasErrorPreventingSave;
+            int firstLine = keepsPosition ? SendToEdit(EM_GETFIRSTVISIBLELINE, 0) : 0;
             Text = text;
             if (firstLine > 0)
             {

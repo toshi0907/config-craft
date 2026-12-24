@@ -54,6 +54,11 @@ namespace ConfigCraft.Controls
         /// </summary>
         public event EventHandler Changed;
 
+        /// <summary>
+        /// 値が決まらずに処理が例外で終わる時に発生します。それまでに変わった値を、プレビューに反映するために使います。
+        /// </summary>
+        internal event EventHandler ReflectionFailed;
+
         /// <summary>すべての入力用 Control。定義の順序で並びます。</summary>
         public ReadOnlyCollection<SettingInput> Inputs { get; private set; }
 
@@ -86,6 +91,14 @@ namespace ConfigCraft.Controls
         {
             Update(null);
             return _evaluator.CreateDocument();
+        }
+
+        /// <summary>
+        /// 確定済みの値に、保存を妨げる問題があるかどうか。<see cref="CanSave"/> と違い、入力途中の数字は確定しません。
+        /// </summary>
+        internal bool HasErrorPreventingSave
+        {
+            get { return !_evaluator.CanSave; }
         }
 
         /// <summary>
@@ -155,6 +168,14 @@ namespace ConfigCraft.Controls
                     SetValue(edit.Key, edit.Value);
                 }
                 Reflect();
+            }
+            catch
+            {
+                if (isOutermost && ReflectionFailed != null)
+                {
+                    ReflectionFailed(this, EventArgs.Empty);
+                }
+                throw;
             }
             finally
             {

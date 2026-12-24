@@ -215,13 +215,19 @@ namespace ConfigCraft.Tests
             SettingInput level = _group.Find("level");
             level.ValueChanged += (sender, e) => level.Value = "7";
 
-            try
+            using (var preview = new PreviewTextBox { Source = _group })
             {
-                CheckTls(true);
-            }
-            catch (InvalidOperationException)
-            {
-                return;
+                try
+                {
+                    CheckTls(true);
+                }
+                catch (InvalidOperationException)
+                {
+                    // 例外で終わっても、プレビューは変わった後の値を表示する。
+                    StringAssert.Contains(preview.Text, "tls=1,");
+                    Assert.AreEqual(_group.CreatePreviewText(), preview.Text);
+                    return;
+                }
             }
             Assert.Fail("InvalidOperationException が発生しませんでした。");
         }
