@@ -169,6 +169,11 @@ namespace ConfigCraft.Controls
             };
             Control input = _source.Find(definition.Key).Control;
             input.AccessibleName = definition.Label;
+            var comboBox = input as ComboBox;
+            if (comboBox != null)
+            {
+                comboBox.MouseWheel += OnComboBoxMouseWheel;
+            }
             _content.Controls.AddRange(new[] { name, requiredMark, input });
 
             AddRow(new Row
@@ -209,6 +214,19 @@ namespace ConfigCraft.Controls
             foreach (Control child in control.Controls)
             {
                 SetToolTip(child, text);
+            }
+        }
+
+        // ComboBox はホイールで選択が変わるため、一覧をスクロールするつもりの操作で
+        // 値を変えてしまわないように、代わりに一覧をスクロールする。
+        private void OnComboBoxMouseWheel(object sender, MouseEventArgs e)
+        {
+            // 開いている選択肢のスクロールは妨げない。
+            var handled = e as HandledMouseEventArgs;
+            if (handled != null && !((ComboBox)sender).DroppedDown)
+            {
+                OnMouseWheel(e);
+                handled.Handled = true;
             }
         }
 

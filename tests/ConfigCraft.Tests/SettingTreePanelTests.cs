@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Reflection;
 using System.Windows.Forms;
 using ConfigCraft.Config;
 using ConfigCraft.Controls;
@@ -38,7 +39,7 @@ namespace ConfigCraft.Tests
         {
             Show("tls=1,\nlevel=1,");
 
-            AssertRows("[通信]", "tls", "host", "[詳細]", "level", "[空]", "name", "memo");
+            AssertRows("[通信]", "tls", "host", "[詳細]", "level", "[空]", "name", "memo", "mode");
             int root = Category("通信").Left;
             Assert.AreEqual(root, Category("詳細").Left);
             Assert.AreEqual(root, Category("空").Left);
@@ -55,7 +56,7 @@ namespace ConfigCraft.Tests
             Show("tls=1,\nlevel=1,");
 
             CollectionAssert.AreEqual(
-                new[] { "名前 & 別名", "暗号化", "host", "レベル", "memo" },
+                new[] { "名前 & 別名", "暗号化", "host", "レベル", "memo", "mode" },
                 _group.Inputs.Select(i => Name(i.Key).Text).ToArray());
             Assert.IsFalse(Name("name").UseMnemonic);
             foreach (SettingInput input in _group.Inputs)
@@ -76,14 +77,14 @@ namespace ConfigCraft.Tests
 
             Category("通信").Checked = false;
 
-            AssertRows("[通信]", "[詳細]", "level", "[空]", "name", "memo");
+            AssertRows("[通信]", "[詳細]", "level", "[空]", "name", "memo", "mode");
             Assert.IsFalse(Name("host").Visible);
             Assert.IsTrue(Category("通信").Visible);
             Assert.IsTrue(Category("詳細").Top < top);
 
             Category("通信").Checked = true;
 
-            AssertRows("[通信]", "tls", "host", "[詳細]", "level", "[空]", "name", "memo");
+            AssertRows("[通信]", "tls", "host", "[詳細]", "level", "[空]", "name", "memo", "mode");
             Assert.AreEqual(top, Category("詳細").Top);
         }
 
@@ -172,6 +173,30 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 選択の入力欄でホイールを回すと一覧をスクロールする()
+        {
+            Show("tls=1,\nmode=b,");
+            _panel.CreateControl();
+            _panel.Height = 60;
+
+            // 処理済みにすれば、Windows の ComboBox は選択を変えない。
+            Assert.IsTrue(RollWheel("mode").Handled);
+
+            Assert.IsTrue(_panel.AutoScrollPosition.Y < 0);
+        }
+
+        [TestMethod]
+        public void 数字の入力欄でホイールを回しても値を変えない()
+        {
+            Show("level=5,");
+
+            // 処理済みにしなければ、Windows が親の画面に渡してスクロールする。
+            Assert.IsFalse(RollWheel("level").Handled);
+
+            Assert.AreEqual("5", _group.Find("level").Value);
+        }
+
+        [TestMethod]
         public void 別の設定を指定すると並べ直して前のControlを破棄する()
         {
             Show("tls=1,\nlevel=1,");
@@ -180,14 +205,14 @@ namespace ConfigCraft.Tests
             _group = CreateGroup("name=new,", "");
             _panel.Source = _group;
 
-            AssertRows("[通信]", "[詳細]", "[空]", "name", "memo");
+            AssertRows("[通信]", "[詳細]", "[空]", "name", "memo", "mode");
             Assert.AreEqual("new", _group.Find("name").Control.Text);
             Assert.IsTrue(previous.Inputs.All(i => i.Control.IsDisposed));
             Assert.IsTrue(previous.CategoryCheckBoxes.All(c => c.IsDisposed));
             previous.Dispose();
 
             Category("通信").Checked = true;
-            AssertRows("[通信]", "tls", "host", "[詳細]", "[空]", "name", "memo");
+            AssertRows("[通信]", "tls", "host", "[詳細]", "[空]", "name", "memo", "mode");
         }
 
         [TestMethod]
@@ -245,7 +270,8 @@ namespace ConfigCraft.Tests
                     new FlagDefinition("tls", "暗号化"),
                     new TextDefinition("host"),
                     new NumberDefinition("level", 0, 10, 1, 0, "レベル", "説明", null, true),
-                    new TextDefinition("memo")
+                    new TextDefinition("memo"),
+                    new ChoiceDefinition("mode", new[] { "a", "b" })
                 },
                 new[]
                 {
@@ -257,6 +283,14 @@ namespace ConfigCraft.Tests
             return new SettingInputGroup(
                 DependencyFile.Parse(@"{""dependencies"":[" + dependencies + "]}", definitions),
                 ConfigDocument.Parse(config));
+        }
+
+        private HandledMouseEventArgs RollWheel(string key)
+        {
+            var e = new HandledMouseEventArgs(MouseButtons.None, 0, 0, 0, -120);
+            typeof(Control).GetMethod("OnMouseWheel", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(_group.Find(key).Control, new object[] { e });
+            return e;
         }
 
         private CheckBox Category(string name)

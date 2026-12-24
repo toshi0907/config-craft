@@ -98,6 +98,14 @@ namespace ConfigCraft.Controls
                 ChangingText = false;
             }
 
+            /// <summary>
+            /// 画面をスクロールするつもりの操作で値を変えてしまわないように、ホイールでは値を変えません。
+            /// 処理済みにしないため、配置した画面のスクロールに使われます。
+            /// </summary>
+            protected override void OnMouseWheel(MouseEventArgs e)
+            {
+            }
+
             protected override void UpdateEditText()
             {
                 if (IsBlank)
