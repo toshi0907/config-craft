@@ -189,7 +189,7 @@ namespace ConfigCraft.Controls
                 {
                     // 受け取った側が値を変えた場合も、独立した変更として処理し Changed を発生させる。
                     _trigger = null;
-                    NotifyReflectionFailed();
+                    NotifyReflectionStateChanged();
                 }
                 throw;
             }
@@ -204,17 +204,21 @@ namespace ConfigCraft.Controls
             // 受け取った側が値を変えても正しく処理できるように、評価と反映をすべて終えてから通知する。
             if (isOutermost && (_changedPending || _recoveryPending))
             {
-                EventHandler handler = _changedPending ? Changed : ReflectionStateChanged;
+                bool valueChanged = _changedPending;
                 _changedPending = false;
                 _recoveryPending = false;
-                if (handler != null)
+                if (!valueChanged)
                 {
-                    handler(this, EventArgs.Empty);
+                    NotifyReflectionStateChanged();
+                }
+                else if (Changed != null)
+                {
+                    Changed(this, EventArgs.Empty);
                 }
             }
         }
 
-        private void NotifyReflectionFailed()
+        private void NotifyReflectionStateChanged()
         {
             if (ReflectionStateChanged == null)
             {
@@ -228,7 +232,8 @@ namespace ConfigCraft.Controls
                 }
                 catch
                 {
-                    // 反映できなかった原因を示す元の例外を優先する。残りの受け取り側にも通知を続ける。
+                    // 表示の更新での例外で、反映できなかった原因を示す例外や保存の処理を妨げない。
+                    // 残りの受け取り側にも通知を続ける。
                 }
             }
         }

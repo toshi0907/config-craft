@@ -306,8 +306,10 @@ namespace ConfigCraft.Tests
             int changedCount = 0;
             _group.Changed += (sender, e) => changedCount++;
 
+            using (var throwingPreview = new PreviewTextBox { Source = _group })
             using (var preview = new PreviewTextBox { Source = _group })
             {
+                throwingPreview.TextChanged += (sender, e) => { throw new NotSupportedException(); };
                 string before = preview.Text;
                 try
                 {
