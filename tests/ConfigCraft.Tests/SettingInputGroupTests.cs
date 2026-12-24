@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
 using ConfigCraft.Config;
@@ -394,6 +395,50 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 途中で終わった定義の反映をやり直す()
+        {
+            Create("mode=fast,", @"{""target"":""mode"",""options"":[""fast"",""off""],
+                                     ""when"":{""key"":""tls"",""equals"":1}}");
+            var mode = (ComboBox)_group.Find("mode").Control;
+            // 選択肢を消した時に例外を出し、新しい選択肢を加える前に終わらせる。
+            ThrowOnce(handler => mode.SelectedIndexChanged += handler);
+
+            AssertCheckTlsFails();
+            Assert.IsTrue(_group.CanSave);
+
+            CollectionAssert.AreEqual(new[] { "fast", "off" }, mode.Items);
+            Assert.AreEqual("fast", mode.SelectedItem);
+        }
+
+        [TestMethod]
+        public void 条件の評価で例外が出ても残りのControlに反映する()
+        {
+            Create("", "");
+            _group.Dispose();
+            SettingDefinition tls = _group.Find("tls").Definition;
+            var tlsOn = new ComparisonCondition(tls, ComparisonOperator.Equal, "1");
+            var failing = new FailingCondition(tls);
+            _group = new SettingInputGroup(
+                new DependencyRuleSet(new SettingDefinitions(_group.Inputs.Select(i => i.Definition)), new[]
+                {
+                    new DependencyRule(_group.Find("host").Definition, tlsOn, disables: true),
+                    new DependencyRule(_group.Find("size").Definition, failing, disables: true),
+                    new DependencyRule(_group.Find("mode").Definition, tlsOn, disables: true)
+                }),
+                ConfigDocument.Parse(""));
+            _group.Find("host").Control.EnabledChanged += (sender, e) =>
+            {
+                failing.FailsNext = true;
+                throw new NotSupportedException();
+            };
+
+            AssertCheckTlsFails();
+
+            Assert.IsFalse(failing.FailsNext);
+            Assert.IsFalse(_group.Find("mode").Control.Enabled);
+        }
+
+        [TestMethod]
         public void 反映で複数の例外が出たら最初の例外を伝える()
         {
             Create("", @"{""target"":""host"",""disable"":true,""when"":{""key"":""tls"",""equals"":1}},
@@ -561,6 +606,34 @@ namespace ConfigCraft.Tests
             _group = new SettingInputGroup(
                 DependencyFile.Parse(@"{""dependencies"":[" + dependencies + "]}", definitions),
                 ConfigDocument.Parse(config));
+        }
+
+        /// <summary>指定した時に1度だけ例外を出し、それ以外は成立しない条件。</summary>
+        private sealed class FailingCondition : DependencyCondition
+        {
+            private readonly SettingDefinition _definition;
+
+            public FailingCondition(SettingDefinition definition)
+            {
+                _definition = definition;
+            }
+
+            public bool FailsNext { get; set; }
+
+            public override IEnumerable<SettingDefinition> ReferencedDefinitions
+            {
+                get { return new[] { _definition }; }
+            }
+
+            public override bool IsSatisfied(Func<string, string> getValue)
+            {
+                if (FailsNext)
+                {
+                    FailsNext = false;
+                    throw new ArgumentException();
+                }
+                return false;
+            }
         }
     }
 }

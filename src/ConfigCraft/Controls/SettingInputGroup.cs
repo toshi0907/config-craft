@@ -22,6 +22,9 @@ namespace ConfigCraft.Controls
         private readonly Dictionary<string, SettingInput> _byKey;
         private readonly ErrorProvider _errorProvider = new ErrorProvider();
 
+        // 定義の表示が例外で終わり、表示し直す必要がある Control。
+        private readonly HashSet<SettingInput> _incompleteDefinitions = new HashSet<SettingInput>();
+
         // 評価中の変更のきっかけになった Control。評価中でなければ null。
         private SettingInput _trigger;
 
@@ -312,12 +315,19 @@ namespace ConfigCraft.Controls
         /// </summary>
         private void ShowState(SettingInput input)
         {
-            SettingState state = _evaluator.GetState(input.Key);
+            SettingState state = null;
+            Show(() => state = _evaluator.GetState(input.Key));
+            if (state == null)
+            {
+                return;
+            }
             Show(() =>
             {
-                if (input.Definition != state.Definition)
+                if (input.Definition != state.Definition || _incompleteDefinitions.Contains(input))
                 {
+                    _incompleteDefinitions.Add(input);
                     input.Definition = state.Definition;
+                    _incompleteDefinitions.Remove(input);
                 }
             });
             Show(() =>
