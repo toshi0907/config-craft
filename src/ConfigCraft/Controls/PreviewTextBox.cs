@@ -36,7 +36,7 @@ namespace ConfigCraft.Controls
                 if (_source != null)
                 {
                     _source.Changed += OnSourceChanged;
-                    _source.ReflectionFailed += OnSourceChanged;
+                    _source.ReflectionStateChanged += OnSourceChanged;
                 }
                 ShowPreview();
             }
@@ -57,7 +57,7 @@ namespace ConfigCraft.Controls
             if (_source != null)
             {
                 _source.Changed -= OnSourceChanged;
-                _source.ReflectionFailed -= OnSourceChanged;
+                _source.ReflectionStateChanged -= OnSourceChanged;
             }
         }
 

@@ -36,6 +36,9 @@ namespace ConfigCraft.Controls
         // 直前の反映が例外で終わり、値が Control と一致していないかもしれなければ true。
         private bool _reflectionFailed;
 
+        // 失敗した後に反映し直せたことを、まだ通知していなければ true。
+        private bool _recoveryPending;
+
         /// <summary>
         /// 設定ファイルの値で作成します。ファイルにない設定は初期値にします。
         /// <paramref name="document"/> は保存する内容の元として使い続けるため、渡した後は変更しないでください。
@@ -61,9 +64,10 @@ namespace ConfigCraft.Controls
         public event EventHandler Changed;
 
         /// <summary>
-        /// 値が決まらずに処理が例外で終わる時に発生します。古い内容を表示し続けないように、プレビューの更新に使います。
+        /// Control への反映が例外で終わる時と、その後に値が変わらないまま反映し直せた時に発生します。
+        /// 古い内容を表示し続けないように、プレビューの更新に使います。
         /// </summary>
-        internal event EventHandler ReflectionFailed;
+        internal event EventHandler ReflectionStateChanged;
 
         /// <summary>すべての入力用 Control。定義の順序で並びます。</summary>
         public ReadOnlyCollection<SettingInput> Inputs { get; private set; }
@@ -198,28 +202,34 @@ namespace ConfigCraft.Controls
             }
 
             // 受け取った側が値を変えても正しく処理できるように、評価と反映をすべて終えてから通知する。
-            if (isOutermost && _changedPending)
+            if (isOutermost && (_changedPending || _recoveryPending))
             {
+                EventHandler handler = _changedPending ? Changed : ReflectionStateChanged;
                 _changedPending = false;
-                if (Changed != null)
+                _recoveryPending = false;
+                if (handler != null)
                 {
-                    Changed(this, EventArgs.Empty);
+                    handler(this, EventArgs.Empty);
                 }
             }
         }
 
         private void NotifyReflectionFailed()
         {
-            try
+            if (ReflectionStateChanged == null)
             {
-                if (ReflectionFailed != null)
-                {
-                    ReflectionFailed(this, EventArgs.Empty);
-                }
+                return;
             }
-            catch
+            foreach (EventHandler handler in ReflectionStateChanged.GetInvocationList())
             {
-                // 値が決まらなかった原因を示す元の例外を優先し、表示の更新での例外では置き換えない。
+                try
+                {
+                    handler(this, EventArgs.Empty);
+                }
+                catch
+                {
+                    // 反映できなかった原因を示す元の例外を優先する。残りの受け取り側にも通知を続ける。
+                }
             }
         }
 
@@ -263,6 +273,7 @@ namespace ConfigCraft.Controls
             finally
             {
                 _reflecting = false;
+                _recoveryPending = completed && (_recoveryPending || _reflectionFailed);
                 _reflectionFailed = !completed;
             }
         }

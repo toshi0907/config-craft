@@ -235,6 +235,7 @@ namespace ConfigCraft.Tests
             CreateUnsettled();
 
             using (var preview = new PreviewTextBox { Source = _group })
+            using (var otherPreview = new PreviewTextBox { Source = _group })
             {
                 bool notified = false;
                 preview.TextChanged += (sender, e) =>
@@ -249,6 +250,7 @@ namespace ConfigCraft.Tests
                 catch (InvalidOperationException)
                 {
                     Assert.IsTrue(notified);
+                    StringAssert.StartsWith(otherPreview.Text, "設定の値を反映できなかった");
                     return;
                 }
             }
@@ -284,6 +286,43 @@ namespace ConfigCraft.Tests
                 }
             }
             Assert.Fail("InvalidOperationException が発生しませんでした。");
+        }
+
+        [TestMethod]
+        public void 値が変わらないまま反映し直せた時もプレビューを戻す()
+        {
+            Create("host=x,", "");
+            Control host = _group.Find("host").Control;
+            host.Enabled = false;
+            bool failed = false;
+            host.EnabledChanged += (sender, e) =>
+            {
+                if (!failed)
+                {
+                    failed = true;
+                    throw new NotSupportedException();
+                }
+            };
+            int changedCount = 0;
+            _group.Changed += (sender, e) => changedCount++;
+
+            using (var preview = new PreviewTextBox { Source = _group })
+            {
+                string before = preview.Text;
+                try
+                {
+                    bool canSave = _group.CanSave;
+                    Assert.Fail("NotSupportedException が発生しませんでした。");
+                }
+                catch (NotSupportedException)
+                {
+                    StringAssert.StartsWith(preview.Text, "設定の値を反映できなかった");
+                }
+
+                Assert.IsTrue(_group.CanSave);
+                Assert.AreEqual(before, preview.Text);
+                Assert.AreEqual(0, changedCount);
+            }
         }
 
         [TestMethod]
