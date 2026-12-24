@@ -62,11 +62,34 @@ namespace ConfigCraft.Dependencies
         /// <remarks>
         /// 自動設定が別の自動設定を引き起こす場合も続けて処理します。
         /// 互いに値を設定し合っても終わるように、1回の変更で自動設定するのは依存関係ごとに1度だけです。
+        /// 条件の評価で例外が出た場合は、変更する前の状態に戻します。
         /// </remarks>
         public void SetValue(string key, string value)
         {
             ThrowIfUndefined(key);
-            _values[key] = EntryLine.NormalizeValue(value);
+            string newValue = EntryLine.NormalizeValue(value);
+            List<KeyValuePair<string, string>> previousValues = _values.ToList();
+            Dictionary<string, bool> previousEnabled = _enabled;
+            HashSet<DependencyRule> previousSatisfied = _satisfied;
+            try
+            {
+                _values[key] = newValue;
+                AssignValues();
+            }
+            catch
+            {
+                foreach (KeyValuePair<string, string> previous in previousValues)
+                {
+                    _values[previous.Key] = previous.Value;
+                }
+                _enabled = previousEnabled;
+                _satisfied = previousSatisfied;
+                throw;
+            }
+        }
+
+        private void AssignValues()
+        {
             var assigned = new HashSet<DependencyRule>();
             while (true)
             {

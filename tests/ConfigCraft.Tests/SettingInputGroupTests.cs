@@ -400,8 +400,18 @@ namespace ConfigCraft.Tests
             Create("mode=fast,", @"{""target"":""mode"",""options"":[""fast"",""off""],
                                      ""when"":{""key"":""tls"",""equals"":1}}");
             var mode = (ComboBox)_group.Find("mode").Control;
-            // 選択肢を消した時に例外を出し、新しい選択肢を加える前に終わらせる。
-            ThrowOnce(handler => mode.SelectedIndexChanged += handler);
+            // 定義の反映の中で発生するイベントで選択肢を消し、反映が途中で終わった状態を作る。
+            // SelectedIndexChanged は、選択肢を加えた後に、元の値を選び直した時に発生する。
+            bool interrupted = false;
+            mode.SelectedIndexChanged += (sender, e) =>
+            {
+                if (!interrupted)
+                {
+                    interrupted = true;
+                    mode.Items.Clear();
+                    throw new NotSupportedException();
+                }
+            };
 
             AssertCheckTlsFails();
             Assert.IsTrue(_group.CanSave);
@@ -413,19 +423,7 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void 条件の評価で例外が出ても残りのControlに反映する()
         {
-            Create("", "");
-            _group.Dispose();
-            SettingDefinition tls = _group.Find("tls").Definition;
-            var tlsOn = new ComparisonCondition(tls, ComparisonOperator.Equal, "1");
-            var failing = new FailingCondition(tls);
-            _group = new SettingInputGroup(
-                new DependencyRuleSet(new SettingDefinitions(_group.Inputs.Select(i => i.Definition)), new[]
-                {
-                    new DependencyRule(_group.Find("host").Definition, tlsOn, disables: true),
-                    new DependencyRule(_group.Find("size").Definition, failing, disables: true),
-                    new DependencyRule(_group.Find("mode").Definition, tlsOn, disables: true)
-                }),
-                ConfigDocument.Parse(""));
+            FailingCondition failing = CreateWithFailingCondition();
             _group.Find("host").Control.EnabledChanged += (sender, e) =>
             {
                 failing.FailsNext = true;
@@ -436,6 +434,31 @@ namespace ConfigCraft.Tests
 
             Assert.IsFalse(failing.FailsNext);
             Assert.IsFalse(_group.Find("mode").Control.Enabled);
+        }
+
+        [TestMethod]
+        public void 状態の取得で例外が出ても自動設定した値を失わない()
+        {
+            FailingCondition failing = CreateWithFailingCondition();
+            _group.Find("host").Control.EnabledChanged += (sender, e) => failing.FailsNext = true;
+
+            AssertThrowsArgumentException(() => CheckTls(true));
+
+            Assert.AreEqual("4", _group.CreateDocument().Entries.Single(e => e.Key == "size").Value);
+        }
+
+        [TestMethod]
+        public void 評価の途中で例外が出た変更をやり直す()
+        {
+            FailingCondition failing = CreateWithFailingCondition();
+            failing.FailsNext = true;
+
+            AssertThrowsArgumentException(() => CheckTls(true));
+            StringAssert.StartsWith(_group.CreatePreviewText(), "設定の値を反映できなかった");
+
+            ConfigDocument document = _group.CreateDocument();
+            Assert.AreEqual("1", document.Entries.Single(e => e.Key == "tls").Value);
+            Assert.AreEqual("4", document.Entries.Single(e => e.Key == "size").Value);
         }
 
         [TestMethod]
@@ -606,6 +629,42 @@ namespace ConfigCraft.Tests
             _group = new SettingInputGroup(
                 DependencyFile.Parse(@"{""dependencies"":[" + dependencies + "]}", definitions),
                 ConfigDocument.Parse(config));
+        }
+
+        /// <summary>
+        /// tls を 1 にすると host と mode を無効にして size に 4 を設定し、size の無効を判定する条件が例外を出せる状態を作ります。
+        /// </summary>
+        private FailingCondition CreateWithFailingCondition()
+        {
+            var tls = new FlagDefinition("tls");
+            var host = new TextDefinition("host");
+            var size = new NumberDefinition("size", 0, 10);
+            var mode = new ChoiceDefinition("mode", new[] { "fast", "safe" });
+            var tlsOn = new ComparisonCondition(tls, ComparisonOperator.Equal, "1");
+            var failing = new FailingCondition(tls);
+            _group = new SettingInputGroup(
+                new DependencyRuleSet(new SettingDefinitions(new SettingDefinition[] { tls, host, size, mode }), new[]
+                {
+                    new DependencyRule(host, tlsOn, disables: true),
+                    new DependencyRule(size, tlsOn, assignedValue: "4"),
+                    new DependencyRule(size, failing, disables: true),
+                    new DependencyRule(mode, tlsOn, disables: true)
+                }),
+                ConfigDocument.Parse(""));
+            return failing;
+        }
+
+        private static void AssertThrowsArgumentException(Action action)
+        {
+            try
+            {
+                action();
+            }
+            catch (ArgumentException)
+            {
+                return;
+            }
+            Assert.Fail("ArgumentException が発生しませんでした。");
         }
 
         /// <summary>指定した時に1度だけ例外を出し、それ以外は成立しない条件。</summary>

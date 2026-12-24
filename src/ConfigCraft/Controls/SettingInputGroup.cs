@@ -34,7 +34,7 @@ namespace ConfigCraft.Controls
         // 反映している間に値が変わり、反映し直す必要があれば true。
         private bool _changedWhileReflecting;
 
-        // 直前の反映か、行っている途中の反映で、最初に出た例外。なければ null。
+        // 直前の評価と反映か、行っている途中の反映で、最初に出た例外。なければ null。
         private ExceptionDispatchInfo _reflectionError;
 
         // プレビューの内容が変わったかもしれず、まだ通知していなければ true。
@@ -249,8 +249,17 @@ namespace ConfigCraft.Controls
 
         private void SetValue(string key, string value)
         {
-            _evaluator.SetValue(key, value);
             _previewOutdated = true;
+            try
+            {
+                _evaluator.SetValue(key, value);
+            }
+            catch (Exception e)
+            {
+                // 評価は変更前に戻っているので、次に評価し直せるまでは保存できないものとして扱う。
+                KeepFirstError(e);
+                throw;
+            }
         }
 
         private void CommitPendingInputs()
@@ -319,6 +328,7 @@ namespace ConfigCraft.Controls
             Show(() => state = _evaluator.GetState(input.Key));
             if (state == null)
             {
+                Show(() => ShowValue(input));
                 return;
             }
             Show(() =>
@@ -330,19 +340,21 @@ namespace ConfigCraft.Controls
                     _incompleteDefinitions.Remove(input);
                 }
             });
-            Show(() =>
-            {
-                // 入力中の前後の空白を消さないように、変わった時だけ代入する。
-                // Value を読むと入力途中の内容が確定し、評価済みの値も変わることがあるため、先に読む。
-                string shown = input.Value;
-                string value = _evaluator.GetValue(input.Key);
-                if (shown != value)
-                {
-                    input.Value = value;
-                }
-            });
+            Show(() => ShowValue(input));
             Show(() => input.Control.Enabled = state.IsEnabled);
             Show(() => _errorProvider.SetError(input.Control, state.Error ?? string.Empty));
+        }
+
+        private void ShowValue(SettingInput input)
+        {
+            // 入力中の前後の空白を消さないように、変わった時だけ代入する。
+            // Value を読むと入力途中の内容が確定し、評価済みの値も変わることがあるため、先に読む。
+            string shown = input.Value;
+            string value = _evaluator.GetValue(input.Key);
+            if (shown != value)
+            {
+                input.Value = value;
+            }
         }
 
         private void Show(Action action)
