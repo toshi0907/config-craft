@@ -180,21 +180,25 @@ namespace ConfigCraft.Definitions
         {
             string key = reader.RequiredString("key");
             string type = reader.RequiredString("type");
+            string label = reader.OptionalString("label");
+            string description = reader.OptionalString("description");
             switch (type)
             {
                 case "flag":
-                    return new FlagDefinition(key);
+                    return new FlagDefinition(key, label, description);
                 case "number":
                     return new NumberDefinition(
                         key,
                         reader.OptionalNumber("min") ?? decimal.MinValue,
                         reader.OptionalNumber("max") ?? decimal.MaxValue,
                         reader.OptionalNumber("step") ?? 1,
-                        reader.OptionalInteger("decimalPlaces") ?? 0);
+                        reader.OptionalInteger("decimalPlaces") ?? 0,
+                        label,
+                        description);
                 case "text":
-                    return new TextDefinition(key, reader.OptionalInteger("maxLength"));
+                    return new TextDefinition(key, reader.OptionalInteger("maxLength"), label, description);
                 case "choice":
-                    return new ChoiceDefinition(key, reader.RequiredStringArray("options"));
+                    return new ChoiceDefinition(key, reader.RequiredStringArray("options"), label, description);
                 default:
                     throw new ArgumentException(string.Format("種類「{0}」はありません。", type));
             }

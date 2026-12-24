@@ -42,6 +42,32 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 範囲や選択肢が変わっても表示名と説明を維持する()
+        {
+            var definitions = new SettingDefinitions(new SettingDefinition[]
+            {
+                new FlagDefinition("tls"),
+                new NumberDefinition("level", 0, 10, label: "段階", description: "圧縮の強さ"),
+                new ChoiceDefinition("mode", new[] { "fast", "safe" }, "動作", "動き方")
+            });
+            DependencyRuleSet ruleSet = DependencyFile.Parse(
+                @"{""dependencies"":[
+                    {""target"":""level"",""when"":{""key"":""tls"",""equals"":1},""max"":5},
+                    {""target"":""mode"",""when"":{""key"":""tls"",""equals"":1},""options"":[""safe""]}]}",
+                definitions);
+            var evaluator = new DependencyEvaluator(ruleSet, ConfigDocument.Parse("tls=1,"));
+
+            var level = (NumberDefinition)evaluator.GetState("level").Definition;
+            Assert.AreEqual(5m, level.Maximum);
+            Assert.AreEqual("段階", level.Label);
+            Assert.AreEqual("圧縮の強さ", level.Description);
+            var mode = (ChoiceDefinition)evaluator.GetState("mode").Definition;
+            CollectionAssert.AreEqual(new[] { "safe" }, mode.Options);
+            Assert.AreEqual("動作", mode.Label);
+            Assert.AreEqual("動き方", mode.Description);
+        }
+
+        [TestMethod]
         public void 条件を組み合わせて読み込める()
         {
             var evaluator = CreateEvaluator(
