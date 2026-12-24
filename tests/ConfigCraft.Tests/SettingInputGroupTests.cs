@@ -448,6 +448,36 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 値とカテゴリをまとめて評価する途中で例外が出ても自動設定した値を失わない()
+        {
+            // 条件を評価する何回目で例外が出ても、やり直した結果は変わらない。
+            for (int skips = 0; skips < 10; skips++)
+            {
+                FailingCondition failing = CreateWithFailingCondition();
+                failing.FailsNext = true;
+                AssertThrowsArgumentException(() => CheckTls(true));
+
+                // まだ評価していない tls と、カテゴリのチェックをまとめて評価させる。
+                failing.Skips = skips;
+                failing.FailsNext = true;
+                try
+                {
+                    _group.CategoryCheckBoxes.Single().CheckState = CheckState.Unchecked;
+                }
+                catch (ArgumentException)
+                {
+                }
+                failing.FailsNext = false;
+
+                ConfigDocument document = _group.CreateDocument();
+                Assert.AreEqual("1", document.Entries.Single(e => e.Key == "tls").Value);
+                Assert.AreEqual("4", document.Entries.Single(e => e.Key == "size").Value, skips.ToString());
+                Assert.IsFalse(_group.Find("mode").Control.Enabled);
+                _group.Dispose();
+            }
+        }
+
+        [TestMethod]
         public void 評価の途中で例外が出た変更をやり直す()
         {
             FailingCondition failing = CreateWithFailingCondition();
@@ -643,7 +673,9 @@ namespace ConfigCraft.Tests
             var tlsOn = new ComparisonCondition(tls, ComparisonOperator.Equal, "1");
             var failing = new FailingCondition(tls);
             _group = new SettingInputGroup(
-                new DependencyRuleSet(new SettingDefinitions(new SettingDefinition[] { tls, host, size, mode }), new[]
+                new DependencyRuleSet(new SettingDefinitions(
+                    new SettingDefinition[] { tls, host, size, mode },
+                    new[] { new CategoryDefinition("分類", new[] { "mode" }) }), new[]
                 {
                     new DependencyRule(host, tlsOn, disables: true),
                     new DependencyRule(size, tlsOn, assignedValue: "4"),
@@ -667,7 +699,7 @@ namespace ConfigCraft.Tests
             Assert.Fail("ArgumentException が発生しませんでした。");
         }
 
-        /// <summary>指定した時に1度だけ例外を出し、それ以外は成立しない条件。</summary>
+        /// <summary>FailsNext を true にすると1度だけ例外を出し、それ以外は成立しない条件。</summary>
         private sealed class FailingCondition : DependencyCondition
         {
             private readonly SettingDefinition _definition;
@@ -679,6 +711,9 @@ namespace ConfigCraft.Tests
 
             public bool FailsNext { get; set; }
 
+            /// <summary>例外を出す前に、通常どおり評価する回数。</summary>
+            public int Skips { get; set; }
+
             public override IEnumerable<SettingDefinition> ReferencedDefinitions
             {
                 get { return new[] { _definition }; }
@@ -686,7 +721,7 @@ namespace ConfigCraft.Tests
 
             public override bool IsSatisfied(Func<string, string> getValue)
             {
-                if (FailsNext)
+                if (FailsNext && Skips-- <= 0)
                 {
                     FailsNext = false;
                     throw new ArgumentException();

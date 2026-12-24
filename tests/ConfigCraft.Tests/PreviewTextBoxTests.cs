@@ -93,6 +93,35 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void カテゴリのチェックを切り替えると反映する()
+        {
+            Create(@"{""target"":""level"",""value"":4,""when"":{""key"":""tls"",""notEquals"":0}}", "tls", "host");
+            string before = _preview.Text;
+            int count = 0;
+            _preview.TextChanged += (sender, e) => count++;
+            CheckBox category = _group.CategoryCheckBoxes.Single();
+
+            category.CheckState = CheckState.Unchecked;
+            Assert.AreEqual("# 接続先\r\n\r\nlevel=4,\r\nother=z,\r\n", _preview.Text);
+            Assert.AreEqual(1, count);
+
+            category.CheckState = CheckState.Checked;
+            Assert.AreEqual(before.Replace("level=2", "level=4"), _preview.Text);
+            Assert.AreEqual(2, count);
+        }
+
+        [TestMethod]
+        public void 保存できない値を非表示にすると保存する内容を表示する()
+        {
+            Create(@"{""target"":""level"",""min"":3,""when"":{""key"":""tls"",""equals"":0}}", "level");
+            StringAssert.StartsWith(_preview.Text, "次の設定を直すまで");
+
+            _group.CategoryCheckBoxes.Single().CheckState = CheckState.Unchecked;
+
+            Assert.AreEqual("# 接続先\r\nhost=a,\r\n\r\ntls=0,\r\nother=z,\r\n", _preview.Text);
+        }
+
+        [TestMethod]
         public void 保存できない間は設定と理由を表示する()
         {
             Create(@"{""target"":""level"",""min"":3,""when"":{""key"":""tls"",""equals"":1}}");
@@ -181,14 +210,14 @@ namespace ConfigCraft.Tests
                 isChecked ? CheckState.Checked : CheckState.Unchecked;
         }
 
-        private void Create(string dependencies)
+        private void Create(string dependencies, params string[] categoryKeys)
         {
             var definitions = new SettingDefinitions(new SettingDefinition[]
             {
                 new FlagDefinition("tls"),
                 new TextDefinition("host"),
                 new NumberDefinition("level", 0, 10)
-            });
+            }, categoryKeys.Length == 0 ? null : new[] { new CategoryDefinition("分類", categoryKeys) });
             _group = new SettingInputGroup(
                 DependencyFile.Parse(@"{""dependencies"":[" + dependencies + "]}", definitions),
                 ConfigDocument.Parse(Config));

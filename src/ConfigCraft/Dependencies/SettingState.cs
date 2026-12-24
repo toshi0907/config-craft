@@ -3,12 +3,14 @@
 namespace ConfigCraft.Dependencies
 {
     /// <summary>
-    /// 現在の値と依存関係によって決まる、1つの設定の状態を表します。
+    /// 現在の値、依存関係、カテゴリのチェックによって決まる、1つの設定の状態を表します。
     /// </summary>
     public sealed class SettingState
     {
-        internal SettingState(bool isEnabled, bool isRequired, SettingDefinition definition, string value)
+        internal SettingState(
+            bool isVisible, bool isEnabled, bool isRequired, SettingDefinition definition, string value)
         {
+            IsVisible = isVisible;
             IsEnabled = isEnabled;
             IsRequired = isRequired;
             Definition = definition;
@@ -24,7 +26,10 @@ namespace ConfigCraft.Dependencies
             }
         }
 
-        /// <summary>有効かどうか。無効な設定は操作できず、保存もされません。</summary>
+        /// <summary>表示するかどうか。カテゴリのチェックが外れている設定は表示しません。</summary>
+        public bool IsVisible { get; private set; }
+
+        /// <summary>有効かどうか。無効な設定は操作できず、保存もされません。表示しない設定は常に無効です。</summary>
         public bool IsEnabled { get; private set; }
 
         /// <summary>必須かどうか。</summary>

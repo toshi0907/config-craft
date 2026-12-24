@@ -104,12 +104,12 @@ namespace ConfigCraft.Definitions
             return number.Value.ToString(CultureInfo.InvariantCulture);
         }
 
-        /// <summary>真偽値を読み取ります。なければ false を返します。</summary>
-        public bool OptionalBoolean(string name)
+        /// <summary>真偽値を読み取ります。なければ defaultValue を返します。</summary>
+        public bool OptionalBoolean(string name, bool defaultValue = false)
         {
             if (!_unread.ContainsKey(name))
             {
-                return false;
+                return defaultValue;
             }
             object value = Take(name);
             if (!(value is bool))

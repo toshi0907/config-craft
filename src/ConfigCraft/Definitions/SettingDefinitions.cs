@@ -13,9 +13,15 @@ namespace ConfigCraft.Definitions
     public class SettingDefinitions
     {
         private readonly Dictionary<string, SettingDefinition> _byKey;
+        private readonly Dictionary<string, CategoryDefinition> _categoryByKey;
 
-        /// <exception cref="ArgumentException">キーが重複しています。</exception>
-        public SettingDefinitions(IEnumerable<SettingDefinition> items)
+        /// <param name="items">すべての設定の定義。</param>
+        /// <param name="categories">すべてのカテゴリの定義。省略時はカテゴリなし。</param>
+        /// <exception cref="ArgumentException">
+        /// キーかカテゴリの名称が重複しているか、カテゴリに、定義にない設定かほかのカテゴリの設定が含まれています。
+        /// </exception>
+        public SettingDefinitions(
+            IEnumerable<SettingDefinition> items, IEnumerable<CategoryDefinition> categories = null)
         {
             if (items == null)
             {
@@ -31,16 +37,50 @@ namespace ConfigCraft.Definitions
                 }
                 _byKey.Add(item.Key, item);
             }
+
+            Categories = (categories ?? Enumerable.Empty<CategoryDefinition>()).ToList().AsReadOnly();
+            _categoryByKey = new Dictionary<string, CategoryDefinition>();
+            var names = new HashSet<string>();
+            foreach (CategoryDefinition category in Categories)
+            {
+                if (!names.Add(category.Name))
+                {
+                    throw new ArgumentException(string.Format("カテゴリ「{0}」が重複しています。", category.Name));
+                }
+                foreach (string key in category.SettingKeys)
+                {
+                    if (!_byKey.ContainsKey(key))
+                    {
+                        throw new ArgumentException(string.Format("キー「{0}」の設定は定義されていません。", key));
+                    }
+                    if (_categoryByKey.ContainsKey(key))
+                    {
+                        throw new ArgumentException(
+                            string.Format("設定「{0}」を複数のカテゴリに紐づけることはできません。", key));
+                    }
+                    _categoryByKey.Add(key, category);
+                }
+            }
         }
 
         /// <summary>すべての定義。ファイル内の順序で並びます。</summary>
         public ReadOnlyCollection<SettingDefinition> Items { get; private set; }
+
+        /// <summary>すべてのカテゴリ。ファイル内の順序で並びます。</summary>
+        public ReadOnlyCollection<CategoryDefinition> Categories { get; private set; }
 
         /// <summary>キーに対応する定義を返します。なければ null を返します。</summary>
         public SettingDefinition Find(string key)
         {
             SettingDefinition definition;
             return _byKey.TryGetValue(key, out definition) ? definition : null;
+        }
+
+        /// <summary>設定が紐づくカテゴリを返します。なければ null を返します。</summary>
+        public CategoryDefinition FindCategory(string key)
+        {
+            CategoryDefinition category;
+            return _categoryByKey.TryGetValue(key, out category) ? category : null;
         }
 
         /// <summary>UTF-8 のファイルを読み込みます。BOM の有無は問いません。</summary>
@@ -64,8 +104,13 @@ namespace ConfigCraft.Definitions
             {
                 PropertyReader reader = PropertyReader.Parse(json);
                 object[] settings = reader.RequiredArray("settings");
+                object[] categories = reader.Contains("categories")
+                    ? reader.RequiredArray("categories")
+                    : new object[0];
                 reader.RejectUnread();
-                return new SettingDefinitions(settings.Select(ParseItem).ToList());
+                return Create(
+                    settings.Select(ParseItem).ToList(),
+                    categories.Select(ParseCategory).ToList());
             }
             catch (ArgumentException ex)
             {
@@ -73,14 +118,56 @@ namespace ConfigCraft.Definitions
             }
         }
 
-        private static SettingDefinition ParseItem(object item, int index)
+        // JSON では設定ごとにカテゴリを指定するため、カテゴリごとにまとめ直す。
+        private static SettingDefinitions Create(List<ParsedSetting> settings, List<CategoryDefinition> categories)
+        {
+            var names = new HashSet<string>(categories.Select(c => c.Name));
+            ParsedSetting unknown = settings.FirstOrDefault(
+                s => s.CategoryName != null && !names.Contains(s.CategoryName));
+            if (unknown != null)
+            {
+                throw new ArgumentException(string.Format(
+                    "設定「{0}」のカテゴリ「{1}」は定義されていません。", unknown.Definition.Key, unknown.CategoryName));
+            }
+            return new SettingDefinitions(
+                settings.Select(s => s.Definition),
+                categories.Select(c => new CategoryDefinition(
+                    c.Name,
+                    settings.Where(s => s.CategoryName == c.Name).Select(s => s.Definition.Key),
+                    c.IsCheckedInitially)));
+        }
+
+        private static CategoryDefinition ParseCategory(object item, int index)
         {
             try
             {
                 var reader = new PropertyReader(item);
-                SettingDefinition definition = CreateDefinition(reader);
+                var category = new CategoryDefinition(
+                    reader.RequiredString("name"),
+                    Enumerable.Empty<string>(),
+                    reader.OptionalBoolean("checked", true));
                 reader.RejectUnread();
-                return definition;
+                return category;
+            }
+            catch (ArgumentException ex)
+            {
+                throw new SettingDefinitionException(
+                    string.Format("{0}番目のカテゴリ: {1}", index + 1, ex.Message), ex);
+            }
+        }
+
+        private static ParsedSetting ParseItem(object item, int index)
+        {
+            try
+            {
+                var reader = new PropertyReader(item);
+                var setting = new ParsedSetting
+                {
+                    Definition = CreateDefinition(reader),
+                    CategoryName = reader.Contains("category") ? reader.RequiredString("category").Trim() : null
+                };
+                reader.RejectUnread();
+                return setting;
             }
             catch (ArgumentException ex)
             {
@@ -111,6 +198,14 @@ namespace ConfigCraft.Definitions
                 default:
                     throw new ArgumentException(string.Format("種類「{0}」はありません。", type));
             }
+        }
+
+        private sealed class ParsedSetting
+        {
+            public SettingDefinition Definition { get; set; }
+
+            /// <summary>紐づくカテゴリの名称。なければ null。</summary>
+            public string CategoryName { get; set; }
         }
     }
 }
