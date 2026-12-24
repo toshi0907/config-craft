@@ -68,6 +68,30 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 範囲や選択肢が変わって合わなくなっても初期値を維持する()
+        {
+            var definitions = new SettingDefinitions(new SettingDefinition[]
+            {
+                new FlagDefinition("debug"),
+                new NumberDefinition("level", 0, 10, initialValue: "8"),
+                new ChoiceDefinition("mode", new[] { "x", "y" }, initialValue: "y")
+            });
+
+            DependencyRuleSet ruleSet = DependencyFile.Parse(@"{ ""dependencies"": [
+                { ""target"": ""level"", ""when"": { ""key"": ""debug"", ""equals"": 0 }, ""max"": 5 },
+                { ""target"": ""mode"", ""when"": { ""key"": ""debug"", ""equals"": 0 }, ""options"": [""x""] }
+            ] }", definitions);
+            var evaluator = new DependencyEvaluator(ruleSet, ConfigDocument.Parse(""));
+
+            Assert.AreEqual("8", ruleSet.Rules[0].Definition.InitialValue);
+            Assert.AreEqual("y", ruleSet.Rules[1].Definition.InitialValue);
+            Assert.AreEqual("8", evaluator.GetValue("level"));
+            Assert.AreEqual("y", evaluator.GetValue("mode"));
+            Assert.IsNotNull(evaluator.GetState("level").Error);
+            Assert.IsNotNull(evaluator.GetState("mode").Error);
+        }
+
+        [TestMethod]
         public void 条件を組み合わせて読み込める()
         {
             var evaluator = CreateEvaluator(

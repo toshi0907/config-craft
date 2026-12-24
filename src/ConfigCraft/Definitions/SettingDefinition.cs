@@ -15,7 +15,11 @@ namespace ConfigCraft.Definitions
         /// <param name="key">キー。</param>
         /// <param name="label">画面に表示する名前。前後の空白は無視します。キーを使う場合は null。</param>
         /// <param name="description">設定の説明。前後の空白は無視します。ない場合は null。</param>
-        protected SettingDefinition(string key, string label, string description)
+        /// <param name="initialValue">
+        /// 初期値。種類ごとの初期値を使う場合は null。依存関係で範囲や選択肢が変わると合わなくなることがあるため、
+        /// 定義に合うかどうかはここでは検査しません。
+        /// </param>
+        protected SettingDefinition(string key, string label, string description, string initialValue)
         {
             Key = EntryLine.NormalizeKey(key);
             Label = label == null ? Key : label.Trim();
@@ -24,6 +28,7 @@ namespace ConfigCraft.Definitions
                 throw new ArgumentException("表示名が空です。");
             }
             Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+            SpecifiedInitialValue = initialValue == null ? null : EntryLine.NormalizeValue(initialValue);
         }
 
         public string Key { get; private set; }
@@ -34,8 +39,17 @@ namespace ConfigCraft.Definitions
         /// <summary>設定の説明。なければ null。</summary>
         public string Description { get; private set; }
 
-        /// <summary>値が指定されていない時に使う値。</summary>
-        public abstract string InitialValue { get; }
+        /// <summary>設定ファイルに値がない時に使う値。指定がなければ種類ごとの初期値。</summary>
+        public string InitialValue
+        {
+            get { return SpecifiedInitialValue ?? StandardInitialValue; }
+        }
+
+        /// <summary>指定された初期値。なければ null。</summary>
+        protected string SpecifiedInitialValue { get; private set; }
+
+        /// <summary>初期値の指定がない時に使う、種類ごとの初期値。</summary>
+        protected abstract string StandardInitialValue { get; }
 
         /// <summary>値を検査します。問題があればその理由を、なければ null を返します。</summary>
         public abstract string Validate(string value);
@@ -47,12 +61,13 @@ namespace ConfigCraft.Definitions
         public const string Off = "0";
         public const string On = "1";
 
-        public FlagDefinition(string key, string label = null, string description = null)
-            : base(key, label, description)
+        public FlagDefinition(
+            string key, string label = null, string description = null, string initialValue = null)
+            : base(key, label, description, initialValue)
         {
         }
 
-        public override string InitialValue
+        protected override string StandardInitialValue
         {
             get { return Off; }
         }
@@ -77,8 +92,9 @@ namespace ConfigCraft.Definitions
             decimal step = 1,
             int decimalPlaces = 0,
             string label = null,
-            string description = null)
-            : base(key, label, description)
+            string description = null,
+            string initialValue = null)
+            : base(key, label, description, initialValue)
         {
             if (decimalPlaces < 0 || decimalPlaces > MaxDecimalPlaces)
             {
@@ -114,15 +130,16 @@ namespace ConfigCraft.Definitions
         public int DecimalPlaces { get; private set; }
 
         /// <summary>0。範囲外なら 0 に最も近い範囲内の値。</summary>
-        public override string InitialValue
+        protected override string StandardInitialValue
         {
             get { return Format(Math.Max(Minimum, Math.Min(Maximum, 0))); }
         }
 
-        /// <summary>範囲だけを変えた定義を作成します。</summary>
+        /// <summary>範囲だけを変えた定義を作成します。指定された初期値は、範囲から外れてもそのまま引き継ぎます。</summary>
         public NumberDefinition WithRange(decimal minimum, decimal maximum)
         {
-            return new NumberDefinition(Key, minimum, maximum, Step, DecimalPlaces, Label, Description);
+            return new NumberDefinition(
+                Key, minimum, maximum, Step, DecimalPlaces, Label, Description, SpecifiedInitialValue);
         }
 
         /// <summary>設定ファイルの値を数字として読み取ります。正確に表せない桁数の値は読み取りません。</summary>
@@ -188,8 +205,14 @@ namespace ConfigCraft.Definitions
         /// <param name="maxLength">最大文字数。制限しない場合は null。</param>
         /// <param name="label">画面に表示する名前。キーを使う場合は null。</param>
         /// <param name="description">設定の説明。ない場合は null。</param>
-        public TextDefinition(string key, int? maxLength = null, string label = null, string description = null)
-            : base(key, label, description)
+        /// <param name="initialValue">初期値。空にする場合は null。</param>
+        public TextDefinition(
+            string key,
+            int? maxLength = null,
+            string label = null,
+            string description = null,
+            string initialValue = null)
+            : base(key, label, description, initialValue)
         {
             if (maxLength < 1)
             {
@@ -201,7 +224,7 @@ namespace ConfigCraft.Definitions
         /// <summary>最大文字数。制限しない場合は null。</summary>
         public int? MaxLength { get; private set; }
 
-        public override string InitialValue
+        protected override string StandardInitialValue
         {
             get { return string.Empty; }
         }
@@ -218,8 +241,12 @@ namespace ConfigCraft.Definitions
     public sealed class ChoiceDefinition : SettingDefinition
     {
         public ChoiceDefinition(
-            string key, IEnumerable<string> options, string label = null, string description = null)
-            : base(key, label, description)
+            string key,
+            IEnumerable<string> options,
+            string label = null,
+            string description = null,
+            string initialValue = null)
+            : base(key, label, description, initialValue)
         {
             if (options == null)
             {
@@ -241,15 +268,15 @@ namespace ConfigCraft.Definitions
         public ReadOnlyCollection<string> Options { get; private set; }
 
         /// <summary>先頭の選択肢。</summary>
-        public override string InitialValue
+        protected override string StandardInitialValue
         {
             get { return Options[0]; }
         }
 
-        /// <summary>選択肢だけを変えた定義を作成します。</summary>
+        /// <summary>選択肢だけを変えた定義を作成します。指定された初期値は、選択肢になくてもそのまま引き継ぎます。</summary>
         public ChoiceDefinition WithOptions(IEnumerable<string> options)
         {
-            return new ChoiceDefinition(Key, options, Label, Description);
+            return new ChoiceDefinition(Key, options, Label, Description, SpecifiedInitialValue);
         }
 
         public override string Validate(string value)

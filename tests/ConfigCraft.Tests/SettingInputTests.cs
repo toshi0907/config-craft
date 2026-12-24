@@ -154,6 +154,21 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 空欄の時も範囲から外れた初期値で入力範囲を広げない()
+        {
+            SettingInput input = SettingInput.Create(new NumberDefinition("k", 0, 100, initialValue: "50"));
+            var numeric = (NumericUpDown)input.Control;
+            Assert.AreEqual("50", input.Value);
+
+            input.Value = "";
+            input.Definition = new NumberDefinition("k", 0, 100, initialValue: "50").WithRange(0, 10);
+
+            Assert.AreEqual("", input.Value);
+            Assert.AreEqual("", numeric.Text);
+            Assert.AreEqual(10m, numeric.Maximum);
+        }
+
+        [TestMethod]
         public void 数字の元の書き方を残す()
         {
             var input = SettingInput.Create(new NumberDefinition("k"));

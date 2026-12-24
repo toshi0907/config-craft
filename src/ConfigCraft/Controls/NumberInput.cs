@@ -29,7 +29,9 @@ namespace ConfigCraft.Controls
             bool isNumber = NumberDefinition.TryParse(value, out number);
             if (!isNumber)
             {
+                // 指定された初期値は、依存関係で変わった範囲から外れていることがある。
                 NumberDefinition.TryParse(definition.InitialValue, out number);
+                number = Math.Max(definition.Minimum, Math.Min(definition.Maximum, number));
             }
 
             // NumericUpDown は範囲外の値を持てず、小数桁数を超える値は丸めて表示する。

@@ -229,6 +229,61 @@ namespace ConfigCraft.Tests
             Assert.AreEqual("a", new ChoiceDefinition("k", new[] { "a", "b" }).InitialValue);
         }
 
+        [TestMethod]
+        public void すべての種類で初期値を指定できる()
+        {
+            var definitions = SettingDefinitions.Parse(@"{ ""settings"": [
+                { ""key"": ""debug"", ""type"": ""flag"", ""default"": 1 },
+                { ""key"": ""port"", ""type"": ""number"", ""min"": 1, ""max"": 65535, ""default"": 8080 },
+                { ""key"": ""rate"", ""type"": ""number"", ""decimalPlaces"": 2, ""default"": ""-1.5"" },
+                { ""key"": ""host"", ""type"": ""text"", ""maxLength"": 9, ""default"": "" localhost "" },
+                { ""key"": ""name"", ""type"": ""text"", ""default"": """" },
+                { ""key"": ""mode"", ""type"": ""choice"", ""options"": [""fast"", ""safe""], ""default"": ""safe"" },
+                { ""key"": ""level"", ""type"": ""choice"", ""options"": [""1"", ""2""], ""default"": 2 }
+            ] }");
+
+            CollectionAssert.AreEqual(
+                new[] { "1", "8080", "-1.5", "localhost", "", "safe", "2" },
+                definitions.Items.Select(d => d.InitialValue).ToArray());
+        }
+
+        [TestMethod]
+        public void 初期値を省略すると種類ごとの初期値になる()
+        {
+            var definitions = SettingDefinitions.Parse(@"{ ""settings"": [
+                { ""key"": ""debug"", ""type"": ""flag"" },
+                { ""key"": ""port"", ""type"": ""number"", ""min"": 5 },
+                { ""key"": ""host"", ""type"": ""text"" },
+                { ""key"": ""mode"", ""type"": ""choice"", ""options"": [""fast"", ""safe""] }
+            ] }");
+
+            CollectionAssert.AreEqual(
+                new[] { "0", "5", "", "fast" }, definitions.Items.Select(d => d.InitialValue).ToArray());
+        }
+
+        [TestMethod]
+        public void 定義に合わない初期値を拒否する()
+        {
+            AssertItemError(@"""key"":""k"",""type"":""flag"",""default"":2");
+            AssertItemError(@"""key"":""k"",""type"":""flag"",""default"":true");
+            AssertItemError(@"""key"":""k"",""type"":""flag"",""default"":null");
+            AssertItemError(@"""key"":""k"",""type"":""flag"",""default"":""""");
+            AssertItemError(@"""key"":""k"",""type"":""number"",""min"":1,""default"":0");
+            AssertItemError(@"""key"":""k"",""type"":""number"",""max"":1,""default"":2");
+            AssertItemError(@"""key"":""k"",""type"":""number"",""default"":1.5");
+            AssertItemError(@"""key"":""k"",""type"":""number"",""default"":""a""");
+            AssertItemError(@"""key"":""k"",""type"":""number"",""default"":""""");
+            AssertItemError(@"""key"":""k"",""type"":""number"",""default"":1e300");
+            AssertItemError(@"""key"":""k"",""type"":""text"",""maxLength"":2,""default"":""abc""");
+            AssertItemError(@"""key"":""k"",""type"":""text"",""default"":""a\nb""");
+            AssertItemError(@"""key"":""k"",""type"":""text"",""default"":[""a""]");
+            AssertItemError(@"""key"":""k"",""type"":""choice"",""options"":[""a""],""default"":""b""");
+            AssertItemError(@"""key"":""k"",""type"":""choice"",""options"":[""a""],""default"":""""");
+            StringAssert.StartsWith(
+                AssertDefinitionError(@"{""settings"":[{""key"":""k"",""type"":""flag"",""default"":2}]}"),
+                "1番目の設定: 初期値:");
+        }
+
         private static void AssertCategoryError(SettingDefinition[] items, params CategoryDefinition[] categories)
         {
             try
