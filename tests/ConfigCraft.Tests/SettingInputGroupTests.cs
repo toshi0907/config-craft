@@ -395,6 +395,49 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 値が決まらずに終わっても最後に決まった値を保つ()
+        {
+            CreateUnsettled();
+            try
+            {
+                CheckTls(true);
+                Assert.Fail("InvalidOperationException が発生しませんでした。");
+            }
+            catch (InvalidOperationException)
+            {
+            }
+            _reassigns = false;
+
+            // level に 7 を代入した後、依存関係が最後に 4 を設定している。
+            Assert.AreEqual("4", _group.Find("level").Value);
+            Assert.AreEqual("4", _group.CreateDocument().Entries.Single(e => e.Key == "level").Value);
+        }
+
+        [TestMethod]
+        public void 途中で終わった値の表示をやり直す()
+        {
+            Create("mode=fast,", @"{""target"":""mode"",""value"":""safe"",""when"":{""key"":""tls"",""equals"":1}}");
+            var mode = (ComboBox)_group.Find("mode").Control;
+            bool interrupted = false;
+            mode.SelectedIndexChanged += (sender, e) =>
+            {
+                if (!interrupted)
+                {
+                    interrupted = true;
+                    mode.Items.Clear();
+                    throw new NotSupportedException();
+                }
+            };
+
+            AssertCheckTlsFails();
+            Assert.IsTrue(_group.CanSave);
+
+            CollectionAssert.AreEqual(new[] { "fast", "safe" }, mode.Items);
+            Assert.AreEqual("safe", mode.SelectedItem);
+            Assert.AreEqual("safe", _group.Find("mode").Value);
+        }
+
+        [TestMethod]
         public void 途中で終わった定義の反映をやり直す()
         {
             Create("mode=fast,", @"{""target"":""mode"",""options"":[""fast"",""off""],

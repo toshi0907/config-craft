@@ -24,8 +24,8 @@ namespace ConfigCraft.Controls
         private readonly Dictionary<CheckBox, string> _categoryNames;
         private readonly ErrorProvider _errorProvider = new ErrorProvider();
 
-        // 定義の表示が例外で終わり、表示し直す必要がある Control。
-        private readonly HashSet<SettingInput> _incompleteDefinitions = new HashSet<SettingInput>();
+        // 定義か値の表示が例外で終わり、表示し直す必要がある Control。
+        private readonly HashSet<SettingInput> _incompleteInputs = new HashSet<SettingInput>();
 
         // 評価中の変更のきっかけになった Control。評価中でなければ null。
         private SettingInput _trigger;
@@ -353,17 +353,24 @@ namespace ConfigCraft.Controls
                     remaining--;
                 }
                 while (_changedWhileReflecting && remaining > 0);
+
+                if (_changedWhileReflecting)
+                {
+                    KeepFirstError(new InvalidOperationException(
+                        "依存関係による自動設定と、ValueChanged の中での代入が、互いに値を変え続けています。"));
+                    // 古い値が残った Control を次の評価で入力と見なさないように、最後に決まった値にそろえる。
+                    // 再び値を変えられないように、ValueChanged は発生させない。
+                    foreach (SettingInput input in Inputs)
+                    {
+                        Show(() => input.ReplaceValue(_evaluator.GetValue(input.Key)));
+                    }
+                }
             }
             finally
             {
                 _reflecting = false;
             }
 
-            if (_changedWhileReflecting)
-            {
-                KeepFirstError(new InvalidOperationException(
-                    "依存関係による自動設定と、ValueChanged の中での代入が、互いに値を変え続けています。"));
-            }
             if (_reflectionError != null)
             {
                 _previewOutdated = true;
@@ -392,16 +399,15 @@ namespace ConfigCraft.Controls
                 Show(() => ShowValue(input));
                 return;
             }
-            Show(() =>
+            // 定義を代入すると、値も表示し直す。
+            bool showsDefinition = input.Definition != state.Definition || _incompleteInputs.Contains(input);
+            _incompleteInputs.Add(input);
+            bool isDefinitionShown = !showsDefinition || Show(() => input.Definition = state.Definition);
+            bool isValueShown = Show(() => ShowValue(input));
+            if (isDefinitionShown && isValueShown)
             {
-                if (input.Definition != state.Definition || _incompleteDefinitions.Contains(input))
-                {
-                    _incompleteDefinitions.Add(input);
-                    input.Definition = state.Definition;
-                    _incompleteDefinitions.Remove(input);
-                }
-            });
-            Show(() => ShowValue(input));
+                _incompleteInputs.Remove(input);
+            }
             Show(() => input.Control.Enabled = state.IsEnabled);
             Show(() => input.Control.Visible = state.IsVisible);
             Show(() => _errorProvider.SetError(input.Control, state.Error ?? string.Empty));
@@ -419,15 +425,18 @@ namespace ConfigCraft.Controls
             }
         }
 
-        private void Show(Action action)
+        /// <returns>例外が出なければ true。</returns>
+        private bool Show(Action action)
         {
             try
             {
                 action();
+                return true;
             }
             catch (Exception e)
             {
                 KeepFirstError(e);
+                return false;
             }
         }
 

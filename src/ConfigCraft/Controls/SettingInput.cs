@@ -119,6 +119,16 @@ namespace ConfigCraft.Controls
             return input;
         }
 
+        /// <summary>値を置き換えて Control に反映します。<see cref="ValueChanged"/> は発生させません。</summary>
+        internal void ReplaceValue(string value)
+        {
+            if (value != _value.Trim())
+            {
+                _value = value;
+                UpdateControl(false);
+            }
+        }
+
         /// <summary>定義の内容を Control に反映します。</summary>
         protected virtual void ShowDefinition()
         {
