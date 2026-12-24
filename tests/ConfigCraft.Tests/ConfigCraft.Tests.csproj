@@ -49,11 +49,38 @@
     <Compile Include="DependencyFileTests.cs" />
     <Compile Include="MainFormTests.cs" />
     <Compile Include="PreviewTextBoxTests.cs" />
+    <Compile Include="SamplesTests.cs" />
     <Compile Include="SettingDefinitionsTests.cs" />
     <Compile Include="SettingInputGroupTests.cs" />
     <Compile Include="SettingInputTests.cs" />
     <Compile Include="SettingTreePanelTests.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\samples\category.txt">
+      <Link>samples\category.txt</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\..\samples\dependencies.json">
+      <Link>samples\dependencies.json</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\..\samples\invalid-format.txt">
+      <Link>samples\invalid-format.txt</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\..\samples\invalid-values.txt">
+      <Link>samples\invalid-values.txt</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\..\samples\settings.json">
+      <Link>samples\settings.json</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\..\samples\valid.txt">
+      <Link>samples\valid.txt</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\ConfigCraft\ConfigCraft.csproj">

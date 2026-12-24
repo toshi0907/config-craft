@@ -1,0 +1,35 @@
+{
+  "dependencies": [
+    { "target": "disable_target", "when": { "key": "dep_switch", "equals": 0 }, "disable": true },
+    { "target": "disable_chain", "when": { "key": "disable_target", "equals": "" }, "disable": true },
+    { "target": "require_target", "when": { "key": "dep_mode", "notEquals": "standard" }, "require": true },
+    { "target": "options_target", "when": { "key": "dep_mode", "equals": "safe" }, "options": ["low", "medium"] },
+    { "target": "range_target", "when": { "key": "dep_level", "min": 80 }, "max": 100 },
+    { "target": "range_target", "when": { "key": "dep_level", "max": 20 }, "min": 600, "max": 900 },
+    { "target": "value_target", "when": { "key": "dep_switch", "equals": 1 }, "value": "自動設定" },
+    { "target": "value_chain", "when": { "key": "value_target", "equals": "自動設定" }, "value": "連鎖して設定" },
+    {
+      "target": "all_target",
+      "when": { "all": [ { "key": "dep_switch", "equals": 1 }, { "key": "dep_level", "min": 50, "max": 70 } ] },
+      "disable": true
+    },
+    {
+      "target": "any_target",
+      "when": {
+        "any": [
+          { "key": "dep_mode", "equals": "fast" },
+          { "all": [ { "key": "dep_switch", "equals": 1 }, { "key": "dep_name", "notEquals": "" } ] }
+        ]
+      },
+      "require": true
+    },
+    {
+      "target": "combined_target",
+      "when": { "key": "dep_mode", "equals": "safe" },
+      "require": true, "options": ["限定"], "value": "限定"
+    },
+    { "target": "priority_target", "when": { "key": "dep_mode", "equals": "fast" }, "value": "1番目の規則" },
+    { "target": "priority_target", "when": { "key": "dep_switch", "equals": 1 }, "value": "2番目の規則" },
+    { "target": "category_value", "when": { "key": "hidden_flag", "equals": 1 }, "value": "表示された" }
+  ]
+}

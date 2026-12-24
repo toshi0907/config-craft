@@ -6,3 +6,6 @@
 *.sln    text eol=crlf
 *.config text eol=crlf
 *.resx   text eol=crlf
+
+# サンプルは、アプリが保存する時の改行と同じ CRLF にして、保存前後の内容を比べられるようにする
+samples/* text eol=crlf

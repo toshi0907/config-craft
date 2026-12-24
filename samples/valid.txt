@@ -1,0 +1,43 @@
+# 値がすべて正しいサンプルです。何も変えずに保存すると、元と同じ内容になります。
+# コメント、空行、定義にない設定も維持されます。
+
+# 種類と入力の制限
+flag_basic=1,
+flag_on=0,
+number_basic=-123,
+number_range=443,
+number_step=25,
+number_decimal=-1.75,
+number_min_only=20,
+# 値には「=」「,」「#」を含められます。
+text_basic=a=1,b=2 #コメントではない,
+text_max_length=1234567890,
+choice_basic=manual,
+choice_default=大,
+
+# 定義にない設定。画面には表示されません。
+undefined_key=そのまま,残る=値,
+
+# 依存関係。スイッチは 1 ですが、開いた時に value は設定しません。
+dep_switch=1,
+dep_level=30,
+dep_mode=standard,
+dep_name=,
+disable_target=有効,
+disable_chain=有効,
+require_target=,
+options_target=high,
+range_target=500,
+value_target=ファイルの値,
+value_chain=ファイルの値,
+all_target=有効,
+any_target=,
+combined_target=自由B,
+priority_target=ファイルの値,
+
+# カテゴリなし
+required_text=入力済み,
+required_number=3,
+category_value=ファイルの値,
+long_label=,
+key_only=表示名はキーと同じ,
