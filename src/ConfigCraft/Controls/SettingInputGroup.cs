@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.Windows.Forms;
 using ConfigCraft.Config;
 using ConfigCraft.Dependencies;
@@ -15,13 +16,16 @@ namespace ConfigCraft.Controls
     /// </summary>
     public sealed class SettingInputGroup : IDisposable
     {
-        // 反映中の代入を取り込んで反映し直す回数の上限。
+        // 反映中の代入を取り込んで反映し直す回数と、プレビューの更新中の変更を通知し直す回数の上限。
         private const int MaxReflections = 100;
 
         private readonly DependencyEvaluator _evaluator;
         private readonly Dictionary<string, SettingInput> _byKey;
         private readonly Dictionary<CheckBox, string> _categoryNames;
         private readonly ErrorProvider _errorProvider = new ErrorProvider();
+
+        // 定義か値の表示が例外で終わり、表示し直す必要がある Control。
+        private readonly HashSet<SettingInput> _incompleteInputs = new HashSet<SettingInput>();
 
         // 評価中の変更のきっかけになった Control。評価中でなければ null。
         private SettingInput _trigger;
@@ -32,7 +36,22 @@ namespace ConfigCraft.Controls
         // 反映している間に値が変わり、反映し直す必要があれば true。
         private bool _changedWhileReflecting;
 
-        /// <summary>設定ファイルの値で作成します。ファイルにない設定は初期値にします。</summary>
+        // 直前の評価と反映か、行っている途中の反映で、最初に出た例外。なければ null。
+        private ExceptionDispatchInfo _reflectionError;
+
+        // プレビューの内容が変わったかもしれず、まだ通知していなければ true。
+        private bool _previewOutdated;
+
+        // プレビューの更新中の変更が終わらず、通知を打ち切っていれば true。
+        private bool _previewUnsettled;
+
+        // PreviewOutdated を発生させている間は true。
+        private bool _notifying;
+
+        /// <summary>
+        /// 設定ファイルの値で作成します。ファイルにない設定は初期値にします。
+        /// <paramref name="document"/> は保存する内容の元として使い続けるため、渡した後は変更しないでください。
+        /// </summary>
         public SettingInputGroup(DependencyRuleSet ruleSet, ConfigDocument document)
         {
             // Control と値が食い違わないように、ほかから変更できない専用のものを使う。
@@ -55,6 +74,13 @@ namespace ConfigCraft.Controls
             }
         }
 
+        /// <summary>
+        /// プレビューの内容が変わったかもしれない時に、評価と反映をすべて終えてから発生します。
+        /// 1回の操作で複数の値が変わっても、まとめて通知します。反映が例外で終わった時も発生します。
+        /// 表示の更新で設定の処理を妨げないように、受け取った側の例外は無視します。
+        /// </summary>
+        internal event EventHandler PreviewOutdated;
+
         /// <summary>すべての入力用 Control。定義の順序で並びます。</summary>
         public ReadOnlyCollection<SettingInput> Inputs { get; private set; }
 
@@ -70,7 +96,8 @@ namespace ConfigCraft.Controls
             get
             {
                 Update(null);
-                return _evaluator.CanSave;
+                // プレビューの更新中に値が変わり、その反映に失敗していることがある。
+                return _reflectionError == null && _evaluator.CanSave;
             }
         }
 
@@ -92,7 +119,34 @@ namespace ConfigCraft.Controls
         public ConfigDocument CreateDocument()
         {
             Update(null);
+            if (_reflectionError != null)
+            {
+                throw new InvalidOperationException("設定の値を反映できなかったため保存できません。");
+            }
             return _evaluator.CreateDocument();
+        }
+
+        /// <summary><see cref="CreatePreviewText"/> が、表示できない理由ではなく保存する内容を返すかどうか。</summary>
+        internal bool PreviewsDocument
+        {
+            get { return _reflectionError == null && !_previewUnsettled && _evaluator.CanSave; }
+        }
+
+        /// <summary>
+        /// 保存するファイルと同じ内容の文字列を作成します。保存できない値があれば、代わりにその設定と理由を並べます。
+        /// 表示のために入力を妨げないように、入力途中の数字は確定せず、確定済みの値を使います。
+        /// </summary>
+        public string CreatePreviewText()
+        {
+            if (_reflectionError != null)
+            {
+                return "設定の値を反映できなかったため、保存する内容を表示できません。\r\n";
+            }
+            if (_previewUnsettled)
+            {
+                return "プレビューの更新中に値が変わり続けたため、保存する内容を表示できません。\r\n";
+            }
+            return _evaluator.CreatePreviewText();
         }
 
         /// <summary>エラーの表示を破棄します。入力用 Control とカテゴリの CheckBox は、配置した画面が破棄します。</summary>
@@ -114,7 +168,7 @@ namespace ConfigCraft.Controls
             // ValueChanged を受け取った側が反映中に代入した値なので、失わないように取り込む。
             if (input.Value != _evaluator.GetValue(input.Key))
             {
-                _evaluator.SetValue(input.Key, input.Value);
+                SetValue(input.Key, input.Value);
                 _changedWhileReflecting = true;
             }
         }
@@ -144,7 +198,8 @@ namespace ConfigCraft.Controls
                 string name = _categoryNames[checkBox];
                 if (checkBox.Checked != _evaluator.IsCategoryChecked(name))
                 {
-                    _evaluator.SetCategoryChecked(name, checkBox.Checked);
+                    _previewOutdated = true;
+                    Evaluate(() => _evaluator.SetCategoryChecked(name, checkBox.Checked));
                     _changedWhileReflecting = true;
                 }
             }
@@ -180,19 +235,91 @@ namespace ConfigCraft.Controls
                     .Select(i => new KeyValuePair<string, string>(i.Key, i.Value))
                     .Where(e => e.Value != _evaluator.GetValue(e.Key))
                     .ToList();
-                foreach (KeyValuePair<string, string> edit in edits)
+                // 一部だけを評価して終わると、自動設定した値を次に古い表示で上書きするため、
+                // 途中で例外が出たらすべて戻し、次の評価でまとめてやり直す。
+                Evaluate(() => _evaluator.RestoreOnError(() =>
                 {
-                    _evaluator.SetValue(edit.Key, edit.Value);
-                }
-                AcceptCategoryChecks();
+                    foreach (KeyValuePair<string, string> edit in edits)
+                    {
+                        SetValue(edit.Key, edit.Value);
+                    }
+                    AcceptCategoryChecks();
+                }));
                 Reflect();
             }
             finally
             {
                 if (isOutermost)
                 {
+                    // 受け取った側が値を変えた場合も、独立した変更として処理できるようにしてから通知する。
                     _trigger = null;
+                    NotifyPreviewOutdated();
                 }
+            }
+        }
+
+        private void NotifyPreviewOutdated()
+        {
+            // 通知中に値が変わった場合は、呼び出しを重ねずに、下の繰り返しで通知し直す。
+            if (_notifying)
+            {
+                return;
+            }
+            _notifying = true;
+            _previewUnsettled = false;
+            // 受け取った側が値を変え続けても終わるように、回数を制限する。
+            for (int i = 0; i < MaxReflections && _previewOutdated; i++)
+            {
+                _previewOutdated = false;
+                RaisePreviewOutdated();
+            }
+            if (_previewOutdated)
+            {
+                // 古い内容を表示したままにせず、表示できないことを知らせる。次に値を評価した時に通知し直す。
+                _previewUnsettled = true;
+                RaisePreviewOutdated();
+                _previewOutdated = true;
+            }
+            _notifying = false;
+        }
+
+        private void RaisePreviewOutdated()
+        {
+            if (PreviewOutdated == null)
+            {
+                return;
+            }
+            foreach (EventHandler handler in PreviewOutdated.GetInvocationList())
+            {
+                try
+                {
+                    handler(this, EventArgs.Empty);
+                }
+                catch
+                {
+                    // 反映できなかった原因を示す例外や保存の処理を妨げず、残りの受け取り側にも通知を続ける。
+                }
+            }
+        }
+
+        private void SetValue(string key, string value)
+        {
+            _previewOutdated = true;
+            Evaluate(() => _evaluator.SetValue(key, value));
+        }
+
+        private void Evaluate(Action change)
+        {
+            try
+            {
+                change();
+            }
+            catch (Exception e)
+            {
+                _previewOutdated = true;
+                // 評価は変更前に戻っているので、次に評価し直せるまでは保存できないものとして扱う。
+                KeepFirstError(e);
+                throw;
             }
         }
 
@@ -210,24 +337,44 @@ namespace ConfigCraft.Controls
         /// </exception>
         private void Reflect()
         {
+            if (_reflectionError != null)
+            {
+                _reflectionError = null;
+                _previewOutdated = true;
+            }
             _reflecting = true;
             try
             {
-                for (int i = 0; i < MaxReflections; i++)
+                int remaining = MaxReflections;
+                do
                 {
                     _changedWhileReflecting = false;
                     ShowStates();
-                    if (!_changedWhileReflecting)
+                    remaining--;
+                }
+                while (_changedWhileReflecting && remaining > 0);
+
+                if (_changedWhileReflecting)
+                {
+                    KeepFirstError(new InvalidOperationException(
+                        "依存関係による自動設定と、ValueChanged の中での代入が、互いに値を変え続けています。"));
+                    // 古い値が残った Control を次の評価で入力と見なさないように、最後に決まった値にそろえる。
+                    // 再び値を変えられないように、ValueChanged は発生させない。
+                    foreach (SettingInput input in Inputs)
                     {
-                        return;
+                        Show(() => input.ReplaceValue(_evaluator.GetValue(input.Key)));
                     }
                 }
-                throw new InvalidOperationException(
-                    "依存関係による自動設定と、ValueChanged の中での代入が、互いに値を変え続けています。");
             }
             finally
             {
                 _reflecting = false;
+            }
+
+            if (_reflectionError != null)
+            {
+                _previewOutdated = true;
+                _reflectionError.Throw();
             }
         }
 
@@ -235,22 +382,69 @@ namespace ConfigCraft.Controls
         {
             foreach (SettingInput input in Inputs)
             {
-                SettingState state = _evaluator.GetState(input.Key);
-                if (input.Definition != state.Definition)
-                {
-                    input.Definition = state.Definition;
-                }
-                // 入力中の前後の空白を消さないように、変わった時だけ代入する。
-                // Value を読むと入力途中の内容が確定し、評価済みの値も変わることがあるため、先に読む。
-                string shown = input.Value;
-                string value = _evaluator.GetValue(input.Key);
-                if (shown != value)
-                {
-                    input.Value = value;
-                }
-                input.Control.Enabled = state.IsEnabled;
-                input.Control.Visible = state.IsVisible;
-                _errorProvider.SetError(input.Control, state.Error ?? string.Empty);
+                ShowState(input);
+            }
+        }
+
+        /// <summary>
+        /// 評価した結果を Control に表示します。途中で例外が出ても、古い値が残った Control を
+        /// 次の評価で入力と見なさないように、残りの表示を続けます。
+        /// </summary>
+        private void ShowState(SettingInput input)
+        {
+            SettingState state = null;
+            Show(() => state = _evaluator.GetState(input.Key));
+            if (state == null)
+            {
+                Show(() => ShowValue(input));
+                return;
+            }
+            // 定義を代入すると、値も表示し直す。
+            bool showsDefinition = input.Definition != state.Definition || _incompleteInputs.Contains(input);
+            _incompleteInputs.Add(input);
+            bool isDefinitionShown = !showsDefinition || Show(() => input.Definition = state.Definition);
+            bool isValueShown = Show(() => ShowValue(input));
+            if (isDefinitionShown && isValueShown)
+            {
+                _incompleteInputs.Remove(input);
+            }
+            Show(() => input.Control.Enabled = state.IsEnabled);
+            Show(() => input.Control.Visible = state.IsVisible);
+            Show(() => _errorProvider.SetError(input.Control, state.Error ?? string.Empty));
+        }
+
+        private void ShowValue(SettingInput input)
+        {
+            // 入力中の前後の空白を消さないように、変わった時だけ代入する。
+            // Value を読むと入力途中の内容が確定し、評価済みの値も変わることがあるため、先に読む。
+            string shown = input.Value;
+            string value = _evaluator.GetValue(input.Key);
+            if (shown != value)
+            {
+                input.Value = value;
+            }
+        }
+
+        /// <returns>例外が出なければ true。</returns>
+        private bool Show(Action action)
+        {
+            try
+            {
+                action();
+                return true;
+            }
+            catch (Exception e)
+            {
+                KeepFirstError(e);
+                return false;
+            }
+        }
+
+        private void KeepFirstError(Exception error)
+        {
+            if (_reflectionError == null)
+            {
+                _reflectionError = ExceptionDispatchInfo.Capture(error);
             }
         }
     }

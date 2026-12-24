@@ -73,12 +73,13 @@ namespace ConfigCraft.Dependencies
         /// <remarks>
         /// 自動設定が別の自動設定を引き起こす場合も続けて処理します。
         /// 互いに値を設定し合っても終わるように、1回の変更で自動設定するのは依存関係ごとに1度だけです。
+        /// 条件の評価で例外が出た場合は、変更する前の状態に戻します。
         /// </remarks>
         public void SetValue(string key, string value)
         {
             ThrowIfUndefined(key);
-            _values[key] = EntryLine.NormalizeValue(value);
-            ProcessChange();
+            string newValue = EntryLine.NormalizeValue(value);
+            Change(() => _values[key] = newValue);
         }
 
         /// <summary>カテゴリがチェックされているかどうかを返します。</summary>
@@ -95,8 +96,7 @@ namespace ConfigCraft.Dependencies
         public void SetCategoryChecked(string name, bool isChecked)
         {
             ThrowIfUndefinedCategory(name);
-            _categoryChecked[name] = isChecked;
-            ProcessChange();
+            Change(() => _categoryChecked[name] = isChecked);
         }
 
         /// <summary>現在の設定の状態を返します。</summary>
@@ -154,6 +154,60 @@ namespace ConfigCraft.Dependencies
                 }
             }
             return document;
+        }
+
+        /// <summary>
+        /// 保存するファイルと同じ内容の文字列を作成します。保存できない値があれば、代わりにその設定と理由を並べます。
+        /// 改行は CRLF です。
+        /// </summary>
+        public string CreatePreviewText()
+        {
+            if (CanSave)
+            {
+                return CreateDocument().ToText();
+            }
+
+            IEnumerable<string> errors = _definitions.Items
+                .Select(d => new { d.Key, State = GetState(d.Key) })
+                .Where(e => e.State.PreventsSaving)
+                .Select(e => e.Key + ": " + e.State.Error + "\r\n");
+            return "次の設定を直すまで保存できません。\r\n" + string.Concat(errors);
+        }
+
+        private void Change(Action change)
+        {
+            RestoreOnError(() =>
+            {
+                change();
+                ProcessChange();
+            });
+        }
+
+        /// <summary>変更を行います。例外が出た場合は、すべての値とチェックを変更する前の状態に戻します。</summary>
+        internal void RestoreOnError(Action change)
+        {
+            List<KeyValuePair<string, string>> previousValues = _values.ToList();
+            List<KeyValuePair<string, bool>> previousChecks = _categoryChecked.ToList();
+            Dictionary<string, bool> previousEnabled = _enabled;
+            HashSet<DependencyRule> previousSatisfied = _satisfied;
+            try
+            {
+                change();
+            }
+            catch
+            {
+                foreach (KeyValuePair<string, string> previous in previousValues)
+                {
+                    _values[previous.Key] = previous.Value;
+                }
+                foreach (KeyValuePair<string, bool> previous in previousChecks)
+                {
+                    _categoryChecked[previous.Key] = previous.Value;
+                }
+                _enabled = previousEnabled;
+                _satisfied = previousSatisfied;
+                throw;
+            }
         }
 
         private void ProcessChange()

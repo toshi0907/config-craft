@@ -44,6 +44,7 @@
     <Compile Include="ConfigDocumentTests.cs" />
     <Compile Include="DependencyEvaluatorTests.cs" />
     <Compile Include="DependencyFileTests.cs" />
+    <Compile Include="PreviewTextBoxTests.cs" />
     <Compile Include="SettingDefinitionsTests.cs" />
     <Compile Include="SettingInputGroupTests.cs" />
     <Compile Include="SettingInputTests.cs" />
