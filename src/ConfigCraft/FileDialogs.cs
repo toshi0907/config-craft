@@ -41,6 +41,14 @@ namespace ConfigCraft
             }
         }
 
+        public DialogResult ConfirmSave(IWin32Window owner, string fileName)
+        {
+            using (var dialog = new SaveConfirmationForm(fileName))
+            {
+                return dialog.ShowDialog(owner);
+            }
+        }
+
         public void ShowError(IWin32Window owner, string message)
         {
             MessageBox.Show(owner, message, "ConfigCraft", MessageBoxButtons.OK, MessageBoxIcon.Error);

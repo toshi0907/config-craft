@@ -59,6 +59,12 @@ namespace ConfigCraft.Definitions
 
         /// <summary>値を検査します。問題があればその理由を、なければ null を返します。</summary>
         public abstract string Validate(string value);
+
+        /// <summary>2つの値が、設定の値として同じかどうかを返します。</summary>
+        public virtual bool AreSameValues(string first, string second)
+        {
+            return first == second;
+        }
     }
 
     /// <summary>値が 0 か 1 の設定。</summary>
@@ -194,6 +200,16 @@ namespace ConfigCraft.Definitions
                     : string.Format("「{0}」は小数が {1} 桁を超えています。", value, DecimalPlaces);
             }
             return null;
+        }
+
+        /// <summary>「1」と「1.0」のように、書き方だけが違う数字は同じ値と見なします。</summary>
+        public override bool AreSameValues(string first, string second)
+        {
+            decimal firstNumber;
+            decimal secondNumber;
+            return TryParse(first, out firstNumber) && TryParse(second, out secondNumber)
+                ? firstNumber == secondNumber
+                : first == second;
         }
 
         /// <summary>符号と、値に影響しない 0 を取り除きます。</summary>

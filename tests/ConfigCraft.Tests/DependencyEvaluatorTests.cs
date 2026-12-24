@@ -361,6 +361,70 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 値を元に戻すと変更なしに戻る()
+        {
+            var evaluator = Create("a=0,level=1");
+            Assert.IsFalse(evaluator.IsModified);
+
+            evaluator.SetValue("a", "1");
+            Assert.IsTrue(evaluator.IsModified);
+            evaluator.SetValue("a", "0");
+            Assert.IsFalse(evaluator.IsModified);
+
+            // 書き方だけが違う数字は、元の値と見なす。
+            evaluator.SetValue("level", "1.0");
+            Assert.IsFalse(evaluator.IsModified);
+            evaluator.SetValue("level", "");
+            Assert.IsTrue(evaluator.IsModified);
+
+            evaluator.MarkAsSaved();
+            Assert.IsFalse(evaluator.IsModified);
+            evaluator.SetValue("level", "1");
+            Assert.IsTrue(evaluator.IsModified);
+        }
+
+        [TestMethod]
+        public void 保存できない値がある間も変更の有無を判定する()
+        {
+            var evaluator = Create("a=0,level=99");
+            Assert.IsFalse(evaluator.CanSave);
+            Assert.IsFalse(evaluator.IsModified);
+
+            evaluator.SetValue("level", "98");
+            Assert.IsTrue(evaluator.IsModified);
+            evaluator.SetValue("level", "99");
+            Assert.IsFalse(evaluator.IsModified);
+
+            evaluator.SetValue("a", "1");
+            Assert.IsTrue(evaluator.IsModified);
+        }
+
+        [TestMethod]
+        public void 保存の対象が変われば変更ありにし無効な設定の値は比べない()
+        {
+            var evaluator = Create(
+                "a=0,b=x",
+                new DependencyRule(Find("b"), Equal("a", "1"), disables: true),
+                new DependencyRule(Find("b"), Equal("a", "1"), assignedValue: "y"));
+
+            evaluator.SetValue("a", "1");
+            Assert.IsTrue(evaluator.IsModified);
+            evaluator.MarkAsSaved();
+            evaluator.SetValue("b", "z");
+            Assert.IsFalse(evaluator.IsModified);
+
+            // 有効に戻ると、保持していた値が保存の対象になる。
+            evaluator.SetValue("a", "0");
+            evaluator.MarkAsSaved();
+            Assert.IsFalse(evaluator.IsModified);
+            evaluator.SetValue("a", "1");
+            evaluator.SetValue("a", "0");
+            // 自動設定された値は、条件を元に戻しても残る。
+            Assert.AreEqual("y", evaluator.GetValue("b"));
+            Assert.IsTrue(evaluator.IsModified);
+        }
+
+        [TestMethod]
         public void 誤った依存関係は作れない()
         {
             AssertThrows<ArgumentException>(() => new DependencyRule(Find("a"), Equal("a", "1")));

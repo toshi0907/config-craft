@@ -15,6 +15,12 @@ namespace ConfigCraft
         /// <param name="currentPath">開いているファイル。まだなければ null。</param>
         string SelectFileToSave(IWin32Window owner, string currentPath);
 
+        /// <summary>未保存の変更を保存するかどうかを尋ねます。</summary>
+        /// <param name="owner">親のウィンドウ。</param>
+        /// <param name="fileName">変更したファイルの名前。</param>
+        /// <returns>保存するなら Yes、保存しないなら No、元の操作を取り消すなら Cancel。</returns>
+        DialogResult ConfirmSave(IWin32Window owner, string fileName);
+
         /// <summary>操作に失敗した理由を表示します。</summary>
         void ShowError(IWin32Window owner, string message);
     }

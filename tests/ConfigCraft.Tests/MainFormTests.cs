@@ -1,6 +1,8 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Windows.Forms;
 using ConfigCraft.Controls;
 using ConfigCraft.Definitions;
@@ -109,7 +111,7 @@ namespace ConfigCraft.Tests
 
             _form.OpenFile();
 
-            AssertEditing("app.txt", "name=c,\r\n");
+            AssertEditing("app.txt*", "name=c,\r\n");
             Assert.AreEqual(0, _dialogs.Errors.Count);
         }
 
@@ -123,7 +125,7 @@ namespace ConfigCraft.Tests
 
             StringAssert.Contains(_dialogs.Errors.Single(), "「broken.txt」");
             StringAssert.Contains(_dialogs.Errors.Single(), "2行目");
-            AssertEditing("app.txt", "name=c,\r\n");
+            AssertEditing("app.txt*", "name=c,\r\n");
             // 保存先も元のファイルのままにする。
             Assert.IsTrue(_form.SaveFile());
             Assert.AreEqual("name=c,\r\n", Read("app.txt"));
@@ -183,7 +185,7 @@ namespace ConfigCraft.Tests
 
             Assert.AreEqual("name=b,\r\n", Read("app.txt"));
             Assert.AreEqual(0, _dialogs.Errors.Count);
-            AssertEditing("app.txt", "name=c,\r\n");
+            AssertEditing("app.txt*", "name=c,\r\n");
         }
 
         [TestMethod]
@@ -236,7 +238,7 @@ namespace ConfigCraft.Tests
             Assert.IsFalse(_form.SaveFileAs());
 
             StringAssert.Contains(_dialogs.Errors.Single(), "「copy.txt」を保存できません。");
-            AssertEditing("app.txt", "name=c,\r\n");
+            AssertEditing("app.txt*", "name=c,\r\n");
             Assert.IsTrue(_form.SaveFile());
             Assert.AreEqual("name=c,\r\n", Read("app.txt"));
         }
@@ -291,6 +293,225 @@ namespace ConfigCraft.Tests
             Assert.AreEqual("無題 - ConfigCraft", _form.Text);
         }
 
+        [TestMethod]
+        public void 変更がある間だけタイトルに印を付ける()
+        {
+            Assert.AreEqual("無題 - ConfigCraft", _form.Text);
+            _tree.Source.Find("name").Control.Text = "a";
+            Assert.AreEqual("無題* - ConfigCraft", _form.Text);
+
+            // ファイルにない設定が初期値で補われただけでは、変更ありにしない。
+            Open("app.txt", "port=1,\r\n");
+            Assert.AreEqual("port=1,\r\nname=,\r\n", _preview.Text);
+            Assert.AreEqual("app.txt - ConfigCraft", _form.Text);
+
+            _tree.Source.Find("name").Control.Text = "a";
+            Assert.AreEqual("app.txt* - ConfigCraft", _form.Text);
+            _tree.Source.Find("name").Control.Text = "";
+            Assert.AreEqual("app.txt - ConfigCraft", _form.Text);
+
+            _tree.Source.CategoryCheckBoxes[0].Checked = true;
+            Assert.AreEqual("app.txt* - ConfigCraft", _form.Text);
+            Assert.IsTrue(_form.SaveFile());
+            Assert.AreEqual("app.txt - ConfigCraft", _form.Text);
+            // 保存した後は、保存した時の状態と比べる。
+            _tree.Source.CategoryCheckBoxes[0].Checked = false;
+            Assert.AreEqual("app.txt* - ConfigCraft", _form.Text);
+        }
+
+        [TestMethod]
+        public void 保存に失敗すると変更ありのままにする()
+        {
+            Open("app.txt", "name=b,\r\n");
+            _tree.Source.Find("name").Control.Text = "c";
+            _dialogs.PathToSave = Path.Combine(GetPath("none"), "copy.txt");
+
+            Assert.IsFalse(_form.SaveFileAs());
+
+            Assert.AreEqual("app.txt* - ConfigCraft", _form.Text);
+        }
+
+        [TestMethod]
+        public void 変更がなければ確認しない()
+        {
+            _form.CreateNewFile();
+            Open("app.txt", "port=70000,\r\n");
+            Open("app.txt", "name=b,\r\n");
+            _tree.Source.Find("name").Control.Text = "c";
+            Assert.IsTrue(_form.SaveFile());
+            _form.CreateNewFile();
+            Assert.IsTrue(Close());
+
+            Assert.AreEqual(0, _dialogs.ConfirmedNames.Count);
+        }
+
+        [TestMethod]
+        public void 確認を取り消すと元の操作を中止する()
+        {
+            Open("app.txt", "name=b,\r\n");
+            _tree.Source.Find("name").Control.Text = "c";
+            _dialogs.Answer = DialogResult.Cancel;
+
+            _form.CreateNewFile();
+            Open("other.txt", "name=x,\r\n");
+            Assert.IsFalse(Close());
+
+            CollectionAssert.AreEqual(new[] { "app.txt", "app.txt", "app.txt" }, _dialogs.ConfirmedNames);
+            AssertEditing("app.txt*", "name=c,\r\n");
+            Assert.AreEqual("name=b,\r\n", Read("app.txt"));
+        }
+
+        [TestMethod]
+        public void 保存しないを選ぶと変更を捨てて元の操作を続ける()
+        {
+            Open("app.txt", "name=b,\r\n");
+            _tree.Source.Find("name").Control.Text = "c";
+            _dialogs.Answer = DialogResult.No;
+
+            Open("other.txt", "name=x,\r\n");
+            AssertEditing("other.txt", "name=x,\r\n");
+
+            _tree.Source.Find("name").Control.Text = "c";
+            _form.CreateNewFile();
+            AssertEditing("無題", "host=,\r\nname=,\r\n");
+
+            _tree.Source.Find("name").Control.Text = "c";
+            Assert.IsTrue(Close());
+
+            CollectionAssert.AreEqual(new[] { "app.txt", "other.txt", "無題" }, _dialogs.ConfirmedNames);
+            Assert.AreEqual("name=b,\r\n", Read("app.txt"));
+            Assert.AreEqual("name=x,\r\n", Read("other.txt"));
+        }
+
+        [TestMethod]
+        public void 保存するを選ぶと保存してから元の操作を続ける()
+        {
+            Open("app.txt", "name=b,\r\n");
+            _tree.Source.Find("name").Control.Text = "c";
+            _dialogs.Answer = DialogResult.Yes;
+
+            Open("other.txt", "name=x,\r\n");
+            Assert.AreEqual("name=c,\r\n", Read("app.txt"));
+            AssertEditing("other.txt", "name=x,\r\n");
+
+            _tree.Source.Find("name").Control.Text = "y";
+            _form.CreateNewFile();
+            Assert.AreEqual("name=y,\r\n", Read("other.txt"));
+            AssertEditing("無題", "host=,\r\nname=,\r\n");
+
+            _tree.Source.Find("name").Control.Text = "z";
+            _dialogs.PathToSave = GetPath("new.txt");
+            Assert.IsTrue(Close());
+            Assert.AreEqual("host=,\r\nname=z,\r\n", Read("new.txt"));
+        }
+
+        [TestMethod]
+        public void 保存先の選択を取り消すと元の操作を中止する()
+        {
+            _tree.Source.Find("name").Control.Text = "c";
+            _dialogs.Answer = DialogResult.Yes;
+
+            _form.CreateNewFile();
+            Open("other.txt", "name=x,\r\n");
+            Assert.IsFalse(Close());
+
+            Assert.AreEqual(3, _dialogs.SaveCount);
+            AssertEditing("無題*", "host=,\r\nname=c,\r\n");
+        }
+
+        [TestMethod]
+        public void 保存できない値があっても確認し保存できなければ元の操作を中止する()
+        {
+            Open("app.txt", "port=70000,\r\nname=b,\r\n");
+            _tree.Source.Find("name").Control.Text = "c";
+            Assert.AreEqual("app.txt* - ConfigCraft", _form.Text);
+            _dialogs.Answer = DialogResult.Yes;
+
+            _form.CreateNewFile();
+            Open("other.txt", "name=x,\r\n");
+            Assert.IsFalse(Close());
+
+            Assert.AreEqual(3, _dialogs.Errors.Count);
+            Assert.AreEqual("app.txt* - ConfigCraft", _form.Text);
+            Assert.AreEqual("c", _tree.Source.Find("name").Value);
+
+            // 元の値に戻せば、保存できない値が残っていても確認しない。
+            _tree.Source.Find("name").Control.Text = "b";
+            Assert.IsTrue(Close());
+            Assert.AreEqual(3, _dialogs.ConfirmedNames.Count);
+        }
+
+        [TestMethod]
+        public void 入力途中の数字も変更として確認する()
+        {
+            Open("app.txt", "port=1,\r\n");
+            _tree.Source.Find("port").Control.Controls.OfType<TextBox>().Single().Text = "25";
+            _dialogs.Answer = DialogResult.Cancel;
+
+            Assert.IsFalse(Close());
+
+            Assert.AreEqual(1, _dialogs.ConfirmedNames.Count);
+            Assert.AreEqual("app.txt* - ConfigCraft", _form.Text);
+        }
+
+        [TestMethod]
+        public void Windowsの終了で閉じる時も確認する()
+        {
+            _tree.Source.Find("name").Control.Text = "c";
+            _dialogs.Answer = DialogResult.Cancel;
+            Assert.IsTrue(RaiseFormClosing(false).Cancel);
+            _dialogs.Answer = DialogResult.No;
+            Assert.IsFalse(RaiseFormClosing(false).Cancel);
+            Assert.AreEqual(2, _dialogs.ConfirmedNames.Count);
+
+            // ほかの処理がすでに取り消していれば、尋ねない。
+            Assert.IsTrue(RaiseFormClosing(true).Cancel);
+            Assert.AreEqual(2, _dialogs.ConfirmedNames.Count);
+        }
+
+        [TestMethod]
+        public void 確認の画面のボタンと結果()
+        {
+            using (var form = new SaveConfirmationForm("a&b.txt"))
+            {
+                List<Control> controls = GetDescendants(form).ToList();
+                CollectionAssert.AreEqual(
+                    new[] { "保存する(&S)", "保存しない(&N)", "キャンセル" },
+                    controls.OfType<Button>().Select(b => b.Text).ToArray());
+                CollectionAssert.AreEqual(
+                    new[] { DialogResult.Yes, DialogResult.No, DialogResult.Cancel },
+                    controls.OfType<Button>().Select(b => b.DialogResult).ToArray());
+                Label label = controls.OfType<Label>().Single();
+                Assert.AreEqual("「a&b.txt」への変更を保存しますか？", label.Text);
+                Assert.IsFalse(label.UseMnemonic);
+            }
+        }
+
+        /// <summary>画面を閉じます。</summary>
+        /// <returns>閉じれば true。取り消されれば false。</returns>
+        private bool Close()
+        {
+            bool closed = false;
+            _form.FormClosed += (sender, e) => closed = true;
+            // ウィンドウを作成していないと、閉じる処理が行われずに破棄される。
+            Assert.AreNotEqual(IntPtr.Zero, _form.Handle);
+            _form.Close();
+            return closed;
+        }
+
+        private FormClosingEventArgs RaiseFormClosing(bool cancel)
+        {
+            var e = new FormClosingEventArgs(CloseReason.WindowsShutDown, cancel);
+            typeof(MainForm).GetMethod("OnFormClosing", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(_form, new object[] { e });
+            return e;
+        }
+
+        private static IEnumerable<Control> GetDescendants(Control parent)
+        {
+            return parent.Controls.Cast<Control>().SelectMany(c => new[] { c }.Concat(GetDescendants(c)));
+        }
+
         private string GetPath(string name)
         {
             return Path.Combine(_folder, name);
@@ -320,6 +541,8 @@ namespace ConfigCraft.Tests
             public FakeDialogs()
             {
                 Errors = new List<string>();
+                ConfirmedNames = new List<string>();
+                Answer = DialogResult.No;
             }
 
             /// <summary>選んだことにするファイル。null なら取り消したことにします。</summary>
@@ -335,6 +558,12 @@ namespace ConfigCraft.Tests
 
             public List<string> Errors { get; private set; }
 
+            /// <summary>未保存の変更の確認に答えたことにする結果。</summary>
+            public DialogResult Answer { get; set; }
+
+            /// <summary>未保存の変更を確認した時に渡された、ファイルの名前。</summary>
+            public List<string> ConfirmedNames { get; private set; }
+
             public string SelectFileToOpen(IWin32Window owner)
             {
                 return PathToOpen;
@@ -345,6 +574,12 @@ namespace ConfigCraft.Tests
                 SaveCount++;
                 CurrentPath = currentPath;
                 return PathToSave;
+            }
+
+            public DialogResult ConfirmSave(IWin32Window owner, string fileName)
+            {
+                ConfirmedNames.Add(fileName);
+                return Answer;
             }
 
             public void ShowError(IWin32Window owner, string message)
