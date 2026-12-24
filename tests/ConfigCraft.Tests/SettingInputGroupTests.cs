@@ -208,12 +208,7 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void 自動設定と代入が変え合う場合は例外にする()
         {
-            Create("", @"{""target"":""level"",""value"":4,""when"":{""key"":""size"",""equals"":9}},
-                  {""target"":""level"",""value"":4,""when"":{""key"":""tls"",""equals"":1}},
-                  {""target"":""size"",""value"":9,""when"":{""key"":""level"",""equals"":7}},
-                  {""target"":""size"",""value"":0,""when"":{""key"":""level"",""equals"":4}}");
-            SettingInput level = _group.Find("level");
-            level.ValueChanged += (sender, e) => level.Value = "7";
+            CreateUnsettled();
 
             using (var preview = new PreviewTextBox { Source = _group })
             {
@@ -233,6 +228,32 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void プレビューの更新で例外が出ても値が決まらない例外を伝える()
+        {
+            CreateUnsettled();
+
+            using (var preview = new PreviewTextBox { Source = _group })
+            {
+                bool notified = false;
+                preview.TextChanged += (sender, e) =>
+                {
+                    notified = true;
+                    throw new NotSupportedException();
+                };
+                try
+                {
+                    CheckTls(true);
+                }
+                catch (InvalidOperationException)
+                {
+                    Assert.IsTrue(notified);
+                    return;
+                }
+            }
+            Assert.Fail("InvalidOperationException が発生しませんでした。");
+        }
+
+        [TestMethod]
         public void 入力中の文字の末尾の空白を消さない()
         {
             Create("", "");
@@ -241,6 +262,17 @@ namespace ConfigCraft.Tests
             host.Text = "a ";
 
             Assert.AreEqual("a ", host.Text);
+        }
+
+        /// <summary>tls を 1 にすると、自動設定と代入が互いに値を変え続ける状態を作ります。</summary>
+        private void CreateUnsettled()
+        {
+            Create("", @"{""target"":""level"",""value"":4,""when"":{""key"":""size"",""equals"":9}},
+                  {""target"":""level"",""value"":4,""when"":{""key"":""tls"",""equals"":1}},
+                  {""target"":""size"",""value"":9,""when"":{""key"":""level"",""equals"":7}},
+                  {""target"":""size"",""value"":0,""when"":{""key"":""level"",""equals"":4}}");
+            SettingInput level = _group.Find("level");
+            level.ValueChanged += (sender, e) => level.Value = "7";
         }
 
         private void CheckTls(bool isChecked)

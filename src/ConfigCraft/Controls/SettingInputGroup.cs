@@ -171,9 +171,9 @@ namespace ConfigCraft.Controls
             }
             catch
             {
-                if (isOutermost && ReflectionFailed != null)
+                if (isOutermost)
                 {
-                    ReflectionFailed(this, EventArgs.Empty);
+                    NotifyReflectionFailed();
                 }
                 throw;
             }
@@ -193,6 +193,21 @@ namespace ConfigCraft.Controls
                 {
                     Changed(this, EventArgs.Empty);
                 }
+            }
+        }
+
+        private void NotifyReflectionFailed()
+        {
+            try
+            {
+                if (ReflectionFailed != null)
+                {
+                    ReflectionFailed(this, EventArgs.Empty);
+                }
+            }
+            catch
+            {
+                // 値が決まらなかった原因を示す元の例外を優先し、表示の更新での例外では置き換えない。
             }
         }
 
