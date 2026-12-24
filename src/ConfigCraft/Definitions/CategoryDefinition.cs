@@ -13,7 +13,7 @@ namespace ConfigCraft.Definitions
     {
         /// <param name="name">画面に表示する名称。前後の空白は無視します。</param>
         /// <param name="settingKeys">カテゴリに紐づける設定のキー。</param>
-        /// <param name="isCheckedInitially">チェックの初期状態。</param>
+        /// <param name="isCheckedInitially">設定が1つもないファイルを開いた時の、チェックの初期状態。</param>
         public CategoryDefinition(string name, IEnumerable<string> settingKeys, bool isCheckedInitially = true)
         {
             if (name == null)
@@ -38,7 +38,7 @@ namespace ConfigCraft.Definitions
         /// <summary>カテゴリに紐づく設定のキー。</summary>
         public ReadOnlyCollection<string> SettingKeys { get; private set; }
 
-        /// <summary>チェックの初期状態。</summary>
+        /// <summary>設定が1つもないファイルを開いた時の、チェックの初期状態。</summary>
         public bool IsCheckedInitially { get; private set; }
     }
 }

@@ -80,10 +80,43 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void 初期状態がオフでもファイルに設定があればオンにする()
         {
-            Create("size=3,", "");
+            Create("tls=0,\nsize=3,", "");
 
             Assert.IsTrue(Category("詳細&他").Checked);
             AssertVisible("tls", "host", "level", "size", "name");
+        }
+
+        [TestMethod]
+        public void 初期状態がオンでもファイルに設定がなければオフにする()
+        {
+            Create("name=n,", "");
+
+            Assert.IsFalse(Category("通信").Checked);
+            AssertVisible("name");
+        }
+
+        [TestMethod]
+        public void 設定が1つもないファイルでは初期状態にする()
+        {
+            Create("# c\n", "");
+
+            Assert.IsTrue(Category("通信").Checked);
+            Assert.IsFalse(Category("詳細&他").Checked);
+        }
+
+        [TestMethod]
+        public void 非表示にして保存した内容は開き直して保存しても変わらない()
+        {
+            const string Dependencies = @"{""target"":""name"",""disable"":true,""when"":{""key"":""tls"",""equals"":0}}";
+            Create("tls=1,\nname=n,", Dependencies);
+            Category("通信").Checked = false;
+            string saved = _group.CreateDocument().ToText();
+            _group.Dispose();
+
+            Create(saved, Dependencies);
+
+            Assert.IsFalse(Category("通信").Checked);
+            AssertSavedKeys("name");
         }
 
         [TestMethod]
@@ -128,7 +161,7 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void 入力途中の数字は非表示にしても失わない()
         {
-            Create("size=3,", "");
+            Create("tls=0,\nsize=3,", "");
             _group.Find("size").Control.Controls.OfType<TextBox>().Single().Text = "8";
 
             Category("詳細&他").Checked = false;
@@ -140,7 +173,7 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void 自動設定の反映中に切り替えたチェックを失わない()
         {
-            Create("size=3,", @"{""target"":""level"",""value"":4,""when"":{""key"":""tls"",""equals"":1}}");
+            Create("tls=0,\nsize=3,", @"{""target"":""level"",""value"":4,""when"":{""key"":""tls"",""equals"":1}}");
             _group.Find("level").ValueChanged += (sender, e) => Category("詳細&他").Checked = false;
 
             ((CheckBox)_group.Find("tls").Control).CheckState = CheckState.Checked;
@@ -153,7 +186,7 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void 反映中に切り替えた直後の通知の中でも新しいチェックで保存する()
         {
-            Create("size=3,", @"{""target"":""name"",""value"":""auto"",""when"":{""key"":""tls"",""equals"":1}}");
+            Create("tls=0,\nsize=3,", @"{""target"":""name"",""value"":""auto"",""when"":{""key"":""tls"",""equals"":1}}");
             Category("詳細&他").Checked = false;
             ConfigDocument saved = null;
             _group.Find("size").ValueChanged += (sender, e) => saved = _group.CreateDocument();

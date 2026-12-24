@@ -23,7 +23,8 @@ namespace ConfigCraft.Dependencies
         /// <summary>
         /// 設定ファイルの値で作成します。ファイルにない設定は初期値にします。
         /// この時点で条件を満たしていても、値の自動設定は行いません。
-        /// カテゴリのチェックは初期状態にしますが、紐づく設定がファイルにあれば、保存で失わないようにオンにします。
+        /// カテゴリのチェックは、紐づく設定がファイルにあるかどうかに合わせます。
+        /// ファイルに設定が1つもない場合と、紐づく設定がないカテゴリは、定義の初期状態にします。
         /// </summary>
         public DependencyEvaluator(DependencyRuleSet ruleSet, ConfigDocument document)
         {
@@ -44,8 +45,12 @@ namespace ConfigCraft.Dependencies
                 _values[entry.Key] = entry.Value;
             }
             var existingKeys = new HashSet<string>(document.Entries.Select(e => e.Key));
+            // 非表示の設定は保存されないため、ファイルにあるかどうかで保存した時のチェックを再現できる。
             _categoryChecked = _definitions.Categories.ToDictionary(
-                c => c.Name, c => c.IsCheckedInitially || c.SettingKeys.Any(existingKeys.Contains));
+                c => c.Name,
+                c => existingKeys.Count == 0 || c.SettingKeys.Count == 0
+                    ? c.IsCheckedInitially
+                    : c.SettingKeys.Any(existingKeys.Contains));
             Evaluate();
         }
 
