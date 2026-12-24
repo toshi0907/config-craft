@@ -14,6 +14,9 @@ namespace ConfigCraft.Tests
     {
         private SettingInputGroup _group;
 
+        // CreateUnsettled で作った状態で、値を変え続ける代入を行うかどうか。
+        private bool _reassigns;
+
         [TestCleanup]
         public void Cleanup()
         {
@@ -218,9 +221,8 @@ namespace ConfigCraft.Tests
                 }
                 catch (InvalidOperationException)
                 {
-                    // 例外で終わっても、プレビューは変わった後の値を表示する。
-                    StringAssert.Contains(preview.Text, "tls=1,");
-                    Assert.AreEqual(_group.CreatePreviewText(), preview.Text);
+                    // 値が決まっていないので、プレビューに保存する内容は表示しない。
+                    StringAssert.StartsWith(preview.Text, "設定の値を反映できなかった");
                     return;
                 }
             }
@@ -254,6 +256,37 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 値が決まらない例外の通知の中で変えた値をプレビューに反映する()
+        {
+            CreateUnsettled();
+
+            using (var preview = new PreviewTextBox { Source = _group })
+            {
+                bool edited = false;
+                preview.TextChanged += (sender, e) =>
+                {
+                    if (!edited)
+                    {
+                        edited = true;
+                        _reassigns = false;
+                        _group.Find("host").Value = "x";
+                    }
+                };
+                try
+                {
+                    CheckTls(true);
+                }
+                catch (InvalidOperationException)
+                {
+                    StringAssert.Contains(preview.Text, "host=x,");
+                    Assert.AreEqual(_group.CreatePreviewText(), preview.Text);
+                    return;
+                }
+            }
+            Assert.Fail("InvalidOperationException が発生しませんでした。");
+        }
+
+        [TestMethod]
         public void 入力中の文字の末尾の空白を消さない()
         {
             Create("", "");
@@ -272,7 +305,14 @@ namespace ConfigCraft.Tests
                   {""target"":""size"",""value"":9,""when"":{""key"":""level"",""equals"":7}},
                   {""target"":""size"",""value"":0,""when"":{""key"":""level"",""equals"":4}}");
             SettingInput level = _group.Find("level");
-            level.ValueChanged += (sender, e) => level.Value = "7";
+            _reassigns = true;
+            level.ValueChanged += (sender, e) =>
+            {
+                if (_reassigns)
+                {
+                    level.Value = "7";
+                }
+            };
         }
 
         private void CheckTls(bool isChecked)

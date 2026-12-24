@@ -33,7 +33,13 @@ namespace ConfigCraft.Controls
         // 評価した値が変わり、Changed をまだ発生させていなければ true。
         private bool _changedPending;
 
-        /// <summary>設定ファイルの値で作成します。ファイルにない設定は初期値にします。</summary>
+        // 直前の反映が例外で終わり、値が Control と一致していないかもしれなければ true。
+        private bool _reflectionFailed;
+
+        /// <summary>
+        /// 設定ファイルの値で作成します。ファイルにない設定は初期値にします。
+        /// <paramref name="document"/> は保存する内容の元として使い続けるため、渡した後は変更しないでください。
+        /// </summary>
         public SettingInputGroup(DependencyRuleSet ruleSet, ConfigDocument document)
         {
             // Control と値が食い違わないように、ほかから変更できない専用のものを使う。
@@ -55,7 +61,7 @@ namespace ConfigCraft.Controls
         public event EventHandler Changed;
 
         /// <summary>
-        /// 値が決まらずに処理が例外で終わる時に発生します。それまでに変わった値を、プレビューに反映するために使います。
+        /// 値が決まらずに処理が例外で終わる時に発生します。古い内容を表示し続けないように、プレビューの更新に使います。
         /// </summary>
         internal event EventHandler ReflectionFailed;
 
@@ -98,7 +104,7 @@ namespace ConfigCraft.Controls
         /// </summary>
         internal bool HasErrorPreventingSave
         {
-            get { return !_evaluator.CanSave; }
+            get { return _reflectionFailed || !_evaluator.CanSave; }
         }
 
         /// <summary>
@@ -107,6 +113,10 @@ namespace ConfigCraft.Controls
         /// </summary>
         public string CreatePreviewText()
         {
+            if (_reflectionFailed)
+            {
+                return "設定の値を反映できなかったため、保存する内容を表示できません。\r\n";
+            }
             return _evaluator.CreatePreviewText();
         }
 
@@ -173,6 +183,8 @@ namespace ConfigCraft.Controls
             {
                 if (isOutermost)
                 {
+                    // 受け取った側が値を変えた場合も、独立した変更として処理し Changed を発生させる。
+                    _trigger = null;
                     NotifyReflectionFailed();
                 }
                 throw;
@@ -231,6 +243,7 @@ namespace ConfigCraft.Controls
         /// </exception>
         private void Reflect()
         {
+            bool completed = false;
             _reflecting = true;
             try
             {
@@ -240,6 +253,7 @@ namespace ConfigCraft.Controls
                     ShowStates();
                     if (!_changedWhileReflecting)
                     {
+                        completed = true;
                         return;
                     }
                 }
@@ -249,6 +263,7 @@ namespace ConfigCraft.Controls
             finally
             {
                 _reflecting = false;
+                _reflectionFailed = !completed;
             }
         }
 
