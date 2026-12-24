@@ -106,6 +106,16 @@ namespace ConfigCraft.Controls
             }
         }
 
+        /// <summary>
+        /// 作成した時か、最後に <see cref="MarkAsSaved"/> を呼び出した時から、保存する内容が変わったかどうか。
+        /// 表示のために入力を妨げないように、入力途中の数字は確定せず、確定済みの値で判定します。
+        /// </summary>
+        public bool IsModified
+        {
+            // 反映できなかった変更は評価した値に含まれないため、失わないように変更ありとして扱う。
+            get { return _reflectionError != null || _evaluator.IsModified; }
+        }
+
         /// <summary>キーに対応する入力用 Control を返します。なければ null を返します。</summary>
         public SettingInput Find(string key)
         {
@@ -145,6 +155,12 @@ namespace ConfigCraft.Controls
                 throw new InvalidOperationException("設定の値を反映できなかったため保存できません。");
             }
             return _evaluator.CreateDocument();
+        }
+
+        /// <summary>現在の内容を保存したものとして、以後の変更を判定する基準にします。</summary>
+        public void MarkAsSaved()
+        {
+            _evaluator.MarkAsSaved();
         }
 
         /// <summary><see cref="CreatePreviewText"/> が、表示できない理由ではなく保存する内容を返すかどうか。</summary>

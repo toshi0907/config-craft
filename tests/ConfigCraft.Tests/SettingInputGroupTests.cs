@@ -594,6 +594,20 @@ namespace ConfigCraft.Tests
             Assert.AreEqual("a ", host.Text);
         }
 
+        [TestMethod]
+        public void 反映できなかった変更があれば変更ありとして扱う()
+        {
+            FailingCondition failing = CreateWithFailingCondition();
+            Assert.IsFalse(_group.IsModified);
+
+            failing.FailsNext = true;
+            AssertThrowsArgumentException(() => CheckTls(true));
+            Assert.IsTrue(_group.IsModified);
+
+            CheckTls(false);
+            Assert.IsFalse(_group.IsModified);
+        }
+
         /// <summary>tls を 1 にすると、自動設定と代入が互いに値を変え続ける状態を作ります。</summary>
         private void CreateUnsettled()
         {
