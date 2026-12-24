@@ -30,6 +30,9 @@ namespace ConfigCraft.Controls
         // 反映している間に値が変わり、反映し直す必要があれば true。
         private bool _changedWhileReflecting;
 
+        // 評価した値が変わり、Changed をまだ発生させていなければ true。
+        private bool _changedPending;
+
         /// <summary>設定ファイルの値で作成します。ファイルにない設定は初期値にします。</summary>
         public SettingInputGroup(DependencyRuleSet ruleSet, ConfigDocument document)
         {
@@ -44,6 +47,12 @@ namespace ConfigCraft.Controls
                 input.ValueChanged += OnValueChanged;
             }
         }
+
+        /// <summary>
+        /// いずれかの値が変わり、依存関係をすべての Control に反映し終えた時に発生します。
+        /// 1回の操作で複数の値が変わっても、まとめて通知します。
+        /// </summary>
+        public event EventHandler Changed;
 
         /// <summary>すべての入力用 Control。定義の順序で並びます。</summary>
         public ReadOnlyCollection<SettingInput> Inputs { get; private set; }
@@ -79,6 +88,15 @@ namespace ConfigCraft.Controls
             return _evaluator.CreateDocument();
         }
 
+        /// <summary>
+        /// 保存するファイルと同じ内容の文字列を作成します。保存できない値があれば、代わりにその設定と理由を並べます。
+        /// 表示のために入力を妨げないように、入力途中の数字は確定せず、確定済みの値を使います。
+        /// </summary>
+        public string CreatePreviewText()
+        {
+            return _evaluator.CreatePreviewText();
+        }
+
         /// <summary>エラーの表示を破棄します。入力用 Control は、配置した画面が破棄します。</summary>
         public void Dispose()
         {
@@ -98,7 +116,7 @@ namespace ConfigCraft.Controls
             // ValueChanged を受け取った側が反映中に代入した値なので、失わないように取り込む。
             if (input.Value != _evaluator.GetValue(input.Key))
             {
-                _evaluator.SetValue(input.Key, input.Value);
+                SetValue(input.Key, input.Value);
                 _changedWhileReflecting = true;
             }
         }
@@ -134,7 +152,7 @@ namespace ConfigCraft.Controls
                     .ToList();
                 foreach (KeyValuePair<string, string> edit in edits)
                 {
-                    _evaluator.SetValue(edit.Key, edit.Value);
+                    SetValue(edit.Key, edit.Value);
                 }
                 Reflect();
             }
@@ -145,6 +163,22 @@ namespace ConfigCraft.Controls
                     _trigger = null;
                 }
             }
+
+            // 受け取った側が値を変えても正しく処理できるように、評価と反映をすべて終えてから通知する。
+            if (isOutermost && _changedPending)
+            {
+                _changedPending = false;
+                if (Changed != null)
+                {
+                    Changed(this, EventArgs.Empty);
+                }
+            }
+        }
+
+        private void SetValue(string key, string value)
+        {
+            _evaluator.SetValue(key, value);
+            _changedPending = true;
         }
 
         private void CommitPendingInputs()

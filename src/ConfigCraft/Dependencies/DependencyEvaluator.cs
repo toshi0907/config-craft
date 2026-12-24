@@ -146,6 +146,24 @@ namespace ConfigCraft.Dependencies
             return document;
         }
 
+        /// <summary>
+        /// 保存するファイルと同じ内容の文字列を作成します。保存できない値があれば、代わりにその設定と理由を並べます。
+        /// 改行は CRLF です。
+        /// </summary>
+        public string CreatePreviewText()
+        {
+            if (CanSave)
+            {
+                return CreateDocument().ToText();
+            }
+
+            IEnumerable<string> errors = _definitions.Items
+                .Select(d => new { d.Key, State = GetState(d.Key) })
+                .Where(e => e.State.PreventsSaving)
+                .Select(e => e.Key + ": " + e.State.Error + "\r\n");
+            return "次の設定を直すまで保存できません。\r\n" + string.Concat(errors);
+        }
+
         private void ThrowIfUndefined(string key)
         {
             if (key == null)

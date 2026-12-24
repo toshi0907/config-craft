@@ -46,6 +46,9 @@
     <Compile Include="Controls\ChoiceInput.cs" />
     <Compile Include="Controls\FlagInput.cs" />
     <Compile Include="Controls\NumberInput.cs" />
+    <Compile Include="Controls\PreviewTextBox.cs">
+      <SubType>Component</SubType>
+    </Compile>
     <Compile Include="Controls\SettingInput.cs" />
     <Compile Include="Controls\SettingInputGroup.cs" />
     <Compile Include="Controls\TextInput.cs" />
