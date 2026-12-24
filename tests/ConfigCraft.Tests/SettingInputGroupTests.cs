@@ -380,6 +380,52 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 定義の反映で例外が出ても自動設定した値を失わない()
+        {
+            Create("mode=fast,", @"{""target"":""mode"",""options"":[""off"",""fast""],""value"":""off"",
+                                     ""when"":{""key"":""tls"",""equals"":1}}");
+            var mode = (ComboBox)_group.Find("mode").Control;
+            // 選択肢の並びが変わるため、値の自動設定より前の、定義の反映で発生する。
+            ThrowOnce(handler => mode.SelectedIndexChanged += handler);
+
+            AssertCheckTlsFails();
+
+            Assert.AreEqual("off", _group.CreateDocument().Entries.Single(e => e.Key == "mode").Value);
+        }
+
+        [TestMethod]
+        public void 反映で複数の例外が出たら最初の例外を伝える()
+        {
+            Create("", @"{""target"":""host"",""disable"":true,""when"":{""key"":""tls"",""equals"":1}},
+                  {""target"":""level"",""value"":4,""when"":{""key"":""tls"",""equals"":1}}");
+            ThrowOnce(handler => _group.Find("host").Control.EnabledChanged += handler);
+            _group.Find("level").ValueChanged += (sender, e) =>
+            {
+                // 反映し直させて、2回目の反映でも例外を出す。
+                _group.Find("size").Value = "9";
+                _group.Find("host").Control.Enabled = true;
+                _group.Find("host").Control.EnabledChanged += (s, args) => { throw new ArgumentException(); };
+            };
+
+            AssertCheckTlsFails();
+        }
+
+        [TestMethod]
+        public void 途中で例外が出た反映の中では保存できない()
+        {
+            Create("", @"{""target"":""host"",""disable"":true,""when"":{""key"":""tls"",""equals"":1}},
+                  {""target"":""level"",""value"":4,""when"":{""key"":""tls"",""equals"":1}}");
+            ThrowOnce(handler => _group.Find("host").Control.EnabledChanged += handler);
+            bool? canSave = null;
+            _group.Find("level").ValueChanged += (sender, e) => canSave = _group.CanSave;
+
+            AssertCheckTlsFails();
+
+            Assert.AreEqual(false, canSave);
+            Assert.IsTrue(_group.CanSave);
+        }
+
+        [TestMethod]
         public void プレビューの更新中の変更で反映に失敗したら保存できない()
         {
             Assert.IsFalse(RecoverWithFailingEdit(() => _group.CanSave));
@@ -467,6 +513,33 @@ namespace ConfigCraft.Tests
                 };
                 return save();
             }
+        }
+
+        /// <summary>1度だけ NotSupportedException を出す処理を、イベントに登録します。</summary>
+        private static void ThrowOnce(Action<EventHandler> subscribe)
+        {
+            bool thrown = false;
+            subscribe((sender, e) =>
+            {
+                if (!thrown)
+                {
+                    thrown = true;
+                    throw new NotSupportedException();
+                }
+            });
+        }
+
+        private void AssertCheckTlsFails()
+        {
+            try
+            {
+                CheckTls(true);
+            }
+            catch (NotSupportedException)
+            {
+                return;
+            }
+            Assert.Fail("NotSupportedException が発生しませんでした。");
         }
 
         private void CheckTls(bool isChecked)

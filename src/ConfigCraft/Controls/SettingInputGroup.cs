@@ -31,8 +31,8 @@ namespace ConfigCraft.Controls
         // 反映している間に値が変わり、反映し直す必要があれば true。
         private bool _changedWhileReflecting;
 
-        // 直前の反映が例外で終わり、値が Control と一致していないかもしれなければ true。
-        private bool _reflectionFailed;
+        // 直前の反映か、行っている途中の反映で、最初に出た例外。なければ null。
+        private ExceptionDispatchInfo _reflectionError;
 
         // プレビューの内容が変わったかもしれず、まだ通知していなければ true。
         private bool _previewOutdated;
@@ -78,7 +78,7 @@ namespace ConfigCraft.Controls
             {
                 Update(null);
                 // プレビューの更新中に値が変わり、その反映に失敗していることがある。
-                return !_reflectionFailed && _evaluator.CanSave;
+                return _reflectionError == null && _evaluator.CanSave;
             }
         }
 
@@ -100,7 +100,7 @@ namespace ConfigCraft.Controls
         public ConfigDocument CreateDocument()
         {
             Update(null);
-            if (_reflectionFailed)
+            if (_reflectionError != null)
             {
                 throw new InvalidOperationException("設定の値を反映できなかったため保存できません。");
             }
@@ -110,7 +110,7 @@ namespace ConfigCraft.Controls
         /// <summary><see cref="CreatePreviewText"/> が、表示できない理由ではなく保存する内容を返すかどうか。</summary>
         internal bool PreviewsDocument
         {
-            get { return !_reflectionFailed && !_previewUnsettled && _evaluator.CanSave; }
+            get { return _reflectionError == null && !_previewUnsettled && _evaluator.CanSave; }
         }
 
         /// <summary>
@@ -119,7 +119,7 @@ namespace ConfigCraft.Controls
         /// </summary>
         public string CreatePreviewText()
         {
-            if (_reflectionFailed)
+            if (_reflectionError != null)
             {
                 return "設定の値を反映できなかったため、保存する内容を表示できません。\r\n";
             }
@@ -264,83 +264,95 @@ namespace ConfigCraft.Controls
         /// </exception>
         private void Reflect()
         {
-            bool completed = false;
-            if (_reflectionFailed)
+            if (_reflectionError != null)
             {
-                _reflectionFailed = false;
+                _reflectionError = null;
                 _previewOutdated = true;
             }
             _reflecting = true;
-            ExceptionDispatchInfo error = null;
             try
             {
-                for (int i = 0; i < MaxReflections; i++)
+                int remaining = MaxReflections;
+                do
                 {
                     _changedWhileReflecting = false;
-                    error = ShowStates() ?? error;
-                    if (!_changedWhileReflecting)
-                    {
-                        if (error != null)
-                        {
-                            error.Throw();
-                        }
-                        completed = true;
-                        return;
-                    }
+                    ShowStates();
+                    remaining--;
                 }
-                throw new InvalidOperationException(
-                    "依存関係による自動設定と、ValueChanged の中での代入が、互いに値を変え続けています。");
+                while (_changedWhileReflecting && remaining > 0);
             }
             finally
             {
                 _reflecting = false;
-                if (!completed)
-                {
-                    _reflectionFailed = true;
-                    _previewOutdated = true;
-                }
+            }
+
+            if (_changedWhileReflecting)
+            {
+                KeepFirstError(new InvalidOperationException(
+                    "依存関係による自動設定と、ValueChanged の中での代入が、互いに値を変え続けています。"));
+            }
+            if (_reflectionError != null)
+            {
+                _previewOutdated = true;
+                _reflectionError.Throw();
+            }
+        }
+
+        private void ShowStates()
+        {
+            foreach (SettingInput input in Inputs)
+            {
+                ShowState(input);
             }
         }
 
         /// <summary>
-        /// 評価した結果をすべての Control に表示します。途中で例外が出ても、古い値が残った Control を
-        /// 次の評価で入力と見なさないように、残りの Control にも表示します。
+        /// 評価した結果を Control に表示します。途中で例外が出ても、古い値が残った Control を
+        /// 次の評価で入力と見なさないように、残りの表示を続けます。
         /// </summary>
-        /// <returns>最初に出た例外。なければ null。</returns>
-        private ExceptionDispatchInfo ShowStates()
-        {
-            ExceptionDispatchInfo error = null;
-            foreach (SettingInput input in Inputs)
-            {
-                try
-                {
-                    ShowState(input);
-                }
-                catch (Exception e)
-                {
-                    error = error ?? ExceptionDispatchInfo.Capture(e);
-                }
-            }
-            return error;
-        }
-
         private void ShowState(SettingInput input)
         {
             SettingState state = _evaluator.GetState(input.Key);
-            if (input.Definition != state.Definition)
+            Show(() =>
             {
-                input.Definition = state.Definition;
-            }
-            // 入力中の前後の空白を消さないように、変わった時だけ代入する。
-            // Value を読むと入力途中の内容が確定し、評価済みの値も変わることがあるため、先に読む。
-            string shown = input.Value;
-            string value = _evaluator.GetValue(input.Key);
-            if (shown != value)
+                if (input.Definition != state.Definition)
+                {
+                    input.Definition = state.Definition;
+                }
+            });
+            Show(() =>
             {
-                input.Value = value;
+                // 入力中の前後の空白を消さないように、変わった時だけ代入する。
+                // Value を読むと入力途中の内容が確定し、評価済みの値も変わることがあるため、先に読む。
+                string shown = input.Value;
+                string value = _evaluator.GetValue(input.Key);
+                if (shown != value)
+                {
+                    input.Value = value;
+                }
+            });
+            Show(() => input.Control.Enabled = state.IsEnabled);
+            Show(() => _errorProvider.SetError(input.Control, state.Error ?? string.Empty));
+        }
+
+        private void Show(Action action)
+        {
+            try
+            {
+                action();
             }
-            input.Control.Enabled = state.IsEnabled;
-            _errorProvider.SetError(input.Control, state.Error ?? string.Empty);
+            catch (Exception e)
+            {
+                KeepFirstError(e);
+            }
+        }
+
+        private void KeepFirstError(Exception error)
+        {
+            if (_reflectionError == null)
+            {
+                _reflectionError = ExceptionDispatchInfo.Capture(error);
+            }
         }
     }
 }
