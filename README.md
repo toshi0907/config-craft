@@ -46,7 +46,10 @@ name=test,
 {
   "settings": [
     { "key": "debug", "type": "flag" },
-    { "key": "port", "type": "number", "min": 1, "max": 65535 },
+    {
+      "key": "port", "type": "number", "min": 1, "max": 65535,
+      "label": "ポート番号", "description": "接続を待ち受けるポートです。"
+    },
     { "key": "rate", "type": "number", "step": 0.1, "decimalPlaces": 1 },
     { "key": "host", "type": "text", "maxLength": 100 },
     { "key": "mode", "type": "choice", "options": ["fast", "safe"] }
@@ -61,7 +64,8 @@ name=test,
 | `text` | 文字 | TextBox | `maxLength`（最大文字数。省略時は制限なし） |
 | `choice` | 選択肢のどれか | ComboBox | `options`（選択肢。必須） |
 
-- `key` と `type` は必須です。キーの重複や、表にない項目の指定はエラーになります。
+- どの `type` にも、`label`（画面に表示する名前。省略時は `key`）と `description`（説明。省略できる）を指定できます。前後の空白は無視します。空の `label` はエラーになり、空の `description` は省略と同じです。
+- `key` と `type` は必須です。キーの重複や、ここに説明のない項目の指定はエラーになります。
 - 数値に指数表記（`1e3` など）は使えません。
 - 文字コードは UTF-8 です。BOM の有無は問いません。
 - 設定ファイルの値が定義に合わない場合（範囲外、選択肢にないなど）も、値は変えずに保持し、合わない理由を取得できます。

@@ -85,19 +85,17 @@ namespace ConfigCraft.Dependencies
         // 種類に合わない「options」「min」「max」は読まずに残し、RejectUnread で誤りとして通知する。
         private static SettingDefinition ParseDefinition(PropertyReader reader, SettingDefinition target)
         {
-            if (target is ChoiceDefinition && reader.Contains("options"))
+            var choice = target as ChoiceDefinition;
+            if (choice != null && reader.Contains("options"))
             {
-                return new ChoiceDefinition(target.Key, reader.RequiredStringArray("options"));
+                return choice.WithOptions(reader.RequiredStringArray("options"));
             }
             var number = target as NumberDefinition;
             if (number != null && (reader.Contains("min") || reader.Contains("max")))
             {
-                return new NumberDefinition(
-                    number.Key,
+                return number.WithRange(
                     reader.OptionalNumber("min") ?? number.Minimum,
-                    reader.OptionalNumber("max") ?? number.Maximum,
-                    number.Step,
-                    number.DecimalPlaces);
+                    reader.OptionalNumber("max") ?? number.Maximum);
             }
             return null;
         }

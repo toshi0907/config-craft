@@ -12,12 +12,27 @@ namespace ConfigCraft.Definitions
     /// </summary>
     public abstract class SettingDefinition
     {
-        protected SettingDefinition(string key)
+        /// <param name="key">キー。</param>
+        /// <param name="label">画面に表示する名前。前後の空白は無視します。キーを使う場合は null。</param>
+        /// <param name="description">設定の説明。前後の空白は無視します。ない場合は null。</param>
+        protected SettingDefinition(string key, string label, string description)
         {
             Key = EntryLine.NormalizeKey(key);
+            Label = label == null ? Key : label.Trim();
+            if (Label.Length == 0)
+            {
+                throw new ArgumentException("表示名が空です。");
+            }
+            Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
         }
 
         public string Key { get; private set; }
+
+        /// <summary>画面に表示する名前。指定がなければキー。</summary>
+        public string Label { get; private set; }
+
+        /// <summary>設定の説明。なければ null。</summary>
+        public string Description { get; private set; }
 
         /// <summary>値が指定されていない時に使う値。</summary>
         public abstract string InitialValue { get; }
@@ -32,8 +47,8 @@ namespace ConfigCraft.Definitions
         public const string Off = "0";
         public const string On = "1";
 
-        public FlagDefinition(string key)
-            : base(key)
+        public FlagDefinition(string key, string label = null, string description = null)
+            : base(key, label, description)
         {
         }
 
@@ -60,8 +75,10 @@ namespace ConfigCraft.Definitions
             decimal minimum = decimal.MinValue,
             decimal maximum = decimal.MaxValue,
             decimal step = 1,
-            int decimalPlaces = 0)
-            : base(key)
+            int decimalPlaces = 0,
+            string label = null,
+            string description = null)
+            : base(key, label, description)
         {
             if (decimalPlaces < 0 || decimalPlaces > MaxDecimalPlaces)
             {
@@ -100,6 +117,12 @@ namespace ConfigCraft.Definitions
         public override string InitialValue
         {
             get { return Format(Math.Max(Minimum, Math.Min(Maximum, 0))); }
+        }
+
+        /// <summary>範囲だけを変えた定義を作成します。</summary>
+        public NumberDefinition WithRange(decimal minimum, decimal maximum)
+        {
+            return new NumberDefinition(Key, minimum, maximum, Step, DecimalPlaces, Label, Description);
         }
 
         /// <summary>設定ファイルの値を数字として読み取ります。正確に表せない桁数の値は読み取りません。</summary>
@@ -163,8 +186,10 @@ namespace ConfigCraft.Definitions
     {
         /// <param name="key">キー。</param>
         /// <param name="maxLength">最大文字数。制限しない場合は null。</param>
-        public TextDefinition(string key, int? maxLength = null)
-            : base(key)
+        /// <param name="label">画面に表示する名前。キーを使う場合は null。</param>
+        /// <param name="description">設定の説明。ない場合は null。</param>
+        public TextDefinition(string key, int? maxLength = null, string label = null, string description = null)
+            : base(key, label, description)
         {
             if (maxLength < 1)
             {
@@ -192,8 +217,9 @@ namespace ConfigCraft.Definitions
     /// <summary>選択式の設定。</summary>
     public sealed class ChoiceDefinition : SettingDefinition
     {
-        public ChoiceDefinition(string key, IEnumerable<string> options)
-            : base(key)
+        public ChoiceDefinition(
+            string key, IEnumerable<string> options, string label = null, string description = null)
+            : base(key, label, description)
         {
             if (options == null)
             {
@@ -218,6 +244,12 @@ namespace ConfigCraft.Definitions
         public override string InitialValue
         {
             get { return Options[0]; }
+        }
+
+        /// <summary>選択肢だけを変えた定義を作成します。</summary>
+        public ChoiceDefinition WithOptions(IEnumerable<string> options)
+        {
+            return new ChoiceDefinition(Key, options, Label, Description);
         }
 
         public override string Validate(string value)

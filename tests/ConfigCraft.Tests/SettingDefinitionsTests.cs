@@ -51,6 +51,48 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void すべての種類で表示名と説明を指定できる()
+        {
+            var definitions = SettingDefinitions.Parse(@"{ ""settings"": [
+                { ""key"": ""debug"", ""type"": ""flag"", ""label"": ""デバッグ"", ""description"": ""記録を増やす"" },
+                { ""key"": ""rate"", ""type"": ""number"", ""label"": ""倍率"", ""description"": ""速さの倍率"" },
+                { ""key"": ""host"", ""type"": ""text"", ""label"": "" 接続先 "", ""description"": "" 1行目\n2行目 "" },
+                { ""key"": ""mode"", ""type"": ""choice"", ""options"": [""a""], ""label"": ""動作"", ""description"": ""動き方"" }
+            ] }");
+
+            CollectionAssert.AreEqual(
+                new[] { "デバッグ", "倍率", "接続先", "動作" }, definitions.Items.Select(d => d.Label).ToArray());
+            CollectionAssert.AreEqual(
+                new[] { "記録を増やす", "速さの倍率", "1行目\n2行目", "動き方" },
+                definitions.Items.Select(d => d.Description).ToArray());
+        }
+
+        [TestMethod]
+        public void 表示名を省略するとキーになり説明を省略するとnullになる()
+        {
+            var definitions = SettingDefinitions.Parse(@"{ ""settings"": [
+                { ""key"": "" debug "", ""type"": ""flag"" },
+                { ""key"": ""rate"", ""type"": ""number"" },
+                { ""key"": ""host"", ""type"": ""text"", ""description"": "" "" },
+                { ""key"": ""mode"", ""type"": ""choice"", ""options"": [""a""] }
+            ] }");
+
+            CollectionAssert.AreEqual(
+                new[] { "debug", "rate", "host", "mode" }, definitions.Items.Select(d => d.Label).ToArray());
+            Assert.IsTrue(definitions.Items.All(d => d.Description == null));
+        }
+
+        [TestMethod]
+        public void 誤った表示名と説明を拒否する()
+        {
+            AssertItemError(@"""key"":""k"",""type"":""flag"",""label"":"" """);
+            AssertItemError(@"""key"":""k"",""type"":""flag"",""label"":null");
+            AssertItemError(@"""key"":""k"",""type"":""flag"",""label"":1");
+            AssertItemError(@"""key"":""k"",""type"":""flag"",""description"":null");
+            AssertItemError(@"""key"":""k"",""type"":""flag"",""description"":[""a""]");
+        }
+
+        [TestMethod]
         public void カテゴリを読み込める()
         {
             var definitions = SettingDefinitions.Parse(@"{

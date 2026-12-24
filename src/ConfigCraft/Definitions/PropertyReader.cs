@@ -68,6 +68,12 @@ namespace ConfigCraft.Definitions
             return value;
         }
 
+        /// <summary>文字列を読み取ります。なければ null を返します。</summary>
+        public string OptionalString(string name)
+        {
+            return _unread.ContainsKey(name) ? RequiredString(name) : null;
+        }
+
         public object[] RequiredArray(string name)
         {
             var value = Take(name) as object[];
