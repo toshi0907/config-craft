@@ -51,6 +51,9 @@
     </Compile>
     <Compile Include="Controls\SettingInput.cs" />
     <Compile Include="Controls\SettingInputGroup.cs" />
+    <Compile Include="Controls\SettingTreePanel.cs">
+      <SubType>Component</SubType>
+    </Compile>
     <Compile Include="Controls\TextInput.cs" />
     <Compile Include="DefinitionFileException.cs" />
     <Compile Include="DefinitionFiles.cs" />

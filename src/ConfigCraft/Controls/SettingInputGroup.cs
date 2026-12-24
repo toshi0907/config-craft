@@ -5,6 +5,7 @@ using System.Linq;
 using System.Runtime.ExceptionServices;
 using System.Windows.Forms;
 using ConfigCraft.Config;
+using ConfigCraft.Definitions;
 using ConfigCraft.Dependencies;
 
 namespace ConfigCraft.Controls
@@ -56,6 +57,7 @@ namespace ConfigCraft.Controls
         {
             // Control と値が食い違わないように、ほかから変更できない専用のものを使う。
             _evaluator = new DependencyEvaluator(ruleSet, document);
+            Definitions = ruleSet.Definitions;
             Inputs = ruleSet.Definitions.Items.Select(SettingInput.Create).ToList().AsReadOnly();
             _byKey = Inputs.ToDictionary(i => i.Key);
             CategoryCheckBoxes = ruleSet.Definitions.Categories
@@ -75,11 +77,14 @@ namespace ConfigCraft.Controls
         }
 
         /// <summary>
-        /// プレビューの内容が変わったかもしれない時に、評価と反映をすべて終えてから発生します。
+        /// プレビューの内容と <see cref="GetState"/> の結果が変わったかもしれない時に、評価と反映をすべて終えてから発生します。
         /// 1回の操作で複数の値が変わっても、まとめて通知します。反映が例外で終わった時も発生します。
         /// 表示の更新で設定の処理を妨げないように、受け取った側の例外は無視します。
         /// </summary>
         internal event EventHandler PreviewOutdated;
+
+        /// <summary>すべての設定とカテゴリの定義。依存関係による変更は含みません。</summary>
+        public SettingDefinitions Definitions { get; private set; }
 
         /// <summary>すべての入力用 Control。定義の順序で並びます。</summary>
         public ReadOnlyCollection<SettingInput> Inputs { get; private set; }
@@ -106,6 +111,12 @@ namespace ConfigCraft.Controls
         {
             SettingInput input;
             return _byKey.TryGetValue(key, out input) ? input : null;
+        }
+
+        /// <summary>設定の現在の状態を返します。表示や必須の印など、入力用 Control の周りの表示に使います。</summary>
+        public SettingState GetState(string key)
+        {
+            return _evaluator.GetState(key);
         }
 
         /// <summary>設定の現在の問題点を返します。なければ null を返します。</summary>
