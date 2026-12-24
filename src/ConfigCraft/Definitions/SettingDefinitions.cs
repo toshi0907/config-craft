@@ -167,6 +167,11 @@ namespace ConfigCraft.Definitions
                     CategoryName = reader.Contains("category") ? reader.RequiredString("category").Trim() : null
                 };
                 reader.RejectUnread();
+                string error = setting.Definition.Validate(setting.Definition.InitialValue);
+                if (error != null)
+                {
+                    throw new ArgumentException("初期値: " + error);
+                }
                 return setting;
             }
             catch (ArgumentException ex)
@@ -182,10 +187,11 @@ namespace ConfigCraft.Definitions
             string type = reader.RequiredString("type");
             string label = reader.OptionalString("label");
             string description = reader.OptionalString("description");
+            string initialValue = reader.OptionalValue("default");
             switch (type)
             {
                 case "flag":
-                    return new FlagDefinition(key, label, description);
+                    return new FlagDefinition(key, label, description, initialValue);
                 case "number":
                     return new NumberDefinition(
                         key,
@@ -194,11 +200,14 @@ namespace ConfigCraft.Definitions
                         reader.OptionalNumber("step") ?? 1,
                         reader.OptionalInteger("decimalPlaces") ?? 0,
                         label,
-                        description);
+                        description,
+                        initialValue);
                 case "text":
-                    return new TextDefinition(key, reader.OptionalInteger("maxLength"), label, description);
+                    return new TextDefinition(
+                        key, reader.OptionalInteger("maxLength"), label, description, initialValue);
                 case "choice":
-                    return new ChoiceDefinition(key, reader.RequiredStringArray("options"), label, description);
+                    return new ChoiceDefinition(
+                        key, reader.RequiredStringArray("options"), label, description, initialValue);
                 default:
                     throw new ArgumentException(string.Format("種類「{0}」はありません。", type));
             }

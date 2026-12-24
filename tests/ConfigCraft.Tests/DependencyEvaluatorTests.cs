@@ -32,6 +32,25 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 指定した初期値はファイルにない設定だけに使う()
+        {
+            var definitions = new SettingDefinitions(new SettingDefinition[]
+            {
+                new NumberDefinition("port", initialValue: "8080"),
+                new TextDefinition("host", initialValue: "localhost"),
+                new TextDefinition("name", initialValue: "test")
+            });
+            var evaluator = new DependencyEvaluator(
+                new DependencyRuleSet(definitions, new DependencyRule[0]),
+                ConfigDocument.Parse("port=80,\nname=,"));
+
+            Assert.AreEqual("80", evaluator.GetValue("port"));
+            Assert.AreEqual("", evaluator.GetValue("name"));
+            Assert.AreEqual("localhost", evaluator.GetValue("host"));
+            Assert.AreEqual("port=80,\r\nname=,\r\nhost=localhost,\r\n", evaluator.CreatePreviewText());
+        }
+
+        [TestMethod]
         public void 条件を満たす間だけ必須になる()
         {
             var evaluator = Create("a=0", new DependencyRule(Find("b"), Equal("a", "1"), requires: true));
