@@ -1,0 +1,24 @@
+# 定義に合わない値を含むサンプルです。開けますが、直すまで保存できません。
+
+# 種類と入力の制限(10件)
+flag_basic=2,
+flag_on=yes,
+number_basic=abc,
+number_range=70000,
+number_step=-5,
+number_decimal=1.234,
+number_min_only=1,
+text_basic=この値は正しい,
+text_max_length=12345678901,
+choice_basic=none,
+choice_default=特大,
+
+# 依存関係で選択肢と範囲が変わり、合わなくなる値(2件)
+dep_level=90,
+dep_mode=safe,
+options_target=high,
+range_target=500,
+combined_target=限定,
+
+# 未入力の必須の設定。エラーを表示しますが、保存は妨げません。
+required_text=,

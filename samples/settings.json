@@ -1,0 +1,152 @@
+{
+  "categories": [
+    { "name": "種類と入力の制限" },
+    { "name": "依存関係", "checked": true },
+    { "name": "最初はオフのカテゴリ", "checked": false },
+    { "name": "設定のないカテゴリ" }
+  ],
+  "settings": [
+    {
+      "key": "flag_basic", "type": "flag", "category": "種類と入力の制限",
+      "label": "flag", "description": "チェックを付けると 1、外すと 0 になります。初期値の指定がないため、最初は 0 です。"
+    },
+    {
+      "key": "flag_on", "type": "flag", "category": "種類と入力の制限", "default": 1,
+      "label": "flag（初期値 1）", "description": "default に 1 を指定しているため、最初からチェックが付いています。"
+    },
+    {
+      "key": "number_basic", "type": "number", "category": "種類と入力の制限",
+      "label": "number（制限なし）", "description": "範囲、刻み幅、小数桁数を省略した数字です。負の数も入力できます。"
+    },
+    {
+      "key": "number_range", "type": "number", "category": "種類と入力の制限",
+      "min": 1, "max": 65535, "default": 8080,
+      "label": "number（1～65535）", "description": "範囲外の数字を入力すると、確定した時に範囲内の値に直ります。"
+    },
+    {
+      "key": "number_step", "type": "number", "category": "種類と入力の制限",
+      "min": 0, "max": 100, "step": 5, "default": 50,
+      "label": "number（刻み幅 5）", "description": "上下のボタンで 5 ずつ変わります。"
+    },
+    {
+      "key": "number_decimal", "type": "number", "category": "種類と入力の制限",
+      "min": -10, "max": 10, "step": 0.25, "decimalPlaces": 2, "default": "0.50",
+      "label": "number（小数 2 桁）", "description": "上下のボタンで 0.25 ずつ変わります。-10 から 10 まで入力できます。"
+    },
+    {
+      "key": "number_min_only", "type": "number", "category": "種類と入力の制限", "min": 10,
+      "label": "number（10 以上、初期値なし）", "description": "初期値の指定がないため、範囲内で 0 に最も近い 10 になります。"
+    },
+    {
+      "key": "text_basic", "type": "text", "category": "種類と入力の制限",
+      "label": "text（制限なし）", "description": "「=」や「,」や「#」を含む文字も入力できます。"
+    },
+    {
+      "key": "text_max_length", "type": "text", "category": "種類と入力の制限",
+      "maxLength": 10, "default": "最大10文字",
+      "label": "text（最大 10 文字）", "description": "11 文字目からは入力できません。"
+    },
+    {
+      "key": "choice_basic", "type": "choice", "category": "種類と入力の制限",
+      "options": ["auto", "manual", "off"],
+      "label": "choice", "description": "初期値の指定がないため、先頭の選択肢 auto になります。"
+    },
+    {
+      "key": "choice_default", "type": "choice", "category": "種類と入力の制限",
+      "options": ["小", "中", "大"], "default": "中",
+      "label": "choice（初期値 中）", "description": "default に、先頭ではない選択肢を指定しています。"
+    },
+
+    {
+      "key": "dep_switch", "type": "flag", "category": "依存関係",
+      "label": "【条件】スイッチ", "description": "下の設定の状態を変えるための、条件に使う設定です。"
+    },
+    {
+      "key": "dep_level", "type": "number", "category": "依存関係", "min": 0, "max": 100, "step": 10, "default": 30,
+      "label": "【条件】レベル", "description": "下の設定の状態を変えるための、条件に使う設定です。"
+    },
+    {
+      "key": "dep_mode", "type": "choice", "category": "依存関係",
+      "options": ["standard", "fast", "safe"],
+      "label": "【条件】モード", "description": "下の設定の状態を変えるための、条件に使う設定です。"
+    },
+    {
+      "key": "dep_name", "type": "text", "category": "依存関係",
+      "label": "【条件】名前", "description": "下の設定の状態を変えるための、条件に使う設定です。"
+    },
+    {
+      "key": "disable_target", "type": "text", "category": "依存関係", "required": true, "default": "有効",
+      "label": "disable", "description": "スイッチが 0 の間、無効になります。必須ですが、無効な間は「*」を付けません。"
+    },
+    {
+      "key": "disable_chain", "type": "text", "category": "依存関係",
+      "label": "disable（連鎖）", "description": "「disable」の値が空の間、無効になります。無効な設定の値は空として扱うため、「disable」と一緒に無効になります。"
+    },
+    {
+      "key": "require_target", "type": "text", "category": "依存関係",
+      "label": "require", "description": "モードが standard 以外の間、必須になります。"
+    },
+    {
+      "key": "options_target", "type": "choice", "category": "依存関係",
+      "options": ["low", "medium", "high"], "default": "high",
+      "label": "options", "description": "モードが safe の間、選択肢が low と medium だけになります。"
+    },
+    {
+      "key": "range_target", "type": "number", "category": "依存関係",
+      "min": 0, "max": 1000, "step": 50, "default": 500,
+      "label": "min・max", "description": "範囲は 0～1000 です。レベルが 80 以上の間は 0～100、20 以下の間は 600～900 に変わります。"
+    },
+    {
+      "key": "value_target", "type": "text", "category": "依存関係",
+      "label": "value", "description": "スイッチを 1 にした時に「自動設定」になります。その後は変更できます。"
+    },
+    {
+      "key": "value_chain", "type": "text", "category": "依存関係",
+      "label": "value（連鎖）", "description": "「value」の値が「自動設定」になった時に「連鎖して設定」になります。"
+    },
+    {
+      "key": "all_target", "type": "text", "category": "依存関係",
+      "label": "all", "description": "スイッチが 1 で、レベルが 50 以上 70 以下の間、無効になります。"
+    },
+    {
+      "key": "any_target", "type": "text", "category": "依存関係",
+      "label": "any（入れ子）", "description": "モードが fast か、スイッチが 1 で名前が空でない間、必須になります。"
+    },
+    {
+      "key": "combined_target", "type": "choice", "category": "依存関係",
+      "options": ["自由A", "自由B", "限定"],
+      "label": "複数の効果", "description": "モードが safe の間、選択肢が「限定」だけの必須の設定になります。値も自動で「限定」になります。"
+    },
+    {
+      "key": "priority_target", "type": "text", "category": "依存関係",
+      "label": "規則の優先順位", "description": "モードを fast にすると「1番目の規則」、スイッチを 1 にすると「2番目の規則」になります。モードが fast の間は、スイッチを 1 にしても変わりません。"
+    },
+
+    {
+      "key": "hidden_required", "type": "text", "category": "最初はオフのカテゴリ", "required": true,
+      "label": "非表示の間は検査しない必須の設定", "description": "カテゴリのチェックを付けると、未入力のエラーを表示します。"
+    },
+    {
+      "key": "hidden_flag", "type": "flag", "category": "最初はオフのカテゴリ", "default": 1,
+      "label": "非表示の間は値が空になる条件", "description": "カテゴリのチェックを付けると条件を満たし、「カテゴリの切り替えによる value」の値を設定します。"
+    },
+
+    {
+      "key": "required_text", "type": "text", "required": true,
+      "label": "必須（初期値なし）", "description": "未入力の間はエラーを表示しますが、保存はできます。"
+    },
+    {
+      "key": "required_number", "type": "number", "required": true, "min": 1, "max": 10, "default": 5,
+      "label": "必須（初期値あり）", "description": "初期値が入るため、最初からエラーにはなりません。"
+    },
+    {
+      "key": "category_value", "type": "text",
+      "label": "カテゴリの切り替えによる value", "description": "「最初はオフのカテゴリ」にチェックを付けると「表示された」になります。"
+    },
+    {
+      "key": "long_label", "type": "text",
+      "label": "長い表示名の折り返しを確認するための、とても長い名前を付けたカテゴリのない設定", "description": "表示名が入力欄に重ならず、折り返して表示されます。"
+    },
+    { "key": "key_only", "type": "text" }
+  ]
+}
