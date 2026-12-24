@@ -44,19 +44,31 @@ namespace ConfigCraft
             _ruleSet = ruleSet;
             _dialogs = dialogs;
             InitializeComponent();
-            CreateNewFile();
+            ShowNewFile();
         }
 
-        /// <summary>すべての設定が初期値の、新しい設定ファイルを表示します。</summary>
+        /// <summary>
+        /// すべての設定が初期値の、新しい設定ファイルを表示します。
+        /// 未保存の変更があれば、先に保存するかどうかを尋ねます。
+        /// </summary>
         public void CreateNewFile()
         {
-            ShowDocument(new ConfigDocument());
-            SetFilePath(null);
+            if (ConfirmLosingChanges())
+            {
+                ShowNewFile();
+            }
         }
 
-        /// <summary>ファイルを選んで開きます。開けない場合は理由を表示し、編集中の内容を残します。</summary>
+        /// <summary>
+        /// ファイルを選んで開きます。開けない場合は理由を表示し、編集中の内容を残します。
+        /// 未保存の変更があれば、先に保存するかどうかを尋ねます。
+        /// </summary>
         public void OpenFile()
         {
+            if (!ConfirmLosingChanges())
+            {
+                return;
+            }
             string path = _dialogs.SelectFileToOpen(this);
             if (path == null)
             {
@@ -99,10 +111,49 @@ namespace ConfigCraft
             return path != null && SaveTo(path);
         }
 
+        /// <summary>
+        /// 未保存の変更があれば、閉じる前に保存するかどうかを尋ねます。Windows の終了で閉じる場合も同じです。
+        /// </summary>
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            base.OnFormClosing(e);
+            if (!e.Cancel && !ConfirmLosingChanges())
+            {
+                e.Cancel = true;
+            }
+        }
+
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
             SelectFirstInput();
+        }
+
+        private void ShowNewFile()
+        {
+            ShowDocument(new ConfigDocument());
+            SetFilePath(null);
+        }
+
+        /// <summary>未保存の変更があれば、保存するかどうかを尋ね、選ばれたら保存します。</summary>
+        /// <returns>元の操作を続けてよければ true。取り消されたか、保存できなければ false。</returns>
+        private bool ConfirmLosingChanges()
+        {
+            // 入力途中の内容も、変更として扱う。
+            _inputGroup.CommitPendingInputs();
+            if (!_inputGroup.IsModified)
+            {
+                return true;
+            }
+            switch (_dialogs.ConfirmSave(this, GetFileName()))
+            {
+                case DialogResult.Yes:
+                    return SaveFile();
+                case DialogResult.No:
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         private void SelectFirstInput()
@@ -122,6 +173,7 @@ namespace ConfigCraft
                 _dialogs.ShowError(this, ex.Message);
                 return false;
             }
+            _inputGroup.MarkAsSaved();
             SetFilePath(path);
             return true;
         }
@@ -162,7 +214,22 @@ namespace ConfigCraft
         private void SetFilePath(string path)
         {
             _filePath = path;
-            Text = (path == null ? "無題" : Path.GetFileName(path)) + " - ConfigCraft";
+            UpdateTitle();
+        }
+
+        private void UpdateTitle()
+        {
+            Text = GetFileName() + (_inputGroup.IsModified ? "*" : string.Empty) + " - ConfigCraft";
+        }
+
+        private string GetFileName()
+        {
+            return _filePath == null ? "無題" : Path.GetFileName(_filePath);
+        }
+
+        private void OnPreviewOutdated(object sender, EventArgs e)
+        {
+            UpdateTitle();
         }
 
         private void OnNewMenuItemClick(object sender, EventArgs e)
@@ -199,7 +266,12 @@ namespace ConfigCraft
             // 作成に失敗した時に、表示中の内容を失わないように先に作成する。
             var inputGroup = new SettingInputGroup(_ruleSet, document);
             SettingInputGroup previous = _inputGroup;
+            if (previous != null)
+            {
+                previous.PreviewOutdated -= OnPreviewOutdated;
+            }
             _inputGroup = inputGroup;
+            _inputGroup.PreviewOutdated += OnPreviewOutdated;
             _previewTextBox.Source = inputGroup;
             _settingTreePanel.Source = inputGroup;
             if (previous != null)

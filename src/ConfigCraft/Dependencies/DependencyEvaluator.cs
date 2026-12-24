@@ -20,6 +20,9 @@ namespace ConfigCraft.Dependencies
         private Dictionary<string, bool> _enabled;
         private HashSet<DependencyRule> _satisfied;
 
+        // 作成した時か、最後に保存した時に、保存の対象だった設定の値。
+        private Dictionary<string, string> _savedValues;
+
         /// <summary>
         /// 設定ファイルの値で作成します。ファイルにない設定は初期値にします。
         /// この時点で条件を満たしていても、値の自動設定は行いません。
@@ -52,12 +55,43 @@ namespace ConfigCraft.Dependencies
                     ? c.IsCheckedInitially
                     : c.SettingKeys.Any(existingKeys.Contains));
             Evaluate();
+            MarkAsSaved();
         }
 
         /// <summary>保存できるかどうか。選択肢や範囲から外れた値などがあると保存できません。</summary>
         public bool CanSave
         {
             get { return !_definitions.Items.Any(d => GetState(d.Key).PreventsSaving); }
+        }
+
+        /// <summary>
+        /// 作成した時か、最後に <see cref="MarkAsSaved"/> を呼び出した時から、保存する内容が変わったかどうか。
+        /// 元に戻せば false に戻ります。保存できない値がある間も判定できます。
+        /// </summary>
+        /// <remarks>
+        /// 無効な設定が保持している値は保存しないため、変わっても変更と見なしません。
+        /// ファイルにない設定を初期値で補うことも、作成した時の状態と比べるため、変更には含まれません。
+        /// </remarks>
+        public bool IsModified
+        {
+            get
+            {
+                return _definitions.Items.Any(d =>
+                {
+                    string savedValue;
+                    bool wasEnabled = _savedValues.TryGetValue(d.Key, out savedValue);
+                    return IsEnabled(d.Key) != wasEnabled
+                        || (wasEnabled && !d.AreSameValues(_values[d.Key], savedValue));
+                });
+            }
+        }
+
+        /// <summary>現在の内容を保存したものとして、以後の変更を判定する基準にします。</summary>
+        public void MarkAsSaved()
+        {
+            _savedValues = _definitions.Items
+                .Where(d => IsEnabled(d.Key))
+                .ToDictionary(d => d.Key, d => _values[d.Key]);
         }
 
         /// <summary>値を返します。無効な設定でも、保持している値を返します。</summary>
