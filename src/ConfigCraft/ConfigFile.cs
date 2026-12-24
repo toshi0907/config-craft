@@ -1,0 +1,83 @@
+﻿using System;
+using System.IO;
+using System.Text;
+using ConfigCraft.Config;
+
+namespace ConfigCraft
+{
+    /// <summary>
+    /// 設定ファイルを読み書きします。失敗した理由は、そのまま画面に表示できる形で通知します。
+    /// </summary>
+    public static class ConfigFile
+    {
+        /// <exception cref="ConfigFileException">ファイルを読み込めないか、形式の誤った行があります。</exception>
+        public static ConfigDocument Load(string path)
+        {
+            try
+            {
+                return ConfigDocument.Load(path);
+            }
+            catch (Exception ex)
+            {
+                string reason = GetReason(ex);
+                if (reason == null)
+                {
+                    throw;
+                }
+                throw CreateException(path, "開けません。", reason, ex);
+            }
+        }
+
+        /// <exception cref="ConfigFileException">ファイルに書き込めません。</exception>
+        public static void Save(string path, ConfigDocument document)
+        {
+            if (document == null)
+            {
+                throw new ArgumentNullException("document");
+            }
+            try
+            {
+                document.Save(path);
+            }
+            catch (Exception ex)
+            {
+                string reason = GetReason(ex);
+                if (reason == null)
+                {
+                    throw;
+                }
+                throw CreateException(path, "保存できません。", reason, ex);
+            }
+        }
+
+        /// <summary>読み書きに失敗した理由を返します。想定していない例外なら null を返します。</summary>
+        private static string GetReason(Exception ex)
+        {
+            if (ex is FileNotFoundException)
+            {
+                return "ファイルがありません。";
+            }
+            if (ex is DecoderFallbackException)
+            {
+                return "文字コードが UTF-8 ではありません。UTF-8 で保存し直してください。";
+            }
+            if (ex is EncoderFallbackException)
+            {
+                return "UTF-8 で保存できない文字が含まれています。";
+            }
+            if (ex is ConfigFormatException || ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return ex.Message;
+            }
+            return null;
+        }
+
+        private static ConfigFileException CreateException(
+            string path, string failure, string reason, Exception innerException)
+        {
+            string message = string.Format(
+                "「{0}」を{1}{2}{2}{3}", Path.GetFileName(path), failure, Environment.NewLine, reason);
+            return new ConfigFileException(message, innerException);
+        }
+    }
+}

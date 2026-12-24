@@ -125,6 +125,16 @@ namespace ConfigCraft.Controls
             return _evaluator.GetState(key).Error;
         }
 
+        /// <summary>入力途中で、まだ値に反映していない内容があれば確定し、依存関係を反映します。</summary>
+        public void CommitPendingInputs()
+        {
+            foreach (SettingInput input in Inputs)
+            {
+                // Value を読むと、入力途中の内容が確定する。
+                string committed = input.Value;
+            }
+        }
+
         /// <summary>現在の値で保存する内容を作成します。無効な設定と、非表示の設定は含めません。</summary>
         /// <exception cref="InvalidOperationException">保存できない値があります。</exception>
         public ConfigDocument CreateDocument()
@@ -331,15 +341,6 @@ namespace ConfigCraft.Controls
                 // 評価は変更前に戻っているので、次に評価し直せるまでは保存できないものとして扱う。
                 KeepFirstError(e);
                 throw;
-            }
-        }
-
-        private void CommitPendingInputs()
-        {
-            foreach (SettingInput input in Inputs)
-            {
-                // Value を読むと、入力途中の内容が確定する。
-                string committed = input.Value;
             }
         }
 

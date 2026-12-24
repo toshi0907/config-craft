@@ -43,6 +43,7 @@
   <ItemGroup>
     <Compile Include="CategoryTests.cs" />
     <Compile Include="ConfigDocumentTests.cs" />
+    <Compile Include="ConfigFileTests.cs" />
     <Compile Include="DefinitionFilesTests.cs" />
     <Compile Include="DependencyEvaluatorTests.cs" />
     <Compile Include="DependencyFileTests.cs" />
