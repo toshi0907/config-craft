@@ -3,7 +3,11 @@
     { "name": "種類と入力の制限" },
     { "name": "依存関係", "checked": true },
     { "name": "最初はオフのカテゴリ", "checked": false },
-    { "name": "設定のないカテゴリ" }
+    { "name": "設定のないカテゴリ" },
+    { "name": "上位カテゴリ" },
+    { "name": "下位カテゴリA", "parent": "上位カテゴリ" },
+    { "name": "Aの下位カテゴリ", "parent": "下位カテゴリA" },
+    { "name": "下位カテゴリB", "parent": "上位カテゴリ" }
   ],
   "settings": [
     {
@@ -129,6 +133,23 @@
     {
       "key": "hidden_flag", "type": "flag", "category": "最初はオフのカテゴリ", "default": 1,
       "label": "非表示の間は値が空になる条件", "description": "カテゴリのチェックを付けると条件を満たし、「カテゴリの切り替えによる value」の値を設定します。"
+    },
+
+    {
+      "key": "tree_top", "type": "text", "category": "上位カテゴリ",
+      "label": "上位カテゴリの設定", "description": "「上位カテゴリ」のチェックを外すと、下位のカテゴリと一緒に消えます。"
+    },
+    {
+      "key": "tree_a", "type": "text", "category": "下位カテゴリA",
+      "label": "下位カテゴリAの設定", "description": "「下位カテゴリA」か「上位カテゴリ」のチェックを外すと消えます。"
+    },
+    {
+      "key": "tree_a_child", "type": "text", "category": "Aの下位カテゴリ",
+      "label": "Aの下位カテゴリの設定", "description": "「Aの下位カテゴリ」か、その上位のどれかのチェックを外すと消えます。"
+    },
+    {
+      "key": "tree_b", "type": "text", "category": "下位カテゴリB",
+      "label": "下位カテゴリBの設定", "description": "「下位カテゴリA」のチェックを外しても消えません。"
     },
 
     {

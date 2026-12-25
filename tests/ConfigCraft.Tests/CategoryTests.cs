@@ -218,6 +218,112 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 上位のチェックを外すと下位のカテゴリと設定をすべて非表示にして保存しない()
+        {
+            CreateTree("");
+            AssertVisibleCategories("親", "子1", "孫", "子2");
+            AssertVisible("p", "c1", "g", "c2", "name");
+
+            Category("親").Checked = false;
+
+            AssertVisibleCategories("親");
+            AssertVisible("name");
+            AssertSavedKeys("name");
+        }
+
+        [TestMethod]
+        public void 上位のチェックを戻すと下位は元のチェックに戻る()
+        {
+            CreateTree("");
+            Category("子1").Checked = false;
+            AssertVisibleCategories("親", "子1", "子2");
+            AssertVisible("p", "c2", "name");
+
+            Category("親").Checked = false;
+            Assert.IsFalse(Category("子1").Checked);
+            Assert.IsTrue(Category("孫").Checked);
+            Assert.IsTrue(Category("子2").Checked);
+
+            Category("親").Checked = true;
+            AssertVisibleCategories("親", "子1", "子2");
+            AssertVisible("p", "c2", "name");
+            Assert.IsFalse(Category("子1").Checked);
+
+            Category("子1").Checked = true;
+            AssertVisibleCategories("親", "子1", "孫", "子2");
+            AssertVisible("p", "c1", "g", "c2", "name");
+        }
+
+        [TestMethod]
+        public void 上位が無効な間は下位の設定の値を検査せず条件の中で空として扱う()
+        {
+            CreateTree("g=99,\nname=n,", @"{""target"":""name"",""disable"":true,""when"":{""key"":""g"",""equals"":99}}");
+            Assert.IsFalse(_group.CanSave);
+            Assert.IsFalse(_group.Find("name").Control.Enabled);
+
+            Category("親").Checked = false;
+            Assert.IsTrue(_group.CanSave);
+            Assert.IsTrue(_group.Find("name").Control.Enabled);
+
+            Category("親").Checked = true;
+            Assert.AreEqual("99", _group.Find("g").Value);
+            Assert.IsFalse(_group.CanSave);
+        }
+
+        [TestMethod]
+        public void 上位の表示の切り替えで条件を満たすと値を自動設定する()
+        {
+            CreateTree("g=1,\nname=n,", @"{""target"":""name"",""value"":""auto"",""when"":{""key"":""g"",""equals"":1}}");
+
+            Category("親").Checked = false;
+            Assert.AreEqual("n", _group.Find("name").Value);
+
+            Category("親").Checked = true;
+            Assert.AreEqual("auto", _group.Find("name").Value);
+        }
+
+        [TestMethod]
+        public void 下位の設定がファイルにあれば上位のカテゴリもすべてオンにする()
+        {
+            CreateTree("g=1,");
+
+            Assert.IsTrue(Category("親").Checked);
+            Assert.IsTrue(Category("子1").Checked);
+            Assert.IsTrue(Category("孫").Checked);
+            Assert.IsFalse(Category("子2").Checked);
+            AssertVisible("p", "c1", "g", "name");
+        }
+
+        [TestMethod]
+        public void 上位の設定だけがファイルにあれば下位のカテゴリはオフにする()
+        {
+            CreateTree("p=1,");
+
+            AssertVisibleCategories("親", "子1", "子2");
+            AssertVisible("p", "name");
+        }
+
+        [TestMethod]
+        public void 設定のない上位のカテゴリは初期状態がオフでも下位の設定がファイルにあればオンにする()
+        {
+            var categories = new[]
+            {
+                new CategoryDefinition("親", new string[0], false),
+                new CategoryDefinition("子", new[] { "k" }, true, "親")
+            };
+            var definitions = new SettingDefinitions(new[] { new TextDefinition("k"), new TextDefinition("n") }, categories);
+            _group = new SettingInputGroup(
+                new DependencyRuleSet(definitions, new DependencyRule[0]), ConfigDocument.Parse("k=1,"));
+            AssertVisible("k", "n");
+            _group.Dispose();
+
+            _group = new SettingInputGroup(
+                new DependencyRuleSet(definitions, new DependencyRule[0]), ConfigDocument.Parse("n=1,"));
+            AssertVisibleCategories("親");
+            AssertVisible("n");
+        }
+
+        [TestMethod]
         public void 定義のないカテゴリは指定できない()
         {
             Create("", "");
@@ -249,6 +355,35 @@ namespace ConfigCraft.Tests
         private void AssertSavedKeys(params string[] keys)
         {
             CollectionAssert.AreEqual(keys, _group.CreateDocument().Entries.Select(e => e.Key).ToArray());
+        }
+
+        private void AssertVisibleCategories(params string[] names)
+        {
+            CollectionAssert.AreEqual(
+                names, _group.CategoryCheckBoxes.Where(c => c.Visible).Select(c => c.Name).ToArray());
+        }
+
+        private void CreateTree(string config, string dependencies = "")
+        {
+            var definitions = new SettingDefinitions(
+                new SettingDefinition[]
+                {
+                    new TextDefinition("p"),
+                    new TextDefinition("c1"),
+                    new NumberDefinition("g", 0, 10),
+                    new TextDefinition("c2"),
+                    new TextDefinition("name")
+                },
+                new[]
+                {
+                    new CategoryDefinition("親", new[] { "p" }),
+                    new CategoryDefinition("子1", new[] { "c1" }, true, "親"),
+                    new CategoryDefinition("孫", new[] { "g" }, true, "子1"),
+                    new CategoryDefinition("子2", new[] { "c2" }, true, "親")
+                });
+            _group = new SettingInputGroup(
+                DependencyFile.Parse(@"{""dependencies"":[" + dependencies + "]}", definitions),
+                ConfigDocument.Parse(config));
         }
 
         private void Create(string config, string dependencies)

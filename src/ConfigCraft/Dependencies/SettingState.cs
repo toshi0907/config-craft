@@ -26,7 +26,7 @@ namespace ConfigCraft.Dependencies
             }
         }
 
-        /// <summary>表示するかどうか。カテゴリのチェックが外れている設定は表示しません。</summary>
+        /// <summary>表示するかどうか。属するカテゴリか、その上位のカテゴリのチェックが外れている設定は表示しません。</summary>
         public bool IsVisible { get; private set; }
 
         /// <summary>有効かどうか。無効な設定は操作できず、保存もされません。表示しない設定は常に無効です。</summary>

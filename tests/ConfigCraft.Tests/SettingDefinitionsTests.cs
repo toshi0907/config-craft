@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -124,6 +125,40 @@ namespace ConfigCraft.Tests
             AssertDefinitionError(@"{""settings"":[],""categories"":[{""name"":""a"",""checked"":1}]}");
             AssertDefinitionError(@"{""settings"":[],""categories"":[{""name"":""a"",""none"":1}]}");
             AssertDefinitionError(@"{""settings"":[],""categories"":[{""name"":""a""},{""name"":""a""}]}");
+        }
+
+        [TestMethod]
+        public void カテゴリの階層を読み込める()
+        {
+            // 上位カテゴリは、下位より後に書いてもよい。
+            var definitions = SettingDefinitions.Parse(@"{
+                ""categories"": [
+                    { ""name"": ""孫"", ""parent"": "" 子1 "" },
+                    { ""name"": ""子2"", ""parent"": ""親"", ""checked"": false },
+                    { ""name"": ""親"" },
+                    { ""name"": ""子1"", ""parent"": ""親"" },
+                    { ""name"": ""別"" }
+                ],
+                ""settings"": [{ ""key"": ""k"", ""type"": ""flag"", ""category"": ""孫"" }] }");
+
+            Assert.AreEqual("子1", definitions.Categories[0].ParentName);
+            Assert.IsNull(definitions.Categories[2].ParentName);
+            Assert.IsFalse(definitions.Categories[1].IsCheckedInitially);
+            Assert.AreEqual("親,別", JoinNames(definitions.GetChildCategories(null)));
+            Assert.AreEqual("子2,子1", JoinNames(definitions.GetChildCategories(definitions.Categories[2])));
+            Assert.AreEqual("", JoinNames(definitions.GetChildCategories(definitions.Categories[0])));
+            Assert.AreEqual("孫,子1,親", JoinNames(definitions.GetSelfAndAncestors(definitions.FindCategory("k"))));
+        }
+
+        [TestMethod]
+        public void 誤ったカテゴリの階層を拒否する()
+        {
+            AssertDefinitionError(@"{""settings"":[],""categories"":[{""name"":""a"",""parent"":""none""}]}");
+            AssertDefinitionError(@"{""settings"":[],""categories"":[{""name"":""a"",""parent"":"" ""}]}");
+            AssertDefinitionError(@"{""settings"":[],""categories"":[{""name"":""a"",""parent"":null}]}");
+            AssertDefinitionError(@"{""settings"":[],""categories"":[{""name"":""a"",""parent"":""a""}]}");
+            AssertDefinitionError(@"{""settings"":[],""categories"":[
+                {""name"":""c"",""parent"":""a""},{""name"":""a"",""parent"":""b""},{""name"":""b"",""parent"":""a""}]}");
         }
 
         [TestMethod]
@@ -317,6 +352,11 @@ namespace ConfigCraft.Tests
             AssertItemError(@"""key"":""k"",""type"":""text"",""required"":1");
             AssertItemError(@"""key"":""k"",""type"":""text"",""required"":""true""");
             AssertItemError(@"""key"":""k"",""type"":""text"",""required"":null");
+        }
+
+        private static string JoinNames(IEnumerable<CategoryDefinition> categories)
+        {
+            return string.Join(",", categories.Select(c => c.Name));
         }
 
         private static void AssertCategoryError(SettingDefinition[] items, params CategoryDefinition[] categories)

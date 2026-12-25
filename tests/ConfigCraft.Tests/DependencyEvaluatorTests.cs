@@ -445,6 +445,29 @@ namespace ConfigCraft.Tests
             }));
         }
 
+        [TestMethod]
+        public void 階層がとても深くても扱える()
+        {
+            const int Depth = 2000;
+            // 下位から順に書いても扱えることも確かめる。
+            CategoryDefinition[] categories = Enumerable.Range(0, Depth).Reverse()
+                .Select(i => new CategoryDefinition(
+                    "c" + i, i == Depth - 1 ? new[] { "k" } : new string[0], true, i == 0 ? null : "c" + (i - 1)))
+                .ToArray();
+            var definitions = new SettingDefinitions(new[] { new TextDefinition("k") }, categories);
+            var evaluator = new DependencyEvaluator(
+                new DependencyRuleSet(definitions, new DependencyRule[0]), ConfigDocument.Parse("k=1,"));
+            Assert.IsTrue(evaluator.GetState("k").IsVisible);
+
+            evaluator.SetCategoryChecked("c0", false);
+
+            Assert.IsFalse(evaluator.GetState("k").IsVisible);
+            Assert.IsTrue(evaluator.IsCategoryVisible("c0"));
+            Assert.IsFalse(evaluator.IsCategoryVisible("c1"));
+            Assert.IsFalse(evaluator.IsCategoryVisible("c" + (Depth - 1)));
+            Assert.AreEqual(0, evaluator.CreateDocument().Entries.Count());
+        }
+
         private static DependencyEvaluator Create(string values, params DependencyRule[] rules)
         {
             return new DependencyEvaluator(
