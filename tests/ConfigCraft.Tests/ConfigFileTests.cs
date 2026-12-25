@@ -81,6 +81,21 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void パスの長さが上限に近くても保存できる()
+        {
+            // 一時ファイルに分かりやすい名前を付けると、保存先より長くなって上限を超える長さ。
+            string folder = Path.Combine(_folder, new string('a', 237 - _folder.Length - 1));
+            Directory.CreateDirectory(folder);
+            string path = Path.Combine(folder, "a.txt");
+
+            ConfigFile.Save(path, ConfigDocument.Parse("a=1,"));
+            ConfigFile.Save(path, ConfigDocument.Parse("a=2,"));
+
+            Assert.AreEqual("a=2,\r\n", ConfigFile.Load(path).ToText());
+            Assert.AreEqual(1, Directory.GetFiles(folder).Length);
+        }
+
+        [TestMethod]
         public void UTF8で表せない文字があればファイルを変更しない()
         {
             File.WriteAllText(_path, "a=0,");

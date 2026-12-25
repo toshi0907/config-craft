@@ -206,6 +206,11 @@ namespace ConfigCraft.Tests
             const string longNumber = "1.00000000000000000000000000001";
 
             StringAssert.Contains(AssertError(string.Format(item, "0", longNumber)), "2行目の数値は桁数が多すぎます。");
+            foreach (string newLine in new[] { "\n", "\r\n", "\r" })
+            {
+                StringAssert.Contains(
+                    AssertError("{" + newLine + "\"dependencies\":" + newLine + longNumber + "}"), "3行目の数値は");
+            }
             // 文字列の中の数字は対象にしない。
             DependencyFile.Parse(string.Format(item, @"""\""" + longNumber + @"""", "-1.50"), Definitions);
         }

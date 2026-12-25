@@ -224,7 +224,10 @@ namespace ConfigCraft.Definitions
 
         private static int GetLineNumber(string json, int index)
         {
-            return json.Take(index).Count(c => c == '\n') + 1;
+            // 改行は LF、CRLF、CR のどれでもよい。CRLF は LF の方だけを数える。
+            return json.Take(index)
+                .Where((c, i) => c == '\n' || (c == '\r' && (i + 1 == json.Length || json[i + 1] != '\n')))
+                .Count() + 1;
         }
 
         // JavaScriptSerializer は桁数の多すぎる小数を黙って丸めるため、元の文字列で確かめる。

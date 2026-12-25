@@ -42,7 +42,10 @@ namespace ConfigCraft
         public ReadOnlyCollection<string> RemovedDependencies { get; private set; }
 
         /// <summary>設定定義ファイルを保存し、変更があれば依存関係ファイルも保存します。</summary>
-        /// <exception cref="DefinitionFileException">保存できません。どちらのファイルも元の内容のままです。</exception>
+        /// <exception cref="DefinitionFileException">
+        /// 保存できません。どちらのファイルも元の内容のままです。
+        /// 依存関係ファイルを保存できず、設定定義ファイルも元に戻せなかった場合は、両方の理由を Message に含みます。
+        /// </exception>
         public void Save()
         {
             string settingsPath = Path.Combine(_folder, DefinitionFiles.SettingsFileName);
@@ -63,20 +66,27 @@ namespace ConfigCraft
                 Write(DefinitionFiles.DependenciesFileName, () => Utf8File.WriteAllText(
                     Path.Combine(_folder, DefinitionFiles.DependenciesFileName), _dependenciesJson));
             }
-            catch (DefinitionFileException)
+            catch (DefinitionFileException ex)
             {
                 // 片方だけを変えると次に起動できなくなるため、元に戻す。
-                Write(DefinitionFiles.SettingsFileName, () =>
+                try
                 {
-                    if (original == null)
+                    Write(DefinitionFiles.SettingsFileName, () =>
                     {
-                        File.Delete(settingsPath);
-                    }
-                    else
-                    {
-                        File.WriteAllBytes(settingsPath, original);
-                    }
-                });
+                        if (original == null)
+                        {
+                            File.Delete(settingsPath);
+                        }
+                        else
+                        {
+                            Utf8File.WriteAllBytes(settingsPath, original);
+                        }
+                    });
+                }
+                catch (DefinitionFileException restoreError)
+                {
+                    throw DefinitionFileException.CreateForRestoring(ex, restoreError);
+                }
                 throw;
             }
         }
