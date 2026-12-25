@@ -58,7 +58,7 @@ namespace ConfigCraft.Config
                     // 保存しようとした内容が残っているかもしれないため、利用者が削除できるように知らせる。
                     throw new IOException(
                         string.Format(
-                            "書きかけのファイル「{0}」が同じフォルダーに残っている可能性があります。残っていれば削除してください。{1}{2}",
+                            "書きかけのファイル「{0}」が同じフォルダーに残っている可能性があります。内容を確かめ、いらなければ削除してください。{1}{2}",
                             Path.GetFileName(temporaryPath), Environment.NewLine, ex.Message),
                         ex);
                 }
