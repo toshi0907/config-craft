@@ -1,0 +1,15 @@
+# settings.json に定義がない設定を含むサンプルです。開くと、登録する画面を表示します。
+key_only=定義のある設定,
+
+# 種類の推測
+new_flag=1,
+new_number=-20,
+new_decimal=1.50,
+new_text=文字,
+new_zip_code=0123456,
+new_empty=,
+
+# まとめて変える操作の確認用
+new_level_1=0,
+new_level_2=1,
+new_level_3=2,

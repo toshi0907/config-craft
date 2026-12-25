@@ -636,12 +636,156 @@ namespace ConfigCraft.Tests
             CollectionAssert.AreEqual(new[] { "a", "b" }, ((ChoiceDefinition)definitions.Find("name")).Options.ToArray());
         }
 
+        [TestMethod]
+        public void 定義にない設定が100件あってもまとめて登録できる()
+        {
+            WriteSettings();
+            string text = "# 説明\r\nname=b,\r\n"
+                + string.Concat(Enumerable.Range(1, 100).Select(i => string.Format("k{0}={1},\r\n", i, i % 3)));
+            _dialogs.Register = form =>
+            {
+                form.Show();
+                ListView list = GetInput<ListView>(form, "_listView");
+                Assert.AreEqual(100, list.CheckedItems.Count);
+                GetInput<Button>(form, "_selectAllButton").PerformClick();
+                Assert.AreEqual(100, list.SelectedItems.Count);
+                // 0 と 1 は flag、2 は number と推測するため、共通の種類はない。
+                Assert.AreEqual(-1, GetInput<ComboBox>(form, "_typeComboBox").SelectedIndex);
+                GetInput<ComboBox>(form, "_typeComboBox").SelectedIndex = (int)SettingType.Number;
+                GetInput<ComboBox>(form, "_categoryComboBox").SelectedIndex = 2;
+                Assert.IsTrue(form.Register());
+            };
+
+            Open("app.txt", text);
+
+            SettingDefinitions definitions = SettingDefinitions.Parse(Read("settings.json"));
+            Assert.AreEqual(103, definitions.Items.Count);
+            Assert.AreEqual(100, definitions.Items.Skip(3).Count(
+                d => d is NumberDefinition && definitions.FindCategory(d.Key).Name == "詳細"));
+            Assert.AreEqual("1", _tree.Source.Find("k100").Value);
+            // 登録しただけでは、開いたファイルは変更ありにならない。
+            Assert.AreEqual("app.txt - ConfigCraft", _form.Text);
+            StringAssert.StartsWith(_preview.Text, text);
+
+            // 登録した設定は、もう表示しない。
+            _dialogs.Register = null;
+            Open("app.txt", text);
+            Assert.AreEqual(1, _dialogs.RegistrationCount);
+        }
+
+        [TestMethod]
+        public void 登録しない設定はファイルに残して次に開いた時に表示する()
+        {
+            WriteSettings();
+            string text = "a=1,\r\nb=2,\r\nc=x,\r\nname=n,\r\n";
+            _dialogs.Register = form =>
+            {
+                form.Show();
+                SelectRows(form, "a", "c");
+                CheckBox register = GetInput<CheckBox>(form, "_registerCheckBox");
+                Assert.AreEqual(CheckState.Checked, register.CheckState);
+                register.CheckState = CheckState.Unchecked;
+                CollectionAssert.AreEqual(new[] { "b" }, GetCheckedKeys(form));
+                SelectRows(form, "a", "b");
+                Assert.AreEqual(CheckState.Indeterminate, register.CheckState);
+                Assert.IsTrue(form.Register());
+            };
+            Open("app.txt", text);
+            Assert.IsNotNull(_tree.Source.Find("b"));
+            Assert.IsNull(_tree.Source.Find("a"));
+            AssertEditing("app.txt", text);
+
+            string settings = Read("settings.json");
+            _dialogs.Register = form =>
+            {
+                CollectionAssert.AreEqual(new[] { "a", "c" }, GetCheckedKeys(form));
+                form.Close();
+            };
+            Open("app.txt", text);
+            Assert.AreEqual(2, _dialogs.RegistrationCount);
+            Assert.AreEqual(settings, Read("settings.json"));
+            AssertEditing("app.txt", text);
+        }
+
+        [TestMethod]
+        public void 混在したチェックをまとめて外せる()
+        {
+            WriteSettings();
+            _dialogs.Register = form =>
+            {
+                form.Show();
+                ListView list = GetInput<ListView>(form, "_listView");
+                list.Items[0].Checked = false;
+                SelectRows(form, "a", "b");
+                CheckBox register = GetInput<CheckBox>(form, "_registerCheckBox");
+                Assert.AreEqual(CheckState.Indeterminate, register.CheckState);
+                register.CheckState = CheckState.Unchecked;
+                Assert.AreEqual(0, list.CheckedItems.Count);
+                Assert.IsFalse(GetInput<Button>(form, "_registerButton").Enabled);
+                Assert.IsFalse(form.Register());
+                register.CheckState = CheckState.Checked;
+                Assert.AreEqual(2, list.CheckedItems.Count);
+                Assert.IsTrue(GetInput<Button>(form, "_registerButton").Enabled);
+            };
+            Open("app.txt", "a=1,\r\nb=2,\r\n");
+            Assert.IsNull(_tree.Source.Find("a"));
+        }
+
+        [TestMethod]
+        public void 種類に合わない値があれば理由を表示して何も登録しない()
+        {
+            WriteSettings();
+            string settings = Read("settings.json");
+            _dialogs.Register = form =>
+            {
+                form.Show();
+                GetInput<Button>(form, "_selectAllButton").PerformClick();
+                GetInput<ComboBox>(form, "_typeComboBox").SelectedIndex = (int)SettingType.Flag;
+                Assert.IsFalse(form.Register());
+                StringAssert.Contains(_dialogs.Errors.Single(), "k2: ");
+                StringAssert.Contains(_dialogs.Errors.Single(), "ほか 2 件");
+                Assert.AreEqual(settings, Read("settings.json"));
+
+                // 合わない行を選ぶため、続けて直せる。
+                Assert.AreEqual(12, GetInput<ListView>(form, "_listView").SelectedItems.Count);
+                GetInput<ComboBox>(form, "_typeComboBox").SelectedIndex = (int)SettingType.Text;
+                Assert.IsTrue(form.Register());
+            };
+            Open("app.txt", "k1=1,\r\n"
+                + string.Concat(Enumerable.Range(2, 12).Select(i => string.Format("k{0}={0},\r\n", i))));
+            Assert.IsTrue(_tree.Source.Find("k1").Definition is FlagDefinition);
+            Assert.IsTrue(_tree.Source.Find("k13").Definition is TextDefinition);
+        }
+
+        [TestMethod]
+        public void 設定定義ファイルを読み込めなければ理由を表示してファイルは開く()
+        {
+            Open("app.txt", "a=1,\r\nname=b,\r\n");
+            StringAssert.Contains(_dialogs.Errors.Single(), "「settings.json」を読み込めません。");
+            Assert.AreEqual(0, _dialogs.RegistrationCount);
+            AssertEditing("app.txt", "a=1,\r\nname=b,\r\n");
+        }
+
+        private static void SelectRows(RegistrationForm form, params string[] keys)
+        {
+            foreach (ListViewItem row in GetInput<ListView>(form, "_listView").Items)
+            {
+                row.Selected = keys.Contains(row.Text);
+            }
+        }
+
+        private static string[] GetCheckedKeys(RegistrationForm form)
+        {
+            return GetInput<ListView>(form, "_listView").Items.Cast<ListViewItem>()
+                .Where(r => r.Checked).Select(r => r.Text).ToArray();
+        }
+
         private void WriteSettings()
         {
             File.WriteAllText(GetPath("settings.json"), _tree.Source.Definitions.ToJson());
         }
 
-        private static T GetInput<T>(SettingsEditorForm editor, string name) where T : Control
+        private static T GetInput<T>(Form editor, string name) where T : Control
         {
             // ウィンドウを作成していないと、選択の変化などが通知されない。
             T input = GetDescendants(editor).OfType<T>().Single(c => c.Name == name);
@@ -743,6 +887,11 @@ namespace ConfigCraft.Tests
             /// <summary>設定定義ファイルを編集する画面を表示した時に行う操作。</summary>
             public Action<SettingsEditorForm> EditSettings { get; set; }
 
+            /// <summary>設定定義ファイルにない設定を登録する画面を表示した時に行う操作。</summary>
+            public Action<RegistrationForm> Register { get; set; }
+
+            public int RegistrationCount { get; private set; }
+
             /// <summary>操作を続けてよいかどうかの確認に答えたことにする結果。</summary>
             public bool IsConfirmed { get; set; }
 
@@ -782,6 +931,12 @@ namespace ConfigCraft.Tests
             public void ShowSettingsEditor(IWin32Window owner, SettingsEditorForm editor)
             {
                 EditSettings(editor);
+            }
+
+            public void ShowRegistration(IWin32Window owner, RegistrationForm form)
+            {
+                RegistrationCount++;
+                Register(form);
             }
 
             public void ShowError(IWin32Window owner, string message)

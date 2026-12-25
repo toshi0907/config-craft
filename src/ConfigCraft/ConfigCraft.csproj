@@ -39,6 +39,7 @@
     <Reference Include="System.Windows.Forms" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="CategoryChoice.cs" />
     <Compile Include="Config\ConfigDocument.cs" />
     <Compile Include="Config\ConfigFormatException.cs" />
     <Compile Include="Config\ConfigLine.cs" />
@@ -71,6 +72,8 @@
     <Compile Include="Definitions\SettingDefinitionException.cs" />
     <Compile Include="Definitions\SettingDefinitions.cs" />
     <Compile Include="Definitions\SettingDraft.cs" />
+    <Compile Include="Definitions\UnregisteredSetting.cs" />
+    <Compile Include="Definitions\UnregisteredSettings.cs" />
     <Compile Include="Dependencies\DependencyCondition.cs" />
     <Compile Include="Dependencies\DependencyEvaluator.cs" />
     <Compile Include="Dependencies\DependencyException.cs" />
@@ -89,6 +92,12 @@
     </Compile>
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="RegistrationForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="RegistrationForm.Designer.cs">
+      <DependentUpon>RegistrationForm.cs</DependentUpon>
+    </Compile>
     <Compile Include="SaveConfirmationForm.cs">
       <SubType>Form</SubType>
     </Compile>

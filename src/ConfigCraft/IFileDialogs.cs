@@ -28,6 +28,9 @@ namespace ConfigCraft
         /// <summary>設定定義ファイルを編集する画面を表示し、閉じるまで待ちます。</summary>
         void ShowSettingsEditor(IWin32Window owner, SettingsEditorForm editor);
 
+        /// <summary>設定定義ファイルにない設定を登録する画面を表示し、閉じるまで待ちます。</summary>
+        void ShowRegistration(IWin32Window owner, RegistrationForm form);
+
         /// <summary>操作に失敗した理由を表示します。</summary>
         void ShowError(IWin32Window owner, string message);
     }
