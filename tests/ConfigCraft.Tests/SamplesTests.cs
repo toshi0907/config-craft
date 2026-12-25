@@ -28,6 +28,31 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 設定の変更と削除を依存関係と照合できる()
+        {
+            SettingDefinitions before = DefinitionFiles.LoadSettings(Folder);
+
+            var draft = new DefinitionDraft(before);
+            draft.Remove(draft.Settings.Single(s => s.Key == "dep_mode"));
+            DefinitionUpdate update = DefinitionFiles.PrepareUpdate(
+                Folder, before, draft.CreateDefinitions(), draft.KeyChanges);
+            Assert.AreEqual(5, update.RemovedDependencies.Count);
+
+            draft = new DefinitionDraft(before);
+            draft.Settings.Single(s => s.Key == "dep_level").Type = SettingType.Text;
+            try
+            {
+                DefinitionFiles.PrepareUpdate(Folder, before, draft.CreateDefinitions(), draft.KeyChanges);
+            }
+            catch (DefinitionFileException ex)
+            {
+                StringAssert.Contains(ex.Message, "「dependencies.json」の内容と合いません。");
+                return;
+            }
+            Assert.Fail("例外が発生しませんでした。");
+        }
+
+        [TestMethod]
         public void すべての種類と指定できる項目を含む()
         {
             SettingDefinition[] items = _ruleSet.Definitions.Items.ToArray();

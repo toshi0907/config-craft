@@ -52,7 +52,7 @@ namespace ConfigCraft.Definitions
         public bool IsRequired { get; private set; }
 
         /// <summary>指定された初期値。なければ null。</summary>
-        protected string SpecifiedInitialValue { get; private set; }
+        public string SpecifiedInitialValue { get; private set; }
 
         /// <summary>初期値の指定がない時に使う、種類ごとの初期値。</summary>
         protected abstract string StandardInitialValue { get; }

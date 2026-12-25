@@ -38,7 +38,7 @@ namespace ConfigCraft.Tests
                     new CategoryDefinition("通信", new[] { "host" }),
                     new CategoryDefinition("詳細", new[] { "port" }, false)
                 });
-            _form = new MainForm(new DependencyRuleSet(definitions, new DependencyRule[0]), _dialogs);
+            _form = new MainForm(new DependencyRuleSet(definitions, new DependencyRule[0]), _folder, _dialogs);
             SplitContainer split = _form.Controls.OfType<SplitContainer>().Single();
             _tree = split.Panel1.Controls.OfType<SettingTreePanel>().Single();
             _preview = split.Panel2.Controls.OfType<PreviewTextBox>().Single();
@@ -212,7 +212,7 @@ namespace ConfigCraft.Tests
         {
             var definitions = new SettingDefinitions(
                 Enumerable.Range(1, 12).Select(i => new FlagDefinition("f" + i)), new CategoryDefinition[0]);
-            using (var form = new MainForm(new DependencyRuleSet(definitions, new DependencyRule[0]), _dialogs))
+            using (var form = new MainForm(new DependencyRuleSet(definitions, new DependencyRule[0]), _folder, _dialogs))
             {
                 _dialogs.PathToOpen = GetPath("app.txt");
                 File.WriteAllText(
@@ -269,7 +269,7 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void ファイルのメニューから操作できる()
         {
-            var file = (ToolStripMenuItem)_form.MainMenuStrip.Items.Cast<ToolStripItem>().Single();
+            var file = (ToolStripMenuItem)_form.MainMenuStrip.Items[0];
             ToolStripMenuItem[] items = file.DropDownItems.Cast<ToolStripMenuItem>().ToArray();
             CollectionAssert.AreEqual(
                 new[] { Keys.Control | Keys.N, Keys.Control | Keys.O, Keys.Control | Keys.S,
@@ -487,6 +487,187 @@ namespace ConfigCraft.Tests
             }
         }
 
+        [TestMethod]
+        public void メニューから設定定義ファイルを編集し保存した定義を反映する()
+        {
+            WriteSettings();
+            Open("app.txt", "host=a,\r\nport=1,\r\n");
+            _tree.Source.Find("host").Control.Text = "b";
+            _tree.Source.Find("port").Control.Controls.OfType<TextBox>().Single().Text = "25";
+            _dialogs.EditSettings = editor =>
+            {
+                Select(editor, "host");
+                GetInput<TextBox>(editor, "_keyTextBox").Text = "server";
+                GetInput<Button>(editor, "_addSettingButton").PerformClick();
+                GetInput<TextBox>(editor, "_keyTextBox").Text = "added";
+                GetInput<CheckBox>(editor, "_initialValueCheckBox").Checked = true;
+                GetInput<TextBox>(editor, "_initialValueTextBox").Text = "x";
+                GetInput<Button>(editor, "_saveButton").PerformClick();
+                Assert.IsNotNull(editor.SavedRuleSet);
+            };
+
+            MenuStrip menu = _form.Controls.OfType<MenuStrip>().Single();
+            ((ToolStripMenuItem)menu.Items[1]).DropDownItems[0].PerformClick();
+
+            Assert.AreEqual(0, _dialogs.Errors.Count);
+            Assert.AreEqual(0, _dialogs.ConfirmedNames.Count);
+            AssertEditing("app.txt*", "server=b,\r\nport=25,\r\nadded=x,\r\nname=,\r\n");
+            Assert.AreEqual("b", _tree.Source.Find("server").Control.Text);
+
+            // 以後に作る設定ファイルも、新しい定義で表示する。
+            _dialogs.Answer = DialogResult.No;
+            _form.CreateNewFile();
+            Assert.AreEqual("server=,\r\nadded=x,\r\nname=,\r\n", _preview.Text);
+        }
+
+        [TestMethod]
+        public void 設定定義ファイルを保存しなければ何も変えない()
+        {
+            WriteSettings();
+            string settings = Read("settings.json");
+            SettingInputGroup source = _tree.Source;
+            foreach (DialogResult answer in new[] { DialogResult.Cancel, DialogResult.No })
+            {
+                _dialogs.Answer = answer;
+                _dialogs.EditSettings = editor =>
+                {
+                    Select(editor, "host");
+                    GetInput<TextBox>(editor, "_keyTextBox").Text = "x";
+                    Assert.AreEqual(answer != DialogResult.Cancel, CloseEditor(editor));
+                };
+                _form.EditDefinitions();
+            }
+            CollectionAssert.AreEqual(new[] { "settings.json", "settings.json" }, _dialogs.ConfirmedNames);
+            Assert.AreEqual(settings, Read("settings.json"));
+            Assert.AreSame(source, _tree.Source);
+
+            // 変えていなければ尋ねない。表示する項目を選んだだけでは、変更にしない。
+            _dialogs.EditSettings = editor =>
+            {
+                foreach (string key in new[] { "host", "port", "name" })
+                {
+                    Select(editor, key);
+                }
+                Assert.IsTrue(CloseEditor(editor));
+            };
+            _form.EditDefinitions();
+            Assert.AreEqual(2, _dialogs.ConfirmedNames.Count);
+        }
+
+        [TestMethod]
+        public void 設定定義ファイルを閉じる時の確認からも保存できる()
+        {
+            WriteSettings();
+            _dialogs.Answer = DialogResult.Yes;
+            _dialogs.EditSettings = editor =>
+            {
+                Select(editor, "name");
+                GetInput<TextBox>(editor, "_keyTextBox").Text = "host";
+                Assert.IsFalse(CloseEditor(editor));
+                StringAssert.Contains(_dialogs.Errors.Single(), "キー「host」が重複");
+                GetInput<TextBox>(editor, "_keyTextBox").Text = "title";
+                Assert.IsTrue(CloseEditor(editor));
+            };
+
+            _form.EditDefinitions();
+
+            Assert.IsNotNull(_tree.Source.Find("title"));
+        }
+
+        [TestMethod]
+        public void 削除した設定の依存関係を取り除く前に確認する()
+        {
+            WriteSettings();
+            string dependencies =
+                @"{""dependencies"":[{""target"":""name"",""when"":{""key"":""host"",""equals"":""a""},""disable"":true}]}";
+            File.WriteAllText(GetPath("dependencies.json"), dependencies);
+            _dialogs.EditSettings = editor =>
+            {
+                Select(editor, "host");
+                GetInput<Button>(editor, "_removeButton").PerformClick();
+                Assert.IsFalse(editor.SaveDefinitions());
+                StringAssert.Contains(_dialogs.Confirmations.Single(), "1番目");
+                Assert.AreEqual(dependencies, Read("dependencies.json"));
+                _dialogs.IsConfirmed = true;
+                Assert.IsTrue(editor.SaveDefinitions());
+            };
+
+            _form.EditDefinitions();
+
+            Assert.AreEqual("{\r\n  \"dependencies\": []\r\n}\r\n", Read("dependencies.json"));
+            Assert.AreEqual("name=,\r\n", _preview.Text);
+        }
+
+        [TestMethod]
+        public void 設定定義ファイルを読み込めなければ編集する画面を開かない()
+        {
+            _form.EditDefinitions();
+            StringAssert.Contains(_dialogs.Errors.Single(), "「settings.json」を読み込めません。");
+        }
+
+        [TestMethod]
+        public void 設定定義ファイルのカテゴリと並び順を画面で編集できる()
+        {
+            WriteSettings();
+            _dialogs.EditSettings = editor =>
+            {
+                Select(editor, "name");
+                ComboBox categories = GetInput<ComboBox>(editor, "_categoryComboBox");
+                CollectionAssert.AreEqual(
+                    new[] { "（なし）", "通信", "詳細" }, categories.Items.Cast<object>().Select(i => i.ToString()).ToArray());
+                categories.SelectedIndex = 1;
+                Assert.IsFalse(GetInput<Button>(editor, "_moveDownButton").Enabled);
+                GetInput<Button>(editor, "_moveUpButton").PerformClick();
+                GetInput<ComboBox>(editor, "_typeComboBox").SelectedIndex = 3;
+                GetInput<TextBox>(editor, "_optionsTextBox").Text = "a\r\nb";
+
+                // 通信のカテゴリ。
+                GetInput<TreeView>(editor, "_treeView").SelectedNode = GetInput<TreeView>(editor, "_treeView").Nodes[0];
+                GetInput<TextBox>(editor, "_categoryNameTextBox").Text = "接続";
+                GetInput<ComboBox>(editor, "_parentComboBox").SelectedIndex = 1;
+                Assert.IsTrue(editor.SaveDefinitions());
+            };
+
+            _form.EditDefinitions();
+
+            SettingDefinitions definitions = SettingDefinitions.Parse(Read("settings.json"));
+            Assert.AreEqual("詳細", definitions.Categories[0].ParentName);
+            CollectionAssert.AreEqual(new[] { "name", "host" }, definitions.Categories[0].SettingKeys.ToArray());
+            CollectionAssert.AreEqual(new[] { "a", "b" }, ((ChoiceDefinition)definitions.Find("name")).Options.ToArray());
+        }
+
+        private void WriteSettings()
+        {
+            File.WriteAllText(GetPath("settings.json"), _tree.Source.Definitions.ToJson());
+        }
+
+        private static T GetInput<T>(SettingsEditorForm editor, string name) where T : Control
+        {
+            // ウィンドウを作成していないと、選択の変化などが通知されない。
+            T input = GetDescendants(editor).OfType<T>().Single(c => c.Name == name);
+            Assert.AreNotEqual(IntPtr.Zero, input.Handle);
+            return input;
+        }
+
+        private static void Select(SettingsEditorForm editor, string key)
+        {
+            // 表示していない画面のボタンは押せない。
+            editor.Show();
+            var tree = GetInput<TreeView>(editor, "_treeView");
+            tree.SelectedNode = GetNodes(tree.Nodes).Single(n => n.Text == key || n.Text.EndsWith("（" + key + "）"));
+        }
+
+        private static IEnumerable<TreeNode> GetNodes(TreeNodeCollection nodes)
+        {
+            return nodes.Cast<TreeNode>().SelectMany(n => new[] { n }.Concat(GetNodes(n.Nodes)));
+        }
+
+        private static bool CloseEditor(SettingsEditorForm editor)
+        {
+            editor.Close();
+            return !editor.Visible;
+        }
+
         /// <summary>画面を閉じます。</summary>
         /// <returns>閉じれば true。取り消されれば false。</returns>
         private bool Close()
@@ -541,6 +722,7 @@ namespace ConfigCraft.Tests
             public FakeDialogs()
             {
                 Errors = new List<string>();
+                Confirmations = new List<string>();
                 ConfirmedNames = new List<string>();
                 Answer = DialogResult.No;
             }
@@ -557,6 +739,15 @@ namespace ConfigCraft.Tests
             public string CurrentPath { get; private set; }
 
             public List<string> Errors { get; private set; }
+
+            /// <summary>設定定義ファイルを編集する画面を表示した時に行う操作。</summary>
+            public Action<SettingsEditorForm> EditSettings { get; set; }
+
+            /// <summary>操作を続けてよいかどうかの確認に答えたことにする結果。</summary>
+            public bool IsConfirmed { get; set; }
+
+            /// <summary>操作を続けてよいかどうかを尋ねた時のメッセージ。</summary>
+            public List<string> Confirmations { get; private set; }
 
             /// <summary>未保存の変更の確認に答えたことにする結果。</summary>
             public DialogResult Answer { get; set; }
@@ -580,6 +771,17 @@ namespace ConfigCraft.Tests
             {
                 ConfirmedNames.Add(fileName);
                 return Answer;
+            }
+
+            public bool Confirm(IWin32Window owner, string message)
+            {
+                Confirmations.Add(message);
+                return IsConfirmed;
+            }
+
+            public void ShowSettingsEditor(IWin32Window owner, SettingsEditorForm editor)
+            {
+                EditSettings(editor);
             }
 
             public void ShowError(IWin32Window owner, string message)

@@ -59,15 +59,23 @@
     <Compile Include="Controls\TextInput.cs" />
     <Compile Include="DefinitionFileException.cs" />
     <Compile Include="DefinitionFiles.cs" />
+    <Compile Include="DefinitionUpdate.cs" />
     <Compile Include="Definitions\CategoryDefinition.cs" />
+    <Compile Include="Definitions\CategoryDraft.cs" />
+    <Compile Include="Definitions\DefinitionDraft.cs" />
+    <Compile Include="Definitions\DefinitionDraftException.cs" />
+    <Compile Include="Definitions\JsonText.cs" />
+    <Compile Include="Definitions\NameChanges.cs" />
     <Compile Include="Definitions\PropertyReader.cs" />
     <Compile Include="Definitions\SettingDefinition.cs" />
     <Compile Include="Definitions\SettingDefinitionException.cs" />
     <Compile Include="Definitions\SettingDefinitions.cs" />
+    <Compile Include="Definitions\SettingDraft.cs" />
     <Compile Include="Dependencies\DependencyCondition.cs" />
     <Compile Include="Dependencies\DependencyEvaluator.cs" />
     <Compile Include="Dependencies\DependencyException.cs" />
     <Compile Include="Dependencies\DependencyFile.cs" />
+    <Compile Include="Dependencies\DependencyFileRewriter.cs" />
     <Compile Include="Dependencies\DependencyRule.cs" />
     <Compile Include="Dependencies\DependencyRuleSet.cs" />
     <Compile Include="Dependencies\SettingState.cs" />
@@ -86,6 +94,12 @@
     </Compile>
     <Compile Include="SaveConfirmationForm.Designer.cs">
       <DependentUpon>SaveConfirmationForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="SettingsEditorForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="SettingsEditorForm.Designer.cs">
+      <DependentUpon>SettingsEditorForm.cs</DependentUpon>
     </Compile>
   </ItemGroup>
   <ItemGroup>

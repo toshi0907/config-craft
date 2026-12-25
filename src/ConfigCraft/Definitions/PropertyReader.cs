@@ -31,6 +31,14 @@ namespace ConfigCraft.Definitions
         /// <summary>JSON の文字列を解析し、一番外側のオブジェクトを読み取る PropertyReader を返します。</summary>
         public static PropertyReader Parse(string json)
         {
+            return new PropertyReader(ParseObject(json));
+        }
+
+        /// <summary>
+        /// JSON の文字列を解析します。オブジェクトは IDictionary&lt;string, object&gt;、配列は object[] で返します。
+        /// </summary>
+        public static object ParseObject(string json)
+        {
             object root;
             try
             {
@@ -50,7 +58,7 @@ namespace ConfigCraft.Definitions
                 throw new ArgumentException("JSON の形式が正しくありません: " + ex.Message, ex);
             }
             RejectRoundedNumbers(json);
-            return new PropertyReader(root);
+            return root;
         }
 
         public bool Contains(string name)

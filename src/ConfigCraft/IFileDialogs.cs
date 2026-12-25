@@ -3,7 +3,7 @@
 namespace ConfigCraft
 {
     /// <summary>
-    /// 設定ファイルの操作で、ユーザーに尋ねたり知らせたりする画面です。単体テストで差し替えるために分けています。
+    /// 設定ファイルと定義ファイルの操作で、ユーザーに尋ねたり知らせたりする画面です。単体テストで差し替えるために分けています。
     /// </summary>
     public interface IFileDialogs
     {
@@ -20,6 +20,13 @@ namespace ConfigCraft
         /// <param name="fileName">変更したファイルの名前。</param>
         /// <returns>保存するなら Yes、保存しないなら No、元の操作を取り消すなら Cancel。</returns>
         DialogResult ConfirmSave(IWin32Window owner, string fileName);
+
+        /// <summary>操作を続けてよいかどうかを尋ねます。</summary>
+        /// <returns>続けるなら true。取り消すなら false。</returns>
+        bool Confirm(IWin32Window owner, string message);
+
+        /// <summary>設定定義ファイルを編集する画面を表示し、閉じるまで待ちます。</summary>
+        void ShowSettingsEditor(IWin32Window owner, SettingsEditorForm editor);
 
         /// <summary>操作に失敗した理由を表示します。</summary>
         void ShowError(IWin32Window owner, string message);
