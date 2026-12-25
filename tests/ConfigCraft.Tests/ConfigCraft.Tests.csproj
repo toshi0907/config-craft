@@ -44,11 +44,14 @@
     <Compile Include="CategoryTests.cs" />
     <Compile Include="ConfigDocumentTests.cs" />
     <Compile Include="ConfigFileTests.cs" />
+    <Compile Include="DefinitionDraftTests.cs" />
     <Compile Include="DefinitionFilesTests.cs" />
+    <Compile Include="DefinitionUpdateTests.cs" />
     <Compile Include="DependencyEvaluatorTests.cs" />
     <Compile Include="DependencyFileTests.cs" />
     <Compile Include="MainFormTests.cs" />
     <Compile Include="PreviewTextBoxTests.cs" />
+    <Compile Include="RedefinitionTests.cs" />
     <Compile Include="SamplesTests.cs" />
     <Compile Include="SettingDefinitionsTests.cs" />
     <Compile Include="SettingInputGroupTests.cs" />

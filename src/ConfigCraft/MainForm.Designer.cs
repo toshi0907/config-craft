@@ -38,6 +38,8 @@
             this._openMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this._saveMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this._saveAsMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            this._toolMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            this._editDefinitionsMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this._splitContainer = new System.Windows.Forms.SplitContainer();
             this._settingTreePanel = new ConfigCraft.Controls.SettingTreePanel();
             this._previewTextBox = new ConfigCraft.Controls.PreviewTextBox();
@@ -51,7 +53,8 @@
             // _menuStrip
             // 
             this._menuStrip.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
-            this._fileMenuItem});
+            this._fileMenuItem,
+            this._toolMenuItem});
             this._menuStrip.Location = new System.Drawing.Point(0, 0);
             this._menuStrip.Name = "_menuStrip";
             this._menuStrip.Size = new System.Drawing.Size(784, 24);
@@ -94,6 +97,19 @@
             this._saveAsMenuItem.ShortcutKeys = ((System.Windows.Forms.Keys)(((System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.Shift) | System.Windows.Forms.Keys.S)));
             this._saveAsMenuItem.Text = "名前を付けて保存(&A)...";
             this._saveAsMenuItem.Click += new System.EventHandler(this.OnSaveAsMenuItemClick);
+            // 
+            // _toolMenuItem
+            // 
+            this._toolMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
+            this._editDefinitionsMenuItem});
+            this._toolMenuItem.Name = "_toolMenuItem";
+            this._toolMenuItem.Text = "ツール(&T)";
+            // 
+            // _editDefinitionsMenuItem
+            // 
+            this._editDefinitionsMenuItem.Name = "_editDefinitionsMenuItem";
+            this._editDefinitionsMenuItem.Text = "settings.json の編集(&E)...";
+            this._editDefinitionsMenuItem.Click += new System.EventHandler(this.OnEditDefinitionsMenuItemClick);
             // 
             // _splitContainer
             // 
@@ -162,6 +178,8 @@
         private System.Windows.Forms.ToolStripMenuItem _openMenuItem;
         private System.Windows.Forms.ToolStripMenuItem _saveMenuItem;
         private System.Windows.Forms.ToolStripMenuItem _saveAsMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem _toolMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem _editDefinitionsMenuItem;
         private System.Windows.Forms.SplitContainer _splitContainer;
         private ConfigCraft.Controls.SettingTreePanel _settingTreePanel;
         private ConfigCraft.Controls.PreviewTextBox _previewTextBox;

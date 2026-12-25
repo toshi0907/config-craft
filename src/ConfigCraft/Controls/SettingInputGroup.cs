@@ -54,9 +54,15 @@ namespace ConfigCraft.Controls
         /// <paramref name="document"/> は保存する内容の元として使い続けるため、渡した後は変更しないでください。
         /// </summary>
         public SettingInputGroup(DependencyRuleSet ruleSet, ConfigDocument document)
+            : this(ruleSet, new DependencyEvaluator(ruleSet, document))
         {
-            // Control と値が食い違わないように、ほかから変更できない専用のものを使う。
-            _evaluator = new DependencyEvaluator(ruleSet, document);
+        }
+
+        /// <param name="ruleSet">設定の定義と依存関係。</param>
+        /// <param name="evaluator">Control と値が食い違わないように、ほかから変更できない専用のもの。</param>
+        private SettingInputGroup(DependencyRuleSet ruleSet, DependencyEvaluator evaluator)
+        {
+            _evaluator = evaluator;
             Definitions = ruleSet.Definitions;
             Inputs = ruleSet.Definitions.Items.Select(SettingInput.Create).ToList().AsReadOnly();
             _byKey = Inputs.ToDictionary(i => i.Key);
@@ -193,6 +199,17 @@ namespace ConfigCraft.Controls
                 return "プレビューの更新中に値が変わり続けたため、保存する内容を表示できません。\r\n";
             }
             return _evaluator.CreatePreviewText();
+        }
+
+        /// <summary>
+        /// 定義と依存関係を差し替え、編集中の値を引き継いだ、新しい入力用 Control を作成します。
+        /// 引き継ぎ方は <see cref="DependencyEvaluator.Redefine"/> と同じです。元の Control の値は変えません。
+        /// </summary>
+        public SettingInputGroup Redefine(
+            DependencyRuleSet ruleSet, NameChanges keyChanges, NameChanges categoryNameChanges)
+        {
+            CommitPendingInputs();
+            return new SettingInputGroup(ruleSet, _evaluator.Redefine(ruleSet, keyChanges, categoryNameChanges));
         }
 
         /// <summary>エラーの表示を破棄します。入力用 Control とカテゴリの CheckBox は、配置した画面が破棄します。</summary>

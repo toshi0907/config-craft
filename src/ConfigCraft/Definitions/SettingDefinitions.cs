@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using ConfigCraft.Config;
@@ -144,6 +145,107 @@ namespace ConfigCraft.Definitions
             {
                 throw new SettingDefinitionException(ex.Message, ex);
             }
+        }
+
+        /// <summary>
+        /// 設定定義ファイルに書く JSON の文字列を作成します。<see cref="Parse"/> で読み込むと同じ定義になります。
+        /// 省略できる項目は、省略時と同じ内容なら書きません。
+        /// </summary>
+        public string ToJson()
+        {
+            var root = new List<KeyValuePair<string, object>>();
+            if (Categories.Count > 0)
+            {
+                Add(root, "categories", Categories.Select(CreateProperties));
+            }
+            Add(root, "settings", Items.Select(CreateProperties));
+            return JsonText.WriteFile(root);
+        }
+
+        private static void Add(List<KeyValuePair<string, object>> properties, string name, object value)
+        {
+            properties.Add(new KeyValuePair<string, object>(name, value));
+        }
+
+        private static List<KeyValuePair<string, object>> CreateProperties(CategoryDefinition category)
+        {
+            var properties = new List<KeyValuePair<string, object>>();
+            Add(properties, "name", category.Name);
+            if (category.ParentName != null)
+            {
+                Add(properties, "parent", category.ParentName);
+            }
+            if (!category.IsCheckedInitially)
+            {
+                Add(properties, "checked", false);
+            }
+            return properties;
+        }
+
+        private List<KeyValuePair<string, object>> CreateProperties(SettingDefinition item)
+        {
+            var number = item as NumberDefinition;
+            var text = item as TextDefinition;
+            var choice = item as ChoiceDefinition;
+            CategoryDefinition category = FindCategory(item.Key);
+            var properties = new List<KeyValuePair<string, object>>();
+            Add(properties, "key", item.Key);
+            Add(properties, "type", number != null ? "number" : text != null ? "text" : choice != null ? "choice" : "flag");
+            if (category != null)
+            {
+                Add(properties, "category", category.Name);
+            }
+            if (item.Label != item.Key)
+            {
+                Add(properties, "label", item.Label);
+            }
+            if (item.Description != null)
+            {
+                Add(properties, "description", item.Description);
+            }
+            if (number != null)
+            {
+                if (number.Minimum != decimal.MinValue)
+                {
+                    Add(properties, "min", number.Minimum);
+                }
+                if (number.Maximum != decimal.MaxValue)
+                {
+                    Add(properties, "max", number.Maximum);
+                }
+                if (number.Step != 1)
+                {
+                    Add(properties, "step", number.Step);
+                }
+                if (number.DecimalPlaces != 0)
+                {
+                    Add(properties, "decimalPlaces", number.DecimalPlaces);
+                }
+            }
+            if (text != null && text.MaxLength != null)
+            {
+                Add(properties, "maxLength", text.MaxLength.Value);
+            }
+            if (choice != null)
+            {
+                Add(properties, "options", choice.Options);
+            }
+            if (item.SpecifiedInitialValue != null)
+            {
+                decimal value;
+                // 「007」や「+1」のように、数値で書くと変わってしまう値は文字列で書く。
+                bool writesNumber = text == null && choice == null
+                    && NumberDefinition.TryParse(item.SpecifiedInitialValue, out value)
+                    && value.ToString(CultureInfo.InvariantCulture) == item.SpecifiedInitialValue;
+                Add(properties, "default", writesNumber
+                    ? (object)decimal.Parse(item.SpecifiedInitialValue, CultureInfo.InvariantCulture)
+                    : item.SpecifiedInitialValue);
+            }
+            if (item.IsRequired)
+            {
+                Add(properties, "required", true);
+            }
+            return properties;
         }
 
         private IEnumerable<CategoryDefinition> EnumerateSelfAndAncestors(CategoryDefinition category)

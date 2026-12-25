@@ -1,0 +1,221 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+
+namespace ConfigCraft.Definitions
+{
+    /// <summary>
+    /// 編集中の設定定義ファイル全体を表します。カテゴリは名称ではなくオブジェクトで参照するため、
+    /// 名称を変えても、下位のカテゴリと属する設定の指定は変わりません。
+    /// </summary>
+    public sealed class DefinitionDraft
+    {
+        private readonly List<CategoryDraft> _categories = new List<CategoryDraft>();
+        private readonly List<SettingDraft> _settings;
+
+        public DefinitionDraft(SettingDefinitions definitions)
+        {
+            if (definitions == null)
+            {
+                throw new ArgumentNullException("definitions");
+            }
+            Dictionary<string, CategoryDraft> byName = definitions.Categories.ToDictionary(
+                c => c.Name,
+                c => new CategoryDraft(c.Name) { OriginalName = c.Name, IsCheckedInitially = c.IsCheckedInitially });
+            foreach (CategoryDefinition category in definitions.Categories)
+            {
+                CategoryDraft draft = byName[category.Name];
+                draft.Parent = category.ParentName == null ? null : byName[category.ParentName];
+                _categories.Add(draft);
+            }
+            _settings = definitions.Items.Select(d =>
+            {
+                CategoryDefinition category = definitions.FindCategory(d.Key);
+                return new SettingDraft(d) { Category = category == null ? null : byName[category.Name] };
+            }).ToList();
+            Categories = _categories.AsReadOnly();
+            Settings = _settings.AsReadOnly();
+        }
+
+        /// <summary>すべてのカテゴリ。ファイルに書く順序で並びます。</summary>
+        public ReadOnlyCollection<CategoryDraft> Categories { get; private set; }
+
+        /// <summary>すべての設定。ファイルに書く順序で並びます。</summary>
+        public ReadOnlyCollection<SettingDraft> Settings { get; private set; }
+
+        /// <summary>編集を始めた時からの、設定のキーの変更。</summary>
+        public NameChanges KeyChanges
+        {
+            get
+            {
+                return new NameChanges(_settings
+                    .Where(s => s.OriginalKey != null && s.OriginalKey != s.Key.Trim())
+                    .ToDictionary(s => s.Key.Trim(), s => s.OriginalKey));
+            }
+        }
+
+        /// <summary>編集を始めた時からの、カテゴリの名称の変更。</summary>
+        public NameChanges CategoryNameChanges
+        {
+            get
+            {
+                return new NameChanges(_categories
+                    .Where(c => c.OriginalName != null && c.OriginalName != c.Name.Trim())
+                    .ToDictionary(c => c.Name.Trim(), c => c.OriginalName));
+            }
+        }
+
+        /// <summary>カテゴリを、指定したカテゴリのすぐ後ろに同じ階層で追加します。</summary>
+        /// <param name="previous">null なら、最上位の末尾に追加します。</param>
+        public CategoryDraft AddCategory(CategoryDraft previous)
+        {
+            var category = new CategoryDraft(CreateUniqueName("新しいカテゴリ", _categories.Select(c => c.Name)))
+            {
+                Parent = previous == null ? null : previous.Parent
+            };
+            _categories.Insert(previous == null ? _categories.Count : _categories.IndexOf(previous) + 1, category);
+            return category;
+        }
+
+        /// <summary>設定を追加します。</summary>
+        /// <param name="category">属するカテゴリ。なければ null。</param>
+        /// <param name="previous">この設定のすぐ後ろに追加します。null なら末尾に追加します。</param>
+        public SettingDraft AddSetting(CategoryDraft category, SettingDraft previous)
+        {
+            var setting = new SettingDraft(CreateUniqueName("new_setting", _settings.Select(s => s.Key)))
+            {
+                Category = category
+            };
+            _settings.Insert(previous == null ? _settings.Count : _settings.IndexOf(previous) + 1, setting);
+            return setting;
+        }
+
+        /// <summary>カテゴリを削除し、下位のカテゴリと属する設定を、削除したカテゴリの上位カテゴリへ移します。</summary>
+        public void Remove(CategoryDraft category)
+        {
+            List<CategoryDraft> children = _categories.Where(c => c.Parent == category).ToList();
+            foreach (CategoryDraft child in children)
+            {
+                child.Parent = category.Parent;
+                _categories.Remove(child);
+            }
+            // 下位のカテゴリが、削除したカテゴリのあった場所に並ぶようにする。
+            int index = _categories.IndexOf(category);
+            _categories.RemoveAt(index);
+            _categories.InsertRange(index, children);
+            foreach (SettingDraft setting in _settings.Where(s => s.Category == category))
+            {
+                setting.Category = category.Parent;
+            }
+        }
+
+        public void Remove(SettingDraft setting)
+        {
+            _settings.Remove(setting);
+        }
+
+        /// <summary>同じ階層の中で、1つ前か後ろへ動かします。端にあれば何もしません。</summary>
+        /// <returns>動かせば true。</returns>
+        public bool Move(CategoryDraft category, bool forward)
+        {
+            return Move(_categories, category, c => c.Parent == category.Parent, forward);
+        }
+
+        /// <summary>同じカテゴリの中で、1つ前か後ろへ動かします。端にあれば何もしません。</summary>
+        /// <returns>動かせば true。</returns>
+        public bool Move(SettingDraft setting, bool forward)
+        {
+            return Move(_settings, setting, s => s.Category == setting.Category, forward);
+        }
+
+        /// <summary>上位カテゴリに指定できるカテゴリを返します。循環しないように、自身とすべての下位を除きます。</summary>
+        public IEnumerable<CategoryDraft> GetPossibleParents(CategoryDraft category)
+        {
+            return _categories.Where(c => !GetSelfAndAncestors(c).Contains(category));
+        }
+
+        /// <summary>カテゴリ自身と、そのすべての上位カテゴリを、下位から順に返します。</summary>
+        public static IEnumerable<CategoryDraft> GetSelfAndAncestors(CategoryDraft category)
+        {
+            for (; category != null; category = category.Parent)
+            {
+                yield return category;
+            }
+        }
+
+        /// <summary>編集中の内容から定義を作成します。</summary>
+        /// <exception cref="DefinitionDraftException">内容に誤りがあります。</exception>
+        public SettingDefinitions CreateDefinitions()
+        {
+            var names = new HashSet<string>();
+            foreach (CategoryDraft category in _categories)
+            {
+                string name = category.Name.Trim();
+                if (name.Length == 0)
+                {
+                    throw new DefinitionDraftException(category, "カテゴリの名称が空です。");
+                }
+                if (!names.Add(name))
+                {
+                    throw new DefinitionDraftException(category, string.Format("カテゴリ「{0}」が重複しています。", name));
+                }
+            }
+
+            var items = new List<SettingDefinition>();
+            var keys = new HashSet<string>();
+            foreach (SettingDraft setting in _settings)
+            {
+                SettingDefinition item;
+                try
+                {
+                    item = setting.CreateDefinition();
+                }
+                catch (ArgumentException ex)
+                {
+                    throw new DefinitionDraftException(
+                        setting, string.Format("設定「{0}」: {1}", setting.Key.Trim(), ex.Message), ex);
+                }
+                if (!keys.Add(item.Key))
+                {
+                    throw new DefinitionDraftException(setting, string.Format("キー「{0}」が重複しています。", item.Key));
+                }
+                items.Add(item);
+            }
+
+            return new SettingDefinitions(
+                items,
+                _categories.Select(c => new CategoryDefinition(
+                    c.Name,
+                    _settings.Where(s => s.Category == c).Select(s => s.Key),
+                    c.IsCheckedInitially,
+                    c.Parent == null ? null : c.Parent.Name)));
+        }
+
+        private static bool Move<T>(List<T> items, T item, Func<T, bool> isSibling, bool forward)
+        {
+            List<T> siblings = items.Where(isSibling).ToList();
+            int target = siblings.IndexOf(item) + (forward ? 1 : -1);
+            if (target < 0 || target >= siblings.Count)
+            {
+                return false;
+            }
+            // 間にある、ほかの階層やカテゴリのものとの順序は変えてよいため、隣の位置へ差し込む。
+            int index = items.IndexOf(siblings[target]);
+            items.Remove(item);
+            items.Insert(index, item);
+            return true;
+        }
+
+        private static string CreateUniqueName(string baseName, IEnumerable<string> existingNames)
+        {
+            var names = new HashSet<string>(existingNames.Select(n => n.Trim()));
+            string name = baseName;
+            for (int i = 2; names.Contains(name); i++)
+            {
+                name = baseName + i;
+            }
+            return name;
+        }
+    }
+}

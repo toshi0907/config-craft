@@ -15,10 +15,13 @@ namespace ConfigCraft
         // 保存できない理由を1度に表示する設定の数。多すぎるとメッセージが画面に収まらない。
         private const int MaxShownErrors = 10;
 
-        // 起動時に読み込んだ設定の定義と依存関係。入力欄の作成に使う。
-        private readonly DependencyRuleSet _ruleSet;
+        // 定義ファイルを置いたフォルダー。
+        private readonly string _definitionFolder;
 
         private readonly IFileDialogs _dialogs;
+
+        // 設定の定義と依存関係。入力欄の作成に使う。
+        private DependencyRuleSet _ruleSet;
 
         // 表示している設定ファイルの入力欄。
         private SettingInputGroup _inputGroup;
@@ -26,22 +29,29 @@ namespace ConfigCraft
         // 開いているファイル。まだ保存していない新しい設定ファイルなら null。
         private string _filePath;
 
-        public MainForm(DependencyRuleSet ruleSet)
-            : this(ruleSet, new FileDialogs())
+        /// <param name="ruleSet">設定の定義と依存関係。</param>
+        /// <param name="definitionFolder">定義ファイルを置いたフォルダー。</param>
+        public MainForm(DependencyRuleSet ruleSet, string definitionFolder)
+            : this(ruleSet, definitionFolder, new FileDialogs())
         {
         }
 
-        public MainForm(DependencyRuleSet ruleSet, IFileDialogs dialogs)
+        public MainForm(DependencyRuleSet ruleSet, string definitionFolder, IFileDialogs dialogs)
         {
             if (ruleSet == null)
             {
                 throw new ArgumentNullException("ruleSet");
+            }
+            if (definitionFolder == null)
+            {
+                throw new ArgumentNullException("definitionFolder");
             }
             if (dialogs == null)
             {
                 throw new ArgumentNullException("dialogs");
             }
             _ruleSet = ruleSet;
+            _definitionFolder = definitionFolder;
             _dialogs = dialogs;
             InitializeComponent();
             ShowNewFile();
@@ -109,6 +119,35 @@ namespace ConfigCraft
             }
             string path = _dialogs.SelectFileToSave(this, _filePath);
             return path != null && SaveTo(path);
+        }
+
+        /// <summary>
+        /// 設定定義ファイルを編集する画面を表示し、保存されたら、編集中の値を残したまま入力欄に反映します。
+        /// </summary>
+        public void EditDefinitions()
+        {
+            SettingDefinitions definitions;
+            try
+            {
+                // 起動した後にほかのアプリで変えられた内容を失わないように、ファイルから読み込み直す。
+                definitions = DefinitionFiles.LoadSettings(_definitionFolder);
+            }
+            catch (DefinitionFileException ex)
+            {
+                _dialogs.ShowError(this, ex.Message);
+                return;
+            }
+            using (var editor = new SettingsEditorForm(_definitionFolder, definitions, _dialogs))
+            {
+                _dialogs.ShowSettingsEditor(this, editor);
+                if (editor.SavedRuleSet != null)
+                {
+                    ShowInputGroup(_inputGroup.Redefine(
+                        editor.SavedRuleSet, editor.KeyChanges, editor.CategoryNameChanges));
+                    _ruleSet = editor.SavedRuleSet;
+                    UpdateTitle();
+                }
+            }
         }
 
         /// <summary>
@@ -252,6 +291,11 @@ namespace ConfigCraft
             SaveFileAs();
         }
 
+        private void OnEditDefinitionsMenuItemClick(object sender, EventArgs e)
+        {
+            EditDefinitions();
+        }
+
         /// <summary>
         /// 設定ファイルの内容を表示します。入力欄はすべて作り直します。
         /// <paramref name="document"/> は保存する内容の元として使い続けるため、渡した後は変更しないでください。
@@ -264,7 +308,12 @@ namespace ConfigCraft
                 _inputGroup.CommitPendingInputs();
             }
             // 作成に失敗した時に、表示中の内容を失わないように先に作成する。
-            var inputGroup = new SettingInputGroup(_ruleSet, document);
+            ShowInputGroup(new SettingInputGroup(_ruleSet, document));
+        }
+
+        /// <summary>表示している入力欄を破棄し、新しい入力欄に置き換えます。</summary>
+        private void ShowInputGroup(SettingInputGroup inputGroup)
+        {
             SettingInputGroup previous = _inputGroup;
             if (previous != null)
             {

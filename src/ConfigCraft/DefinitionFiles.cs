@@ -1,7 +1,9 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using ConfigCraft.Config;
 using ConfigCraft.Definitions;
 using ConfigCraft.Dependencies;
 
@@ -33,7 +35,7 @@ namespace ConfigCraft
                 throw new ArgumentNullException("folder");
             }
 
-            SettingDefinitions definitions = Read(folder, SettingsFileName, SettingDefinitions.Load);
+            SettingDefinitions definitions = LoadSettings(folder);
             try
             {
                 return Read(folder, DependenciesFileName, path => DependencyFile.Load(path, definitions));
@@ -46,6 +48,106 @@ namespace ConfigCraft
                 }
                 throw;
             }
+        }
+
+        /// <summary>設定定義ファイルだけを読み込みます。</summary>
+        /// <exception cref="DefinitionFileException">ファイルがないか、読み込めないか、内容に誤りがあります。</exception>
+        public static SettingDefinitions LoadSettings(string folder)
+        {
+            if (folder == null)
+            {
+                throw new ArgumentNullException("folder");
+            }
+            return Read(folder, SettingsFileName, SettingDefinitions.Load);
+        }
+
+        /// <summary>
+        /// 変更した定義を、設定定義ファイルに保存する準備をします。依存関係ファイルがあれば、キーの変更と設定の削除に合わせます。
+        /// 保存した後に読み込めることを確かめますが、ファイルはまだ変えません。
+        /// </summary>
+        /// <param name="folder">2つのファイルを置いたフォルダー。</param>
+        /// <param name="before">変更前の定義。</param>
+        /// <param name="after">変更後の定義。</param>
+        /// <param name="keyChanges">設定のキーの変更。</param>
+        /// <exception cref="DefinitionFileException">
+        /// 変更後の定義に誤りがあるか、依存関係ファイルを読み込めないか、依存関係が変更後の定義に合いません。
+        /// </exception>
+        public static DefinitionUpdate PrepareUpdate(
+            string folder, SettingDefinitions before, SettingDefinitions after, NameChanges keyChanges)
+        {
+            if (folder == null)
+            {
+                throw new ArgumentNullException("folder");
+            }
+            if (before == null)
+            {
+                throw new ArgumentNullException("before");
+            }
+            if (after == null)
+            {
+                throw new ArgumentNullException("after");
+            }
+            if (keyChanges == null)
+            {
+                throw new ArgumentNullException("keyChanges");
+            }
+
+            string settingsJson = after.ToJson();
+            SettingDefinitions definitions;
+            try
+            {
+                // 作成した定義では検査していない誤りも、読み込む時と同じ検査で見つける。
+                definitions = SettingDefinitions.Parse(settingsJson);
+            }
+            catch (SettingDefinitionException ex)
+            {
+                throw DefinitionFileException.CreateForSaving(SettingsFileName, ex.Message, ex);
+            }
+
+            string originalJson;
+            try
+            {
+                originalJson = Read(folder, DependenciesFileName, Utf8File.ReadAllText);
+            }
+            catch (DefinitionFileException ex)
+            {
+                if (ex.InnerException is FileNotFoundException)
+                {
+                    return new DefinitionUpdate(
+                        folder,
+                        settingsJson,
+                        null,
+                        new DependencyRuleSet(definitions, Enumerable.Empty<DependencyRule>()),
+                        Enumerable.Empty<string>());
+                }
+                throw;
+            }
+
+            var removed = new List<string>();
+            try
+            {
+                string json = DependencyFileRewriter.Rewrite(originalJson, before, definitions, keyChanges, removed);
+                return new DefinitionUpdate(
+                    folder,
+                    settingsJson,
+                    json == originalJson ? null : json,
+                    DependencyFile.Parse(json, definitions),
+                    removed);
+            }
+            catch (DependencyException ex)
+            {
+                throw CreateMismatchException(ex);
+            }
+            catch (ArgumentException ex)
+            {
+                throw CreateMismatchException(ex);
+            }
+        }
+
+        private static DefinitionFileException CreateMismatchException(Exception ex)
+        {
+            return DefinitionFileException.CreateForSaving(
+                SettingsFileName, string.Format("「{0}」の内容と合いません。{1}", DependenciesFileName, ex.Message), ex);
         }
 
         private static T Read<T>(string folder, string fileName, Func<string, T> load)

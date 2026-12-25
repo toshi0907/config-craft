@@ -23,7 +23,7 @@ namespace ConfigCraft
                 MessageBox.Show(ex.Message, "ConfigCraft", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
-            Application.Run(new MainForm(ruleSet));
+            Application.Run(new MainForm(ruleSet, Application.StartupPath));
         }
     }
 }
