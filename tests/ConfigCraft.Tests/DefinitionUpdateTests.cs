@@ -149,6 +149,8 @@ namespace ConfigCraft.Tests
                 Assert.AreEqual("dependencies.json", ex.FileName);
             }
             Assert.AreEqual(_before.ToJson(), Read("settings.json"));
+            // 書きかけのファイルを残さない。
+            Assert.AreEqual(1, Directory.GetFiles(_folder).Length);
         }
 
         private DefinitionUpdate Prepare(Action<DefinitionDraft> edit)

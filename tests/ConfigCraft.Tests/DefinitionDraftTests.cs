@@ -176,7 +176,7 @@ namespace ConfigCraft.Tests
                     d.Settings[2].Maximum = "10";
                 },
                 d => d.Settings[2],
-                "初期値: 「11」は最大値 10 を超えています。");
+                "初期値: 最大値 10 を超えています。");
         }
 
         private static void AssertError(

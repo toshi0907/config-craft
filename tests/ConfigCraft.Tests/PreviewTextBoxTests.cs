@@ -129,7 +129,7 @@ namespace ConfigCraft.Tests
 
             CheckTls(true);
             Assert.AreEqual(
-                "次の設定を直すまで保存できません。\r\nlevel: 「2」は最小値 3 を下回っています。\r\n",
+                "次の設定を直すまで保存できません。\r\nlevel: 最小値 3 を下回っています。\r\n",
                 _preview.Text);
 
             CheckTls(false);

@@ -183,7 +183,7 @@ namespace ConfigCraft.Definitions
             decimal number;
             if (!NumberDefinition.TryParse(text, out number))
             {
-                throw new ArgumentException(string.Format("{0}: 「{1}」は数字ではないか、桁数が多すぎます。", name, text));
+                throw new ArgumentException(string.Format("{0}: 数字ではないか、桁数が多すぎます。", name));
             }
             return number;
         }
@@ -197,7 +197,7 @@ namespace ConfigCraft.Definitions
             }
             if (number < int.MinValue || number > int.MaxValue || decimal.Truncate(number.Value) != number)
             {
-                throw new ArgumentException(string.Format("{0}: 「{1}」は整数ではないか、大きすぎます。", name, text.Trim()));
+                throw new ArgumentException(string.Format("{0}: 整数ではないか、大きすぎます。", name));
             }
             return (int)number.Value;
         }

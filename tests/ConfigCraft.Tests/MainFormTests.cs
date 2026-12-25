@@ -200,7 +200,7 @@ namespace ConfigCraft.Tests
             Assert.AreEqual(2, _dialogs.Errors.Count);
             foreach (string error in _dialogs.Errors)
             {
-                StringAssert.Contains(error, "ポート番号（port）: 「70000」は最大値 65535 を超えています。");
+                StringAssert.Contains(error, "ポート番号（port）: 最大値 65535 を超えています。");
             }
             Assert.AreEqual(0, _dialogs.SaveCount);
             Assert.AreEqual("port=70000,\r\nname=b,\r\n", Read("app.txt"));
