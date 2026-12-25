@@ -10,7 +10,8 @@ using ConfigCraft.Dependencies;
 namespace ConfigCraft.Controls
 {
     /// <summary>
-    /// カテゴリの CheckBox をルートとして、属する設定の表示名と入力欄をその下に字下げして並べます。
+    /// 最上位のカテゴリの CheckBox をルートとして、属する設定の表示名と入力欄、下位のカテゴリの順に、
+    /// その下に字下げして並べます。下位のカテゴリの下にも、同じように並べます。
     /// カテゴリのない設定は、すべてのカテゴリの下にカテゴリと同じ階層で並べます。
     /// 並びきらない場合はスクロールできます。
     /// </summary>
@@ -115,15 +116,7 @@ namespace ConfigCraft.Controls
             _content = new Panel { Dock = DockStyle.Top };
             _content.SuspendLayout();
             SettingDefinitions definitions = _source.Definitions;
-            for (int i = 0; i < definitions.Categories.Count; i++)
-            {
-                CheckBox checkBox = _source.CategoryCheckBoxes[i];
-                _content.Controls.Add(checkBox);
-                AddRow(new Row { Input = checkBox });
-
-                CategoryDefinition category = definitions.Categories[i];
-                AddSettings(definitions.Items.Where(d => definitions.FindCategory(d.Key) == category), Indent);
-            }
+            AddCategories(definitions);
             AddSettings(definitions.Items.Where(d => definitions.FindCategory(d.Key) == null), 0);
             _content.ResumeLayout(false);
 
@@ -131,14 +124,48 @@ namespace ConfigCraft.Controls
             _inputLeft = Spacing * 2 + _rows
                 .Select(r => r.Name == null ? 0 : r.Indent + r.Name.Width + r.RequiredMarkWidth).DefaultIfEmpty().Max();
             // 幅が足りない時は、入力欄をつぶさずに横にスクロールさせる。
-            int minimumWidth = _source.CategoryCheckBoxes
-                .Select(c => c.PreferredSize.Width + Spacing * 2)
+            int minimumWidth = _rows.Where(r => r.Name == null)
+                .Select(r => r.Indent + r.Input.PreferredSize.Width + Spacing * 2)
                 .Concat(new[] { _inputLeft + Font.Height * 8 + ErrorIconSpace })
                 .Max();
             AutoScrollMinSize = new Size(minimumWidth, 0);
 
             _content.SizeChanged += OnContentSizeChanged;
             Controls.Add(_content);
+        }
+
+        // 階層の数に上限がないため、再帰呼び出しは使わない。
+        private void AddCategories(SettingDefinitions definitions)
+        {
+            Dictionary<CategoryDefinition, CheckBox> checkBoxes = definitions.Categories
+                .Zip(_source.CategoryCheckBoxes, (category, checkBox) => new { category, checkBox })
+                .ToDictionary(p => p.category, p => p.checkBox);
+            // 次に並べるカテゴリと、その字下げの幅。先に並べるものほど上に積む。
+            var remaining = new Stack<KeyValuePair<CategoryDefinition, int>>();
+            PushCategories(remaining, definitions.GetChildCategories(null), 0);
+            while (remaining.Count > 0)
+            {
+                KeyValuePair<CategoryDefinition, int> next = remaining.Pop();
+                CategoryDefinition category = next.Key;
+                CheckBox checkBox = checkBoxes[category];
+                _content.Controls.Add(checkBox);
+                AddRow(new Row { CategoryName = category.Name, Indent = next.Value, Input = checkBox });
+
+                int childIndent = next.Value + Indent;
+                AddSettings(definitions.Items.Where(d => definitions.FindCategory(d.Key) == category), childIndent);
+                PushCategories(remaining, definitions.GetChildCategories(category), childIndent);
+            }
+        }
+
+        private static void PushCategories(
+            Stack<KeyValuePair<CategoryDefinition, int>> remaining,
+            IEnumerable<CategoryDefinition> categories,
+            int indent)
+        {
+            foreach (CategoryDefinition category in categories.Reverse())
+            {
+                remaining.Push(new KeyValuePair<CategoryDefinition, int>(category, indent));
+            }
         }
 
         private void AddSettings(IEnumerable<SettingDefinition> definitions, int indent)
@@ -244,11 +271,16 @@ namespace ConfigCraft.Controls
             }
         }
 
-        // 入力欄の表示は SettingInputGroup が切り替えるため、表示名を合わせる。
+        // 入力欄とカテゴリの CheckBox の表示は SettingInputGroup が切り替えるため、表示名を合わせる。
         private void ShowStates()
         {
-            foreach (Row row in _rows.Where(r => r.Key != null))
+            foreach (Row row in _rows)
             {
+                if (row.CategoryName != null)
+                {
+                    row.IsHidden = !_source.IsCategoryVisible(row.CategoryName);
+                    continue;
+                }
                 SettingState state = _source.GetState(row.Key);
                 row.IsHidden = !state.IsVisible;
                 row.Name.Visible = state.IsVisible;
@@ -279,7 +311,7 @@ namespace ConfigCraft.Controls
                 int inputTop = top + (height - row.InputHeight) / 2;
                 if (row.Name == null)
                 {
-                    row.Input.Location = new Point(Spacing, inputTop);
+                    row.Input.Location = new Point(Spacing + row.Indent, inputTop);
                 }
                 else
                 {
@@ -299,6 +331,9 @@ namespace ConfigCraft.Controls
         /// <summary>カテゴリか設定の1行。カテゴリの行は、CheckBox を Input とし、Key と Name などは null。</summary>
         private sealed class Row
         {
+            /// <summary>カテゴリの名称。設定の行では null。</summary>
+            public string CategoryName { get; set; }
+
             public string Key { get; set; }
 
             public int Indent { get; set; }

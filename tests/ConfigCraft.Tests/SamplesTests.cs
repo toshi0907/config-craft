@@ -47,6 +47,8 @@ namespace ConfigCraft.Tests
             Assert.IsTrue(_ruleSet.Definitions.Categories.Any(c => c.IsCheckedInitially));
             Assert.IsTrue(_ruleSet.Definitions.Categories.Any(c => !c.IsCheckedInitially));
             Assert.IsTrue(items.Any(d => _ruleSet.Definitions.FindCategory(d.Key) == null));
+            Assert.IsTrue(_ruleSet.Definitions.Categories.Any(
+                c => _ruleSet.Definitions.GetSelfAndAncestors(c).Count() == 3));
         }
 
         [TestMethod]
@@ -74,7 +76,7 @@ namespace ConfigCraft.Tests
 
             CollectionAssert.AreEqual(new[] { "required_text" }, GetErrorKeys(evaluator));
             Assert.IsTrue(evaluator.CanSave);
-            AssertCategories(evaluator, true, true, false, true);
+            AssertCategories(evaluator, true, true, false, true, true, true, true, true);
             Assert.IsFalse(evaluator.GetState("disable_target").IsEnabled);
             Assert.IsFalse(evaluator.GetState("disable_chain").IsEnabled);
         }
@@ -87,7 +89,7 @@ namespace ConfigCraft.Tests
             var evaluator = new DependencyEvaluator(_ruleSet, document);
 
             Assert.AreEqual(0, GetErrorKeys(evaluator).Length);
-            AssertCategories(evaluator, true, true, false, true);
+            AssertCategories(evaluator, true, true, false, true, true, true, true, true);
             // 取得の方法によって改行が変わっていても比べられるようにする。
             Assert.AreEqual(text.Replace("\r\n", "\n"), evaluator.CreateDocument().ToText().Replace("\r\n", "\n"));
 
@@ -102,7 +104,7 @@ namespace ConfigCraft.Tests
         {
             DependencyEvaluator evaluator = Open("category.txt");
 
-            AssertCategories(evaluator, false, false, true, true);
+            AssertCategories(evaluator, false, false, true, true, true, true, true, false);
             Assert.AreEqual("", evaluator.GetValue("category_value"));
 
             evaluator.SetValue("hidden_flag", "1");
@@ -226,6 +228,22 @@ namespace ConfigCraft.Tests
 
             Assert.AreEqual("表示された", evaluator.GetValue("category_value"));
             CollectionAssert.AreEqual(new[] { "hidden_required", "required_text" }, GetErrorKeys(evaluator));
+        }
+
+        [TestMethod]
+        public void 上位カテゴリの切り替えで下位の設定の表示を確認できる()
+        {
+            var evaluator = new DependencyEvaluator(_ruleSet, new ConfigDocument());
+            var keys = new[] { "tree_top", "tree_a", "tree_a_child", "tree_b" };
+
+            evaluator.SetCategoryChecked("下位カテゴリB", false);
+            evaluator.SetCategoryChecked("上位カテゴリ", false);
+            Assert.IsFalse(keys.Any(k => evaluator.GetState(k).IsVisible));
+
+            evaluator.SetCategoryChecked("上位カテゴリ", true);
+            CollectionAssert.AreEqual(
+                new[] { "tree_top", "tree_a", "tree_a_child" },
+                keys.Where(k => evaluator.GetState(k).IsVisible).ToArray());
         }
 
         private static string GetPath(string name)

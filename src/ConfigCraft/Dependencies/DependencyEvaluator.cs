@@ -8,7 +8,7 @@ namespace ConfigCraft.Dependencies
 {
     /// <summary>
     /// 定義されたすべての設定の値を保持し、値やカテゴリのチェックの変更に応じて依存関係を処理します。
-    /// カテゴリのチェックが外れている設定は、無効な設定として扱います。
+    /// 属するカテゴリか、その上位のカテゴリのチェックが外れている設定は、無効な設定として扱います。
     /// </summary>
     public sealed class DependencyEvaluator
     {
@@ -28,6 +28,7 @@ namespace ConfigCraft.Dependencies
         /// この時点で条件を満たしていても、値の自動設定は行いません。
         /// カテゴリのチェックは、紐づく設定がファイルにあるかどうかに合わせます。
         /// ファイルに設定が1つもない場合と、紐づく設定がないカテゴリは、定義の初期状態にします。
+        /// ただし、下位のカテゴリに紐づく設定がファイルにあるカテゴリは、常にチェックします。
         /// </summary>
         public DependencyEvaluator(DependencyRuleSet ruleSet, ConfigDocument document)
         {
@@ -54,6 +55,13 @@ namespace ConfigCraft.Dependencies
                 c => existingKeys.Count == 0 || c.SettingKeys.Count == 0
                     ? c.IsCheckedInitially
                     : c.SettingKeys.Any(existingKeys.Contains));
+            // 上位のチェックが外れていると下位の設定も保存されないため、ファイルにあれば上位もチェックされていた。
+            foreach (CategoryDefinition category in _definitions.Categories
+                .Where(c => c.SettingKeys.Any(existingKeys.Contains))
+                .SelectMany(c => _definitions.GetSelfAndAncestors(c)))
+            {
+                _categoryChecked[category.Name] = true;
+            }
             Evaluate();
             MarkAsSaved();
         }
@@ -116,15 +124,24 @@ namespace ConfigCraft.Dependencies
             Change(() => _values[key] = newValue);
         }
 
-        /// <summary>カテゴリがチェックされているかどうかを返します。</summary>
+        /// <summary>カテゴリがチェックされているかどうかを返します。上位カテゴリのチェックは含めません。</summary>
         public bool IsCategoryChecked(string name)
         {
             ThrowIfUndefinedCategory(name);
             return _categoryChecked[name];
         }
 
+        /// <summary>カテゴリを表示するかどうかを返します。上位のカテゴリが1つでもチェックされていなければ表示しません。</summary>
+        public bool IsCategoryVisible(string name)
+        {
+            ThrowIfUndefinedCategory(name);
+            CategoryDefinition category = _definitions.Categories.First(c => c.Name == name);
+            return _definitions.GetSelfAndAncestors(category).Skip(1).All(c => _categoryChecked[c.Name]);
+        }
+
         /// <summary>
-        /// カテゴリのチェックを変更し、依存関係を処理します。紐づく設定の有効・無効が変わるため、
+        /// カテゴリのチェックを変更し、依存関係を処理します。下位のカテゴリのチェックは変えません。
+        /// 下位のカテゴリも含めて、紐づく設定の有効・無効が変わるため、
         /// 値の変更と同じく、この変更で新たに条件を満たした依存関係の値を自動設定します。
         /// </summary>
         public void SetCategoryChecked(string name, bool isChecked)
@@ -310,7 +327,8 @@ namespace ConfigCraft.Dependencies
         private bool IsVisible(string key)
         {
             CategoryDefinition category = _definitions.FindCategory(key);
-            return category == null || _categoryChecked[category.Name];
+            return category == null
+                || _definitions.GetSelfAndAncestors(category).All(c => _categoryChecked[c.Name]);
         }
 
         private bool IsEnabled(string key)

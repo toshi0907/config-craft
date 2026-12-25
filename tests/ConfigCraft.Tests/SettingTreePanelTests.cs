@@ -89,6 +89,70 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 下位のカテゴリを属する設定の下に字下げして並べる()
+        {
+            ShowTree();
+
+            // 定義の順ではなく、階層の順に並ぶ。
+            AssertRows("[親]", "p", "[子1]", "c1", "[孫]", "g", "[子2]", "c2", "[別]", "o", "name");
+            int step = Name("p").Left - Category("親").Left;
+            Assert.IsTrue(step > 0);
+            Assert.AreEqual(Category("親").Left, Category("別").Left);
+            Assert.AreEqual(Category("親").Left + step, Category("子1").Left);
+            Assert.AreEqual(Category("子1").Left, Category("子2").Left);
+            Assert.AreEqual(Category("子1").Left + step, Name("c1").Left);
+            Assert.AreEqual(Category("子1").Left + step, Category("孫").Left);
+            Assert.AreEqual(Category("孫").Left + step, Name("g").Left);
+            Assert.IsTrue(_group.Find("g").Control.Left > Name("g").Right);
+            Assert.AreEqual(_group.Find("p").Control.Left, _group.Find("g").Control.Left);
+        }
+
+        [TestMethod]
+        public void 上位のチェックを外すと下位のカテゴリも隠して行を詰める()
+        {
+            ShowTree();
+            int top = Category("別").Top;
+
+            Category("子1").Checked = false;
+            AssertRows("[親]", "p", "[子1]", "[子2]", "c2", "[別]", "o", "name");
+
+            Category("親").Checked = false;
+            AssertRows("[親]", "[別]", "o", "name");
+            Assert.IsFalse(Name("g").Visible);
+            Assert.IsTrue(Category("別").Top < Category("親").Bottom + Category("親").Height);
+
+            Category("親").Checked = true;
+            AssertRows("[親]", "p", "[子1]", "[子2]", "c2", "[別]", "o", "name");
+
+            Category("子1").Checked = true;
+            AssertRows("[親]", "p", "[子1]", "c1", "[孫]", "g", "[子2]", "c2", "[別]", "o", "name");
+            Assert.AreEqual(top, Category("別").Top);
+        }
+
+        [TestMethod]
+        public void 階層が深くて幅が足りない時は横にスクロールする()
+        {
+            CategoryDefinition[] categories = Enumerable.Range(0, 100)
+                .Select(i => new CategoryDefinition(
+                    "c" + i, i == 99 ? new[] { "k" } : new string[0], true, i == 0 ? null : "c" + (i - 1)))
+                .ToArray();
+            _group = new SettingInputGroup(
+                new DependencyRuleSet(
+                    new SettingDefinitions(new[] { new TextDefinition("k") }, categories), new DependencyRule[0]),
+                new ConfigDocument());
+            _panel.Source = _group;
+            // スクロールバーは、ウィンドウを作るまで表示されない。
+            _panel.CreateControl();
+            _panel.Width = 400;
+
+            Assert.IsTrue(_panel.HorizontalScroll.Visible);
+            Control input = _group.Find("k").Control;
+            Assert.IsTrue(input.Left > Name("k").Right);
+            Assert.IsTrue(input.Right <= input.Parent.Width);
+            Assert.IsTrue(Category("c99").Right <= input.Parent.Width);
+        }
+
+        [TestMethod]
         public void 必須かどうかが変わると印も変わる()
         {
             Show("", @"{""target"":""host"",""require"":true,""when"":{""key"":""tls"",""equals"":1}}");
@@ -258,6 +322,23 @@ namespace ConfigCraft.Tests
         private void Show(string config, string dependencies = "")
         {
             _group = CreateGroup(config, dependencies);
+            _panel.Source = _group;
+        }
+
+        private void ShowTree()
+        {
+            var definitions = new SettingDefinitions(
+                new[] { "name", "g", "c2", "c1", "p", "o" }.Select(k => new TextDefinition(k)),
+                new[]
+                {
+                    new CategoryDefinition("孫", new[] { "g" }, true, "子1"),
+                    new CategoryDefinition("親", new[] { "p" }),
+                    new CategoryDefinition("別", new[] { "o" }),
+                    new CategoryDefinition("子1", new[] { "c1" }, true, "親"),
+                    new CategoryDefinition("子2", new[] { "c2" }, true, "親")
+                });
+            _group = new SettingInputGroup(
+                new DependencyRuleSet(definitions, new DependencyRule[0]), new ConfigDocument());
             _panel.Source = _group;
         }
 

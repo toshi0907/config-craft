@@ -91,7 +91,8 @@ namespace ConfigCraft.Controls
 
         /// <summary>
         /// カテゴリを表す CheckBox。定義の順序で並び、Name と Text の初期値はカテゴリの名称です。
-        /// チェックを外すと、紐づく設定の Control を非表示にします。
+        /// チェックを外すと、紐づく設定の Control と、下位のカテゴリの CheckBox、その設定の Control を非表示にします。
+        /// 下位のカテゴリのチェックは変えないため、チェックを戻すと元の表示に戻ります。
         /// </summary>
         public ReadOnlyCollection<CheckBox> CategoryCheckBoxes { get; private set; }
 
@@ -127,6 +128,14 @@ namespace ConfigCraft.Controls
         public SettingState GetState(string key)
         {
             return _evaluator.GetState(key);
+        }
+
+        /// <summary>
+        /// カテゴリの CheckBox を表示するかどうかを返します。上位のカテゴリのチェックが外れていれば表示しません。
+        /// </summary>
+        public bool IsCategoryVisible(string name)
+        {
+            return _evaluator.IsCategoryVisible(name);
         }
 
         /// <summary>設定の現在の問題点を返します。なければ null を返します。</summary>
@@ -411,6 +420,10 @@ namespace ConfigCraft.Controls
             foreach (SettingInput input in Inputs)
             {
                 ShowState(input);
+            }
+            foreach (CheckBox checkBox in CategoryCheckBoxes)
+            {
+                Show(() => checkBox.Visible = _evaluator.IsCategoryVisible(_categoryNames[checkBox]));
             }
         }
 

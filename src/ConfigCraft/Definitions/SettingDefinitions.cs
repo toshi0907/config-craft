@@ -14,11 +14,16 @@ namespace ConfigCraft.Definitions
     {
         private readonly Dictionary<string, SettingDefinition> _byKey;
         private readonly Dictionary<string, CategoryDefinition> _categoryByKey;
+        private readonly Dictionary<string, CategoryDefinition> _categoryByName;
+
+        // 上位カテゴリの名称ごとの、直下のカテゴリ。
+        private readonly ILookup<string, CategoryDefinition> _childrenByParentName;
 
         /// <param name="items">すべての設定の定義。</param>
         /// <param name="categories">すべてのカテゴリの定義。省略時はカテゴリなし。</param>
         /// <exception cref="ArgumentException">
         /// キーかカテゴリの名称が重複しているか、カテゴリに、定義にない設定かほかのカテゴリの設定が含まれています。
+        /// または、上位カテゴリが定義にないか、循環しています。
         /// </exception>
         public SettingDefinitions(
             IEnumerable<SettingDefinition> items, IEnumerable<CategoryDefinition> categories = null)
@@ -40,13 +45,14 @@ namespace ConfigCraft.Definitions
 
             Categories = (categories ?? Enumerable.Empty<CategoryDefinition>()).ToList().AsReadOnly();
             _categoryByKey = new Dictionary<string, CategoryDefinition>();
-            var names = new HashSet<string>();
+            _categoryByName = new Dictionary<string, CategoryDefinition>();
             foreach (CategoryDefinition category in Categories)
             {
-                if (!names.Add(category.Name))
+                if (_categoryByName.ContainsKey(category.Name))
                 {
                     throw new ArgumentException(string.Format("カテゴリ「{0}」が重複しています。", category.Name));
                 }
+                _categoryByName.Add(category.Name, category);
                 foreach (string key in category.SettingKeys)
                 {
                     if (!_byKey.ContainsKey(key))
@@ -61,6 +67,8 @@ namespace ConfigCraft.Definitions
                     _categoryByKey.Add(key, category);
                 }
             }
+            ValidateParents();
+            _childrenByParentName = Categories.Where(c => c.ParentName != null).ToLookup(c => c.ParentName);
         }
 
         /// <summary>すべての定義。ファイル内の順序で並びます。</summary>
@@ -81,6 +89,26 @@ namespace ConfigCraft.Definitions
         {
             CategoryDefinition category;
             return _categoryByKey.TryGetValue(key, out category) ? category : null;
+        }
+
+        /// <summary>カテゴリ自身と、そのすべての上位カテゴリを、下位から順に返します。</summary>
+        /// <param name="category"><see cref="Categories"/> に含まれるカテゴリ。</param>
+        public IEnumerable<CategoryDefinition> GetSelfAndAncestors(CategoryDefinition category)
+        {
+            if (category == null)
+            {
+                throw new ArgumentNullException("category");
+            }
+            return EnumerateSelfAndAncestors(category);
+        }
+
+        /// <summary>直下のカテゴリを、ファイル内の順序で返します。</summary>
+        /// <param name="parent">上位カテゴリ。null なら最上位のカテゴリを返します。</param>
+        public IEnumerable<CategoryDefinition> GetChildCategories(CategoryDefinition parent)
+        {
+            return parent == null
+                ? Categories.Where(c => c.ParentName == null)
+                : _childrenByParentName[parent.Name];
         }
 
         /// <summary>UTF-8 のファイルを読み込みます。BOM の有無は問いません。</summary>
@@ -118,6 +146,43 @@ namespace ConfigCraft.Definitions
             }
         }
 
+        private IEnumerable<CategoryDefinition> EnumerateSelfAndAncestors(CategoryDefinition category)
+        {
+            while (category != null)
+            {
+                yield return category;
+                category = category.ParentName == null ? null : _categoryByName[category.ParentName];
+            }
+        }
+
+        private void ValidateParents()
+        {
+            CategoryDefinition orphan = Categories.FirstOrDefault(
+                c => c.ParentName != null && !_categoryByName.ContainsKey(c.ParentName));
+            if (orphan != null)
+            {
+                throw new ArgumentException(string.Format(
+                    "カテゴリ「{0}」の上位カテゴリ「{1}」は定義されていません。", orphan.Name, orphan.ParentName));
+            }
+
+            // 最上位までたどれると確かめたカテゴリ。
+            var valid = new HashSet<CategoryDefinition>();
+            foreach (CategoryDefinition category in Categories)
+            {
+                var path = new HashSet<CategoryDefinition>();
+                foreach (CategoryDefinition current in
+                    EnumerateSelfAndAncestors(category).TakeWhile(c => !valid.Contains(c)))
+                {
+                    if (!path.Add(current))
+                    {
+                        throw new ArgumentException(
+                            string.Format("カテゴリ「{0}」の上位カテゴリの指定が循環しています。", current.Name));
+                    }
+                }
+                valid.UnionWith(path);
+            }
+        }
+
         // JSON では設定ごとにカテゴリを指定するため、カテゴリごとにまとめ直す。
         private static SettingDefinitions Create(List<ParsedSetting> settings, List<CategoryDefinition> categories)
         {
@@ -134,7 +199,8 @@ namespace ConfigCraft.Definitions
                 categories.Select(c => new CategoryDefinition(
                     c.Name,
                     settings.Where(s => s.CategoryName == c.Name).Select(s => s.Definition.Key),
-                    c.IsCheckedInitially)));
+                    c.IsCheckedInitially,
+                    c.ParentName)));
         }
 
         private static CategoryDefinition ParseCategory(object item, int index)
@@ -145,7 +211,8 @@ namespace ConfigCraft.Definitions
                 var category = new CategoryDefinition(
                     reader.RequiredString("name"),
                     Enumerable.Empty<string>(),
-                    reader.OptionalBoolean("checked", true));
+                    reader.OptionalBoolean("checked", true),
+                    reader.OptionalString("parent"));
                 reader.RejectUnread();
                 return category;
             }

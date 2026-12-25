@@ -35,6 +35,12 @@ any_target=,
 combined_target=自由B,
 priority_target=ファイルの値,
 
+# カテゴリの階層
+tree_top=上位,
+tree_a=下位A,
+tree_a_child=Aの下位,
+tree_b=下位B,
+
 # カテゴリなし
 required_text=入力済み,
 required_number=3,

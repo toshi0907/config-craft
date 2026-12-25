@@ -14,7 +14,9 @@ namespace ConfigCraft.Definitions
         /// <param name="name">画面に表示する名称。前後の空白は無視します。</param>
         /// <param name="settingKeys">カテゴリに紐づける設定のキー。</param>
         /// <param name="isCheckedInitially">設定が1つもないファイルを開いた時の、チェックの初期状態。</param>
-        public CategoryDefinition(string name, IEnumerable<string> settingKeys, bool isCheckedInitially = true)
+        /// <param name="parentName">上位カテゴリの名称。前後の空白は無視します。最上位なら null。</param>
+        public CategoryDefinition(
+            string name, IEnumerable<string> settingKeys, bool isCheckedInitially = true, string parentName = null)
         {
             if (name == null)
             {
@@ -31,6 +33,14 @@ namespace ConfigCraft.Definitions
             }
             SettingKeys = settingKeys.Select(EntryLine.NormalizeKey).ToList().AsReadOnly();
             IsCheckedInitially = isCheckedInitially;
+            if (parentName != null)
+            {
+                ParentName = parentName.Trim();
+                if (ParentName.Length == 0)
+                {
+                    throw new ArgumentException("上位カテゴリの名称が空です。", "parentName");
+                }
+            }
         }
 
         public string Name { get; private set; }
@@ -40,5 +50,8 @@ namespace ConfigCraft.Definitions
 
         /// <summary>設定が1つもないファイルを開いた時の、チェックの初期状態。</summary>
         public bool IsCheckedInitially { get; private set; }
+
+        /// <summary>上位カテゴリの名称。最上位なら null。</summary>
+        public string ParentName { get; private set; }
     }
 }
