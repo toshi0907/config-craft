@@ -36,26 +36,33 @@ namespace ConfigCraft.Definitions
 
         /// <summary>
         /// JSON の文字列を解析します。オブジェクトは IDictionary&lt;string, object&gt;、配列は object[] で返します。
+        /// 内容は機密情報かもしれないため、誤りの通知に含めません。
         /// </summary>
         public static object ParseObject(string json)
         {
+            var serializer = new JavaScriptSerializer();
+            if (json.Length > serializer.MaxJsonLength)
+            {
+                throw new ArgumentException(
+                    string.Format("内容が大きすぎます。{0} 文字以内にしてください。", serializer.MaxJsonLength));
+            }
             object root;
             try
             {
-                root = new JavaScriptSerializer().DeserializeObject(json);
+                root = serializer.DeserializeObject(json);
             }
             catch (ArgumentException ex)
             {
-                throw new ArgumentException("JSON の形式が正しくありません: " + ex.Message, ex);
+                throw CreateSyntaxException(json, ex);
             }
             catch (InvalidOperationException ex)
             {
-                throw new ArgumentException("JSON の形式が正しくありません: " + ex.Message, ex);
+                throw CreateSyntaxException(json, ex);
             }
             catch (FormatException ex)
             {
                 // 「\uZZZZ」のような誤ったエスケープ。
-                throw new ArgumentException("JSON の形式が正しくありません: " + ex.Message, ex);
+                throw CreateSyntaxException(json, ex);
             }
             RejectRoundedNumbers(json);
             return root;
@@ -187,6 +194,39 @@ namespace ConfigCraft.Definitions
             }
         }
 
+        // 元の例外の Message にはファイル全体の内容が含まれることがあるため、Message も例外も引き継がず、行番号だけを使う。
+        private static ArgumentException CreateSyntaxException(string json, Exception ex)
+        {
+            int? index = FindErrorIndex(json, ex.Message);
+            return new ArgumentException(index == null
+                ? "JSON の形式が正しくありません。"
+                : string.Format("JSON の形式が正しくありません。{0}行目の付近を確かめてください。", GetLineNumber(json, index.Value)));
+        }
+
+        /// <summary>
+        /// JavaScriptSerializer の「理由 (位置): 元の JSON」という形の Message から、誤りの位置を取り出します。
+        /// 位置を含まない Message なら null を返します。
+        /// </summary>
+        private static int? FindErrorIndex(string json, string message)
+        {
+            string suffix = "): " + json;
+            if (!message.EndsWith(suffix, StringComparison.Ordinal))
+            {
+                return null;
+            }
+            string reason = message.Substring(0, message.Length - suffix.Length);
+            int index;
+            return int.TryParse(
+                reason.Substring(reason.LastIndexOf('(') + 1), NumberStyles.None, CultureInfo.InvariantCulture, out index)
+                ? index
+                : (int?)null;
+        }
+
+        private static int GetLineNumber(string json, int index)
+        {
+            return json.Take(index).Count(c => c == '\n') + 1;
+        }
+
         // JavaScriptSerializer は桁数の多すぎる小数を黙って丸めるため、元の文字列で確かめる。
         private static void RejectRoundedNumbers(string json)
         {
@@ -196,7 +236,8 @@ namespace ConfigCraft.Definitions
                 decimal parsed;
                 if (number.Success && !NumberDefinition.TryParse(number.Value, out parsed))
                 {
-                    throw new ArgumentException(string.Format("数値「{0}」は桁数が多すぎます。", number.Value));
+                    throw new ArgumentException(string.Format(
+                        "{0}行目の数値は桁数が多すぎます。", GetLineNumber(json, number.Index)));
                 }
             }
         }

@@ -57,7 +57,10 @@ namespace ConfigCraft.Definitions
         /// <summary>初期値の指定がない時に使う、種類ごとの初期値。</summary>
         protected abstract string StandardInitialValue { get; }
 
-        /// <summary>値を検査します。問題があればその理由を、なければ null を返します。</summary>
+        /// <summary>
+        /// 値を検査します。問題があればその理由を、なければ null を返します。
+        /// 値は機密情報かもしれないため、理由に含めません。
+        /// </summary>
         public abstract string Validate(string value);
 
         /// <summary>2つの値が、設定の値として同じかどうかを返します。</summary>
@@ -90,9 +93,7 @@ namespace ConfigCraft.Definitions
 
         public override string Validate(string value)
         {
-            return value == Off || value == On
-                ? null
-                : string.Format("「{0}」は 0 か 1 ではありません。", value);
+            return value == Off || value == On ? null : "0 か 1 ではありません。";
         }
     }
 
@@ -183,21 +184,21 @@ namespace ConfigCraft.Definitions
             decimal number;
             if (!TryParse(value, out number))
             {
-                return string.Format("「{0}」は数字ではないか、桁数が多すぎます。", value);
+                return "数字ではないか、桁数が多すぎます。";
             }
             if (number < Minimum)
             {
-                return string.Format("「{0}」は最小値 {1} を下回っています。", value, Format(Minimum));
+                return string.Format("最小値 {0} を下回っています。", Format(Minimum));
             }
             if (number > Maximum)
             {
-                return string.Format("「{0}」は最大値 {1} を超えています。", value, Format(Maximum));
+                return string.Format("最大値 {0} を超えています。", Format(Maximum));
             }
             if (!FitsDecimalPlaces(number, DecimalPlaces))
             {
                 return DecimalPlaces == 0
-                    ? string.Format("「{0}」は整数ではありません。", value)
-                    : string.Format("「{0}」は小数が {1} 桁を超えています。", value, DecimalPlaces);
+                    ? "整数ではありません。"
+                    : string.Format("小数が {0} 桁を超えています。", DecimalPlaces);
             }
             return null;
         }
@@ -311,9 +312,7 @@ namespace ConfigCraft.Definitions
 
         public override string Validate(string value)
         {
-            return Options.Contains(value)
-                ? null
-                : string.Format("「{0}」は選択肢にありません。", value);
+            return Options.Contains(value) ? null : "選択肢にありません。";
         }
     }
 }

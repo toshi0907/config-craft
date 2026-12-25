@@ -58,9 +58,9 @@
             this._messageLabel.Location = new System.Drawing.Point(0, 0);
             this._messageLabel.Name = "_messageLabel";
             this._messageLabel.Padding = new System.Windows.Forms.Padding(6);
-            this._messageLabel.Size = new System.Drawing.Size(784, 52);
+            this._messageLabel.Size = new System.Drawing.Size(784, 66);
             this._messageLabel.TabIndex = 0;
-            this._messageLabel.Text = "開いたファイルに、settings.json に定義がない設定があります。チェックを付けた設定を settings.json に登録します。\r\n種類とカテゴリは、一覧で行を選んでから下で変えます。Ctrl キーか Shift キーを押しながら選ぶと、まとめて変えられます。\r\n登録しない設定はファイルに残り、次に開いた時にもう一度表示します。";
+            this._messageLabel.Text = "開いたファイルに、settings.json に定義がない設定があります。チェックを付けた設定を settings.json に登録します。\r\nキーを書き込みます。種類が choice の設定は、値も選択肢として書き込みます。\r\n種類とカテゴリは、一覧で行を選んでから下で変えます。Ctrl キーか Shift キーを押しながら選ぶと、まとめて変えられます。\r\n登録しない設定はファイルに残り、次に開いた時にもう一度表示します。";
             this._messageLabel.UseMnemonic = false;
             // 
             // _listView
@@ -75,9 +75,9 @@
             this._listView.FullRowSelect = true;
             this._listView.HeaderStyle = System.Windows.Forms.ColumnHeaderStyle.Nonclickable;
             this._listView.HideSelection = false;
-            this._listView.Location = new System.Drawing.Point(0, 52);
+            this._listView.Location = new System.Drawing.Point(0, 66);
             this._listView.Name = "_listView";
-            this._listView.Size = new System.Drawing.Size(784, 395);
+            this._listView.Size = new System.Drawing.Size(784, 381);
             this._listView.TabIndex = 1;
             this._listView.UseCompatibleStateImageBehavior = false;
             this._listView.View = System.Windows.Forms.View.Details;

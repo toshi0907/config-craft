@@ -110,6 +110,7 @@
     <Compile Include="SettingsEditorForm.Designer.cs">
       <DependentUpon>SettingsEditorForm.cs</DependentUpon>
     </Compile>
+    <Compile Include="UnexpectedErrors.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config" />

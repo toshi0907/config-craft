@@ -9,6 +9,7 @@ namespace ConfigCraft
         [STAThread]
         private static void Main()
         {
+            UnexpectedErrors.Handle();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 

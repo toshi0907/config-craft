@@ -61,7 +61,7 @@ namespace ConfigCraft.Dependencies
             if (_isNumber && !NumberDefinition.TryParse(value, out _number))
             {
                 throw new ArgumentException(
-                    string.Format("「{0}」と比べる値「{1}」は数字ではありません。", definition.Key, value));
+                    string.Format("「{0}」と比べる値が数字ではありません。", definition.Key));
             }
             if (!_isNumber && (comparison == ComparisonOperator.AtLeast || comparison == ComparisonOperator.AtMost))
             {

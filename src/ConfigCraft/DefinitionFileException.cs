@@ -8,7 +8,7 @@ namespace ConfigCraft
     /// </summary>
     public class DefinitionFileException : Exception
     {
-        // JSON の誤りの理由にはファイル全体の内容が含まれることがあり、そのままでは画面に収まらない。
+        // 理由には長いキーなどが含まれることがあり、そのままでは画面に収まらない。
         private const int MaxReasonLength = 300;
 
         public DefinitionFileException(string fileName, string reason, Exception innerException = null)

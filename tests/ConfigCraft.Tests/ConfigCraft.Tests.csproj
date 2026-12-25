@@ -53,6 +53,7 @@
     <Compile Include="PreviewTextBoxTests.cs" />
     <Compile Include="RedefinitionTests.cs" />
     <Compile Include="SamplesTests.cs" />
+    <Compile Include="SecurityTests.cs" />
     <Compile Include="SettingDefinitionsTests.cs" />
     <Compile Include="SettingInputGroupTests.cs" />
     <Compile Include="SettingInputTests.cs" />
