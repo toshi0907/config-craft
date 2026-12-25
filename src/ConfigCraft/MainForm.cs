@@ -72,6 +72,7 @@ namespace ConfigCraft
         /// <summary>
         /// ファイルを選んで開きます。開けない場合は理由を表示し、編集中の内容を残します。
         /// 未保存の変更があれば、先に保存するかどうかを尋ねます。
+        /// 開いたファイルに、設定定義ファイルに定義がない設定があれば、登録する画面を表示します。
         /// </summary>
         public void OpenFile()
         {
@@ -96,6 +97,7 @@ namespace ConfigCraft
             }
             ShowDocument(document);
             SetFilePath(path);
+            RegisterUnregisteredSettings(document);
         }
 
         /// <summary>
@@ -126,15 +128,9 @@ namespace ConfigCraft
         /// </summary>
         public void EditDefinitions()
         {
-            SettingDefinitions definitions;
-            try
+            SettingDefinitions definitions = LoadDefinitions();
+            if (definitions == null)
             {
-                // 起動した後にほかのアプリで変えられた内容を失わないように、ファイルから読み込み直す。
-                definitions = DefinitionFiles.LoadSettings(_definitionFolder);
-            }
-            catch (DefinitionFileException ex)
-            {
-                _dialogs.ShowError(this, ex.Message);
                 return;
             }
             using (var editor = new SettingsEditorForm(_definitionFolder, definitions, _dialogs))
@@ -142,10 +138,7 @@ namespace ConfigCraft
                 _dialogs.ShowSettingsEditor(this, editor);
                 if (editor.SavedRuleSet != null)
                 {
-                    ShowInputGroup(_inputGroup.Redefine(
-                        editor.SavedRuleSet, editor.KeyChanges, editor.CategoryNameChanges));
-                    _ruleSet = editor.SavedRuleSet;
-                    UpdateTitle();
+                    Redefine(editor.SavedRuleSet, editor.KeyChanges, editor.CategoryNameChanges);
                 }
             }
         }
@@ -166,6 +159,61 @@ namespace ConfigCraft
         {
             base.OnShown(e);
             SelectFirstInput();
+        }
+
+        /// <summary>
+        /// 開いた設定ファイルに、設定定義ファイルに定義がない設定があれば、登録する画面を表示し、登録した設定を入力欄に加えます。
+        /// </summary>
+        private void RegisterUnregisteredSettings(ConfigDocument document)
+        {
+            if (document.Entries.All(e => _ruleSet.Definitions.Find(e.Key) != null))
+            {
+                return;
+            }
+            SettingDefinitions definitions = LoadDefinitions();
+            if (definitions == null)
+            {
+                return;
+            }
+            var settings = new UnregisteredSettings(definitions, document);
+            // 起動した後に、ほかのアプリで定義に加えられていることもある。
+            if (settings.Items.Count == 0)
+            {
+                return;
+            }
+            using (var form = new RegistrationForm(_definitionFolder, settings, _dialogs))
+            {
+                _dialogs.ShowRegistration(this, form);
+                if (form.SavedRuleSet != null)
+                {
+                    Redefine(form.SavedRuleSet, NameChanges.None, NameChanges.None);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 設定定義ファイルを、起動した後にほかのアプリで変えられた内容を失わないように、読み込み直します。
+        /// 読み込めない場合は理由を表示し、null を返します。
+        /// </summary>
+        private SettingDefinitions LoadDefinitions()
+        {
+            try
+            {
+                return DefinitionFiles.LoadSettings(_definitionFolder);
+            }
+            catch (DefinitionFileException ex)
+            {
+                _dialogs.ShowError(this, ex.Message);
+                return null;
+            }
+        }
+
+        /// <summary>保存した新しい定義を、編集中の値を残したまま入力欄に反映します。</summary>
+        private void Redefine(DependencyRuleSet ruleSet, NameChanges keyChanges, NameChanges categoryNameChanges)
+        {
+            ShowInputGroup(_inputGroup.Redefine(ruleSet, keyChanges, categoryNameChanges));
+            _ruleSet = ruleSet;
+            UpdateTitle();
         }
 
         private void ShowNewFile()

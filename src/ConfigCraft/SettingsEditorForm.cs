@@ -17,7 +17,7 @@ namespace ConfigCraft
         private const int MaxShownDependencies = 10;
 
         // 「種類」に並べる名前。SettingType の順序に合わせる。
-        private static readonly string[] TypeNames =
+        internal static readonly string[] TypeNames =
         {
             "flag（0 か 1）", "number（数字）", "text（文字）", "choice（選択）"
         };
@@ -268,8 +268,7 @@ namespace ConfigCraft
         private static void ShowChoices(
             ComboBox comboBox, IEnumerable<CategoryDraft> categories, CategoryDraft selected)
         {
-            CategoryChoice[] choices = new CategoryDraft[] { null }.Concat(categories)
-                .Select(c => new CategoryChoice(c)).ToArray();
+            CategoryChoice[] choices = CategoryChoice.CreateAll(categories);
             comboBox.BeginUpdate();
             comboBox.Items.Clear();
             comboBox.Items.AddRange(choices);
@@ -464,28 +463,6 @@ namespace ConfigCraft
             {
                 DialogResult = DialogResult.OK;
                 Close();
-            }
-        }
-
-        /// <summary>カテゴリを選ぶ入力欄の項目。</summary>
-        private sealed class CategoryChoice
-        {
-            private readonly string _text;
-
-            public CategoryChoice(CategoryDraft category)
-            {
-                Category = category;
-                // 同じような名称でも区別できるように、上位のカテゴリから並べる。
-                _text = category == null
-                    ? "（なし）"
-                    : string.Join(" > ", DefinitionDraft.GetSelfAndAncestors(category).Reverse().Select(c => c.Name));
-            }
-
-            public CategoryDraft Category { get; private set; }
-
-            public override string ToString()
-            {
-                return _text;
             }
         }
     }

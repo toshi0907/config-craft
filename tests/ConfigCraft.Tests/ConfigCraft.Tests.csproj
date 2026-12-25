@@ -57,6 +57,7 @@
     <Compile Include="SettingInputGroupTests.cs" />
     <Compile Include="SettingInputTests.cs" />
     <Compile Include="SettingTreePanelTests.cs" />
+    <Compile Include="UnregisteredSettingsTests.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
@@ -78,6 +79,10 @@
     </None>
     <None Include="..\..\samples\settings.json">
       <Link>samples\settings.json</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\..\samples\unregistered.txt">
+      <Link>samples\unregistered.txt</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <None Include="..\..\samples\valid.txt">
