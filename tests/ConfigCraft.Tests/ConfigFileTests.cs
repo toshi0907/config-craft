@@ -84,7 +84,12 @@ namespace ConfigCraft.Tests
         public void パスの長さが上限に近くても保存できる()
         {
             // 一時ファイルに分かりやすい名前を付けると、保存先より長くなって上限を超える長さ。
-            string folder = Path.Combine(_folder, new string('a', 237 - _folder.Length - 1));
+            int nameLength = 237 - _folder.Length - 1;
+            if (nameLength < 1)
+            {
+                Assert.Inconclusive("一時フォルダーのパスが長すぎるため、確かめられません。");
+            }
+            string folder = Path.Combine(_folder, new string('a', nameLength));
             Directory.CreateDirectory(folder);
             string path = Path.Combine(folder, "a.txt");
 

@@ -30,12 +30,7 @@ namespace ConfigCraft.Config
         /// <exception cref="EncoderFallbackException">UTF-8 で表せない文字があります。</exception>
         public static void WriteAllText(string path, string text)
         {
-            WriteAllBytes(path, StrictUtf8.GetBytes(text));
-        }
-
-        /// <summary>内容をそのまま書き込みます。保存できなかった場合の扱いは <see cref="WriteAllText"/> と同じです。</summary>
-        public static void WriteAllBytes(string path, byte[] bytes)
-        {
+            byte[] bytes = StrictUtf8.GetBytes(text);
             // 途中で失敗しても元の内容を失わないように、同じフォルダーの別のファイルに書き終えてから置き換える。
             string temporaryPath = GetTemporaryPath(path);
             // ここで失敗した場合は、削除するファイルはない。
@@ -74,12 +69,11 @@ namespace ConfigCraft.Config
         private static string GetTemporaryPath(string path)
         {
             string folder = Path.GetDirectoryName(Path.GetFullPath(path));
-            string randomName = Path.GetRandomFileName();
+            string name = Path.GetFileNameWithoutExtension(Path.GetRandomFileName()) + ".tmp";
             // 強制終了などで残った時に、利用者が見つけて削除できる名前にする。
-            string temporaryPath = Path.Combine(
-                folder, "ConfigCraft-" + Path.GetFileNameWithoutExtension(randomName) + ".tmp");
+            string temporaryPath = Path.Combine(folder, "ConfigCraft-" + name);
             // 保存先のパスが長い時に、一時ファイルのパスだけが上限を超えて保存できなくなることを防ぐ。
-            return temporaryPath.Length < MaxPathLength ? temporaryPath : Path.Combine(folder, randomName);
+            return temporaryPath.Length < MaxPathLength ? temporaryPath : Path.Combine(folder, name);
         }
 
         /// <returns>削除できれば true。ネットワークの切断などで、残っているかどうかを確かめられない場合も false。</returns>

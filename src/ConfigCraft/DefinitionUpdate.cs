@@ -79,7 +79,8 @@ namespace ConfigCraft
                         }
                         else
                         {
-                            Utf8File.WriteAllBytes(settingsPath, original);
+                            // 新しいファイルを作れない時や空き容量がない時も戻せるように、直接書き込む。
+                            File.WriteAllBytes(settingsPath, original);
                         }
                     });
                 }
