@@ -50,8 +50,8 @@ namespace ConfigCraft.Definitions
             get
             {
                 return new NameChanges(_settings
-                    .Where(s => s.OriginalKey != null && s.OriginalKey != s.Key.Trim())
-                    .ToDictionary(s => s.Key.Trim(), s => s.OriginalKey));
+                    .Where(s => s.ContinuesOriginal && s.OriginalKey != s.CurrentKey)
+                    .ToDictionary(s => s.CurrentKey, s => s.OriginalKey));
             }
         }
 
@@ -163,7 +163,7 @@ namespace ConfigCraft.Definitions
             }
 
             var items = new List<SettingDefinition>();
-            var keys = new HashSet<string>();
+            var keys = new SettingDefinitions.UsedKeys();
             foreach (SettingDraft setting in _settings)
             {
                 SettingDefinition item;
@@ -176,9 +176,10 @@ namespace ConfigCraft.Definitions
                     throw new DefinitionDraftException(
                         setting, string.Format("設定「{0}」: {1}", setting.Key.Trim(), ex.Message), ex);
                 }
-                if (!keys.Add(item.Key))
+                string error = keys.Add(item);
+                if (error != null)
                 {
-                    throw new DefinitionDraftException(setting, string.Format("キー「{0}」が重複しています。", item.Key));
+                    throw new DefinitionDraftException(setting, error);
                 }
                 items.Add(item);
             }
@@ -187,7 +188,7 @@ namespace ConfigCraft.Definitions
                 items,
                 _categories.Select(c => new CategoryDefinition(
                     c.Name,
-                    _settings.Where(s => s.Category == c).Select(s => s.Key),
+                    _settings.Where(s => s.Category == c).Select(s => s.CurrentKey),
                     c.IsCheckedInitially,
                     c.Parent == null ? null : c.Parent.Name)));
         }

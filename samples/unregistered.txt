@@ -13,3 +13,7 @@ new_empty=,
 new_level_1=0,
 new_level_2=1,
 new_level_3=2,
+
+# 同じキーで値が違う設定
+new_option=100,
+new_option=200,

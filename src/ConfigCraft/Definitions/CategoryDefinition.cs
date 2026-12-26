@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
-using ConfigCraft.Config;
 
 namespace ConfigCraft.Definitions
 {
@@ -12,7 +11,7 @@ namespace ConfigCraft.Definitions
     public sealed class CategoryDefinition
     {
         /// <param name="name">画面に表示する名称。前後の空白は無視します。</param>
-        /// <param name="settingKeys">カテゴリに紐づける設定のキー。</param>
+        /// <param name="settingKeys">カテゴリに紐づける設定の <see cref="SettingDefinition.Key"/>。</param>
         /// <param name="isCheckedInitially">設定が1つもないファイルを開いた時の、チェックの初期状態。</param>
         /// <param name="parentName">上位カテゴリの名称。前後の空白は無視します。最上位なら null。</param>
         public CategoryDefinition(
@@ -31,7 +30,7 @@ namespace ConfigCraft.Definitions
             {
                 throw new ArgumentException("カテゴリの名称が空です。", "name");
             }
-            SettingKeys = settingKeys.Select(EntryLine.NormalizeKey).ToList().AsReadOnly();
+            SettingKeys = settingKeys.Select(FixedDefinition.NormalizeSettingKey).ToList().AsReadOnly();
             IsCheckedInitially = isCheckedInitially;
             if (parentName != null)
             {

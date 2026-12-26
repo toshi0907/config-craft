@@ -60,6 +60,14 @@
       "options": ["小", "中", "大"], "default": "中",
       "label": "choice（初期値 中）", "description": "default に、先頭ではない選択肢を指定しています。"
     },
+    {
+      "key": "fixed_option", "type": "fixed", "value": "123", "category": "種類と入力の制限", "default": 1,
+      "label": "fixed（123、初期値 1）", "description": "チェックを付けると fixed_option=123, の行を書き、外すと行を取り除きます。"
+    },
+    {
+      "key": "fixed_option", "type": "fixed", "value": "234", "category": "種類と入力の制限",
+      "label": "fixed（234）", "description": "上の設定と同じキーで、値だけが違います。それぞれ別に切り替えられます。"
+    },
 
     {
       "key": "dep_switch", "type": "flag", "category": "依存関係",

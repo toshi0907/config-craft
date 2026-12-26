@@ -20,10 +20,17 @@ namespace ConfigCraft.Definitions
         /// 定義に合うかどうかはここでは検査しません。
         /// </param>
         /// <param name="isRequired">依存関係によらず、常に必須かどうか。</param>
+        /// <param name="fixedValue">値も含めて設定を区別する場合の、固定値。キーだけで区別する場合は null。</param>
         protected SettingDefinition(
-            string key, string label, string description, string initialValue, bool isRequired)
+            string key,
+            string label,
+            string description,
+            string initialValue,
+            bool isRequired,
+            string fixedValue = null)
         {
-            Key = EntryLine.NormalizeKey(key);
+            EntryKey = EntryLine.NormalizeKey(key);
+            Key = fixedValue == null ? EntryKey : FixedDefinition.CreateKey(EntryKey, fixedValue);
             Label = label == null ? Key : label.Trim();
             if (Label.Length == 0)
             {
@@ -34,7 +41,14 @@ namespace ConfigCraft.Definitions
             IsRequired = isRequired;
         }
 
+        /// <summary>
+        /// 設定を区別するキー。固定値の設定は、同じキーで値が違うものを区別できるように「キー=値」とします。
+        /// ほかの設定のキーに「=」は使えないため、重なることはありません。
+        /// </summary>
         public string Key { get; private set; }
+
+        /// <summary>設定ファイルに書くキー。固定値の設定でなければ <see cref="Key"/> と同じ。</summary>
+        public string EntryKey { get; private set; }
 
         /// <summary>画面に表示する名前。指定がなければキー。</summary>
         public string Label { get; private set; }
@@ -94,6 +108,59 @@ namespace ConfigCraft.Definitions
         public override string Validate(string value)
         {
             return value == Off || value == On ? null : "0 か 1 ではありません。";
+        }
+    }
+
+    /// <summary>
+    /// 決まった値の行を、設定ファイルに書くかどうかを選ぶ設定。同じキーで、値が違うものを複数定義できます。
+    /// 設定の値は、行を書くなら 1、書かないなら 0 です。
+    /// </summary>
+    public sealed class FixedDefinition : SettingDefinition
+    {
+        /// <param name="key">設定ファイルに書くキー。</param>
+        /// <param name="fixedValue">設定ファイルに書く値。前後の空白は無視します。</param>
+        /// <param name="label">画面に表示する名前。「キー=値」を使う場合は null。</param>
+        /// <param name="description">設定の説明。ない場合は null。</param>
+        /// <param name="initialValue">設定が1つもないファイルで、行を書くかどうか。書かない場合は null。</param>
+        public FixedDefinition(
+            string key,
+            string fixedValue,
+            string label = null,
+            string description = null,
+            string initialValue = null)
+            : base(key, label, description, initialValue, false, EntryLine.NormalizeValue(fixedValue))
+        {
+            FixedValue = EntryLine.NormalizeValue(fixedValue);
+        }
+
+        /// <summary>設定ファイルに書く値。</summary>
+        public string FixedValue { get; private set; }
+
+        protected override string StandardInitialValue
+        {
+            get { return FlagDefinition.Off; }
+        }
+
+        public override string Validate(string value)
+        {
+            return value == FlagDefinition.Off || value == FlagDefinition.On ? null : "0 か 1 ではありません。";
+        }
+
+        /// <summary>固定値の設定を区別するキーを返します。</summary>
+        internal static string CreateKey(string entryKey, string fixedValue)
+        {
+            return entryKey + "=" + fixedValue;
+        }
+
+        /// <summary>前後の空白を取り除いた、設定を区別するキーを返します。キーとして使えなければ例外にします。</summary>
+        internal static string NormalizeSettingKey(string key)
+        {
+            int separator = key == null ? -1 : key.IndexOf('=');
+            return separator < 0
+                ? EntryLine.NormalizeKey(key)
+                : CreateKey(
+                    EntryLine.NormalizeKey(key.Substring(0, separator)),
+                    EntryLine.NormalizeValue(key.Substring(separator + 1)));
         }
     }
 

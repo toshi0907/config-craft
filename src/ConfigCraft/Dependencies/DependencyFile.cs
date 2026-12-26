@@ -71,7 +71,8 @@ namespace ConfigCraft.Dependencies
                 target,
                 condition,
                 reader.OptionalBoolean("disable"),
-                reader.OptionalBoolean("require"),
+                // 固定値の設定に未入力はないため、読まずに残し、RejectUnread で誤りとして通知する。
+                !(target is FixedDefinition) && reader.OptionalBoolean("require"),
                 ParseDefinition(reader, target),
                 reader.OptionalValue("value"));
             reader.RejectUnread();

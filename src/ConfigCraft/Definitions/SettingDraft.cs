@@ -11,7 +11,8 @@ namespace ConfigCraft.Definitions
         Flag,
         Number,
         Text,
-        Choice
+        Choice,
+        Fixed
     }
 
     /// <summary>
@@ -20,6 +21,9 @@ namespace ConfigCraft.Definitions
     /// </summary>
     public sealed class SettingDraft
     {
+        // 編集を始めた時に、固定値の設定だったかどうか。
+        private readonly bool _wasFixed;
+
         internal SettingDraft(string key)
         {
             Key = key;
@@ -32,11 +36,12 @@ namespace ConfigCraft.Definitions
             DecimalPlaces = string.Empty;
             MaxLength = string.Empty;
             Options = string.Empty;
+            FixedValue = string.Empty;
             Type = SettingType.Text;
         }
 
         internal SettingDraft(SettingDefinition definition)
-            : this(definition.Key)
+            : this(definition.EntryKey)
         {
             OriginalKey = definition.Key;
             Label = definition.Label == definition.Key ? string.Empty : definition.Label;
@@ -48,6 +53,7 @@ namespace ConfigCraft.Definitions
             var number = definition as NumberDefinition;
             var text = definition as TextDefinition;
             var choice = definition as ChoiceDefinition;
+            var fixedDefinition = definition as FixedDefinition;
             if (number != null)
             {
                 Type = SettingType.Number;
@@ -71,16 +77,43 @@ namespace ConfigCraft.Definitions
                     Options += "\r\n";
                 }
             }
+            else if (fixedDefinition != null)
+            {
+                Type = SettingType.Fixed;
+                FixedValue = fixedDefinition.FixedValue;
+                _wasFixed = true;
+            }
             else
             {
                 Type = SettingType.Flag;
             }
         }
 
-        /// <summary>編集を始めた時のキー。新しく追加した設定なら null。</summary>
+        /// <summary>編集を始めた時の <see cref="SettingDefinition.Key"/>。新しく追加した設定なら null。</summary>
         public string OriginalKey { get; private set; }
 
+        /// <summary>設定ファイルに書くキー。</summary>
         public string Key { get; set; }
+
+        /// <summary>設定を区別するキー。作成する定義の <see cref="SettingDefinition.Key"/> と同じです。</summary>
+        internal string CurrentKey
+        {
+            get
+            {
+                return Type == SettingType.Fixed
+                    ? FixedDefinition.CreateKey(Key.Trim(), FixedValue.Trim())
+                    : Key.Trim();
+            }
+        }
+
+        /// <summary>
+        /// 編集を始めた時の設定の、値を引き継げるかどうか。固定値の設定とほかの種類では値の意味が違うため、
+        /// その間で種類を変えたら、元の設定を削除して新しい設定を追加したものとして扱います。
+        /// </summary>
+        internal bool ContinuesOriginal
+        {
+            get { return OriginalKey != null && _wasFixed == (Type == SettingType.Fixed); }
+        }
 
         public SettingType Type { get; set; }
 
@@ -117,6 +150,9 @@ namespace ConfigCraft.Definitions
         /// <summary>選択肢。1行に1つ書きます。空の行は空の選択肢です。最後の改行は無視します。</summary>
         public string Options { get; set; }
 
+        /// <summary>固定値の設定で、設定ファイルに書く値。</summary>
+        public string FixedValue { get; set; }
+
         /// <summary>編集中の内容から定義を作成します。</summary>
         /// <exception cref="ArgumentException">内容に誤りがあります。</exception>
         public SettingDefinition CreateDefinition()
@@ -144,6 +180,9 @@ namespace ConfigCraft.Definitions
                 case SettingType.Text:
                     definition = new TextDefinition(
                         Key, ParseInteger("最大文字数", MaxLength), label, Description, initialValue, IsRequired);
+                    break;
+                case SettingType.Fixed:
+                    definition = new FixedDefinition(Key, FixedValue, label, Description, initialValue);
                     break;
                 default:
                     definition = new ChoiceDefinition(

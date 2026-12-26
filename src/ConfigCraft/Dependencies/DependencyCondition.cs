@@ -68,7 +68,7 @@ namespace ConfigCraft.Dependencies
                 throw new ArgumentException(
                     string.Format("「{0}」は数字の設定ではないため、大小を比べられません。", definition.Key));
             }
-            if (definition is FlagDefinition)
+            if (definition is FlagDefinition || definition is FixedDefinition)
             {
                 string error = definition.Validate(value);
                 if (error != null)

@@ -11,12 +11,12 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void 定義にない設定をファイルの順に重複なく並べる()
         {
-            UnregisteredSettings settings = Create("# c\r\nb=1,\r\nhost=x,\r\na=2,\r\nb=文字,\r\n");
+            UnregisteredSettings settings = Create("# c\r\nb=1,\r\nhost=x,\r\na=2,\r\nb=文字,\r\na=2,\r\n");
 
-            CollectionAssert.AreEqual(new[] { "b", "a" }, settings.Items.Select(s => s.Key).ToArray());
-            // 重複していれば最後の値を使う。
-            Assert.AreEqual("文字", settings.Items[0].Value);
-            Assert.AreEqual(SettingType.Text, settings.Items[0].Type);
+            // 同じキーで値が違うものは、固定値の設定として値ごとに分ける。
+            CollectionAssert.AreEqual(
+                new[] { "b=1:Fixed", "a=2:Number", "b=文字:Fixed" },
+                settings.Items.Select(s => s.Key + "=" + s.Value + ":" + s.Type).ToArray());
             Assert.IsTrue(settings.Items.All(s => s.Category == null));
         }
 
