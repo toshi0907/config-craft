@@ -211,6 +211,7 @@
   <figcaption>登録した後の画面。入力欄が加わる</figcaption>
 </figure>
 <p class="note">「登録しない」を選んでも、その設定は設定ファイルにそのまま残ります。次に開いた時に、もう一度この画面が表示されます。</p>
+<p>同じキーで値が違う行は、値ごとに分かれて表示され、種類は <code>fixed</code>（固定値）になります。登録すると、<a href="#editor">行ごとに切り替えられます</a>。</p>
 <p>種類を <code>choice</code> にすると、選択肢は今の値1つだけになります。ほかの選択肢や、表示名、範囲などは、登録した後に<a href="#editor">設定項目の編集</a>で加えます。</p>
 </section>
 
@@ -240,15 +241,16 @@
   <thead><tr><th>欄</th><th>内容</th></tr></thead>
   <tbody>
     <tr><td>キー</td><td>設定ファイルの <code>=</code> の左に書く名前</td></tr>
-    <tr><td>種類</td><td><code>flag</code>（0 か 1）、<code>number</code>（数字）、<code>text</code>（文字）、<code>choice</code>（選択）</td></tr>
+    <tr><td>種類</td><td><code>flag</code>（0 か 1）、<code>number</code>（数字）、<code>text</code>（文字）、<code>choice</code>（選択）、<code>fixed</code>（固定値）</td></tr>
     <tr><td>カテゴリ</td><td>属するカテゴリ。「（なし）」なら常に表示する</td></tr>
     <tr><td>表示名</td><td>画面に表示する名前。空ならキーを表示する</td></tr>
     <tr><td>説明</td><td>マウスを重ねた時に表示する文章</td></tr>
     <tr><td>最小値、最大値、刻み幅、小数桁数</td><td><code>number</code> だけの欄</td></tr>
     <tr><td>最大文字数</td><td><code>text</code> だけの欄</td></tr>
     <tr><td>選択肢</td><td><code>choice</code> だけの欄。1行に1つ書く。空の行は、空の選択肢になる</td></tr>
+    <tr><td>固定値</td><td><code>fixed</code> だけの欄。設定ファイルの <code>=</code> の右に書く値</td></tr>
     <tr><td>初期値を指定する</td><td>新しいファイルや、ファイルに書かれていない設定に使う値</td></tr>
-    <tr><td>必須にする</td><td>未入力の時にエラーの印を表示する</td></tr>
+    <tr><td>必須にする</td><td>未入力の時にエラーの印を表示する。<code>fixed</code> にはない</td></tr>
   </tbody>
 </table>
 <figure>
@@ -259,6 +261,14 @@
   <img src="images/editor-category.png" alt="カテゴリ「暗号化」を選んだ画面">
   <figcaption>カテゴリでは、名称と上位カテゴリ、最初のチェックの状態を決める</figcaption>
 </figure>
+
+<h3>同じキーの行を別々に切り替える</h3>
+<p>設定ファイルに <code>opt=123,</code> と <code>opt=234,</code> のように同じキーの行をいくつも書く時は、行ごとに設定を追加し、種類を <code>fixed</code> にします。「キー」にはどれも <code>opt</code>、「固定値」には <code>123</code> や <code>234</code> を入力します。</p>
+<ul>
+  <li>メインの画面にはチェックボックスが表示されます。チェックを付けるとその行を書き、外すと行を取り除きます。いくつでも同時に付けられます。</li>
+  <li>「初期値を指定する」に <code>1</code> を入力すると、新しいファイルで最初からチェックが付きます。</li>
+  <li>連動の規則では、<code>opt=123</code> のように、キーと固定値を <code>=</code> でつないで指定します。</li>
+</ul>
 
 <h3>並べ替えと削除</h3>
 <ul>
@@ -359,7 +369,7 @@ port=8080,</code></pre>
   <li>ConfigCraft は、設定ファイルの内容を外部に送信しません。ログにも残しません。</li>
   <li>エラーの表示には、設定の値を含めません。</li>
   <li>入力欄、プレビュー、登録する画面には、パスワードなどの値もそのまま表示されます。画面の共有や撮影に気を付けてください。</li>
-  <li>キー、表示名、カテゴリの名称、ファイル名には、機密情報を書かないでください。エラーの表示に使われます。</li>
+  <li>キー、固定値、表示名、カテゴリの名称、ファイル名には、機密情報を書かないでください。エラーの表示に使われます。</li>
 </ul>
 </section>
 

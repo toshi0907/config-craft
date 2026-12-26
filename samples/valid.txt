@@ -14,6 +14,9 @@ text_basic=a=1,b=2 #コメントではない,
 text_max_length=1234567890,
 choice_basic=manual,
 choice_default=大,
+# 同じキーの行を、値ごとに別の設定として扱います。
+fixed_option=123,
+fixed_option=234,
 
 # 定義にない設定。画面には表示されません。
 undefined_key=そのまま,残る=値,

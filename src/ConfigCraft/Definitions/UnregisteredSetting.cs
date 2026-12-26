@@ -8,11 +8,12 @@ namespace ConfigCraft.Definitions
     {
         /// <param name="key">キー。</param>
         /// <param name="value">設定ファイルに書かれている値。</param>
-        internal UnregisteredSetting(string key, string value)
+        /// <param name="isFixed">同じキーで値が違うものがあり、固定値の設定と見なすかどうか。</param>
+        internal UnregisteredSetting(string key, string value, bool isFixed)
         {
             Key = key;
             Value = value;
-            Type = GuessType(value);
+            Type = isFixed ? SettingType.Fixed : GuessType(value);
         }
 
         public string Key { get; private set; }
@@ -20,7 +21,7 @@ namespace ConfigCraft.Definitions
         /// <summary>設定ファイルに書かれている値。</summary>
         public string Value { get; private set; }
 
-        /// <summary>登録する種類。最初は値から推測したものです。</summary>
+        /// <summary>登録する種類。最初は、値と、同じキーのほかの値から推測したものです。</summary>
         public SettingType Type { get; set; }
 
         /// <summary>登録するカテゴリ。なければ null。</summary>
@@ -29,8 +30,8 @@ namespace ConfigCraft.Definitions
         /// <summary>値が種類に合わず、登録すると設定ファイルを保存できなくなる場合に、その理由を返します。なければ null を返します。</summary>
         public string Validate()
         {
-            // 空の値は未入力として扱われ、どの種類でも保存できる。
-            if (Value.Length == 0)
+            // 空の値は未入力として扱われ、どの種類でも保存できる。固定値の設定は、値をそのまま定義にする。
+            if (Value.Length == 0 || Type == SettingType.Fixed)
             {
                 return null;
             }
@@ -53,6 +54,10 @@ namespace ConfigCraft.Definitions
             {
                 // ほかの選択肢は分からないため、今の値だけにする。空の値も選択肢になるように改行を加える。
                 draft.Options = Value + "\r\n";
+            }
+            else if (Type == SettingType.Fixed)
+            {
+                draft.FixedValue = Value;
             }
         }
 

@@ -19,7 +19,7 @@ namespace ConfigCraft
         // 「種類」に並べる名前。SettingType の順序に合わせる。
         internal static readonly string[] TypeNames =
         {
-            "flag（0 か 1）", "number（数字）", "text（文字）", "choice（選択）"
+            "flag（0 か 1）", "number（数字）", "text（文字）", "choice（選択）", "fixed（固定値）"
         };
 
         private readonly string _folder;
@@ -176,6 +176,7 @@ namespace ConfigCraft
             BindSetting(_decimalPlacesTextBox, (s, text) => s.DecimalPlaces = text);
             BindSetting(_maxLengthTextBox, (s, text) => s.MaxLength = text);
             BindSetting(_optionsTextBox, (s, text) => s.Options = text);
+            BindSetting(_fixedValueTextBox, (s, text) => s.FixedValue = text);
             _requiredCheckBox.CheckedChanged += (sender, e) =>
                 EditItem<SettingDraft>(s => s.IsRequired = _requiredCheckBox.Checked);
             _initialValueCheckBox.CheckedChanged += (sender, e) => EditItem<SettingDraft>(s =>
@@ -262,6 +263,7 @@ namespace ConfigCraft
             _decimalPlacesTextBox.Text = setting.DecimalPlaces;
             _maxLengthTextBox.Text = setting.MaxLength;
             _optionsTextBox.Text = setting.Options;
+            _fixedValueTextBox.Text = setting.FixedValue;
             UpdateInputStates(setting);
         }
 
@@ -290,6 +292,9 @@ namespace ConfigCraft
             }
             _maxLengthLabel.Visible = _maxLengthTextBox.Visible = setting.Type == SettingType.Text;
             _optionsLabel.Visible = _optionsTextBox.Visible = setting.Type == SettingType.Choice;
+            _fixedValueLabel.Visible = _fixedValueTextBox.Visible = setting.Type == SettingType.Fixed;
+            // 行を書くかどうかだけの設定に、未入力はない。
+            _requiredCheckBox.Visible = setting.Type != SettingType.Fixed;
             _initialValueTextBox.Enabled = setting.HasInitialValue;
             _settingPanel.ResumeLayout();
         }
@@ -366,9 +371,11 @@ namespace ConfigCraft
                 return "【" + category.Name + "】";
             }
             var setting = (SettingDraft)item;
-            return string.IsNullOrWhiteSpace(setting.Label) || setting.Label.Trim() == setting.Key.Trim()
-                ? setting.Key
-                : string.Format("{0}（{1}）", setting.Label.Trim(), setting.Key);
+            // 同じキーの設定を見分けられるように、固定値も表示する。
+            string key = setting.Type == SettingType.Fixed ? setting.CurrentKey : setting.Key;
+            return string.IsNullOrWhiteSpace(setting.Label) || setting.Label.Trim() == key.Trim()
+                ? key
+                : string.Format("{0}（{1}）", setting.Label.Trim(), key);
         }
 
         private static IEnumerable<TreeNode> GetNodes(TreeNodeCollection nodes)

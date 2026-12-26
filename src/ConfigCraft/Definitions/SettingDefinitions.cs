@@ -35,11 +35,13 @@ namespace ConfigCraft.Definitions
             }
             Items = items.ToList().AsReadOnly();
             _byKey = new Dictionary<string, SettingDefinition>();
+            var keys = new UsedKeys();
             foreach (SettingDefinition item in Items)
             {
-                if (_byKey.ContainsKey(item.Key))
+                string error = keys.Add(item);
+                if (error != null)
                 {
-                    throw new ArgumentException(string.Format("キー「{0}」が重複しています。", item.Key));
+                    throw new ArgumentException(error);
                 }
                 _byKey.Add(item.Key, item);
             }
@@ -83,6 +85,18 @@ namespace ConfigCraft.Definitions
         {
             SettingDefinition definition;
             return _byKey.TryGetValue(key, out definition) ? definition : null;
+        }
+
+        /// <summary>
+        /// 設定ファイルの行に対応する定義を返します。固定値の設定は、値も一致するものだけを返します。なければ null を返します。
+        /// </summary>
+        public SettingDefinition FindForEntry(EntryLine entry)
+        {
+            if (entry == null)
+            {
+                throw new ArgumentNullException("entry");
+            }
+            return Find(entry.Key) ?? Find(FixedDefinition.CreateKey(entry.Key, entry.Value));
         }
 
         /// <summary>設定が紐づくカテゴリを返します。なければ null を返します。</summary>
@@ -187,10 +201,19 @@ namespace ConfigCraft.Definitions
             var number = item as NumberDefinition;
             var text = item as TextDefinition;
             var choice = item as ChoiceDefinition;
+            var fixedItem = item as FixedDefinition;
             CategoryDefinition category = FindCategory(item.Key);
             var properties = new List<KeyValuePair<string, object>>();
-            Add(properties, "key", item.Key);
-            Add(properties, "type", number != null ? "number" : text != null ? "text" : choice != null ? "choice" : "flag");
+            Add(properties, "key", item.EntryKey);
+            Add(properties, "type", number != null ? "number"
+                : text != null ? "text"
+                : choice != null ? "choice"
+                : fixedItem != null ? "fixed"
+                : "flag");
+            if (fixedItem != null)
+            {
+                Add(properties, "value", fixedItem.FixedValue);
+            }
             if (category != null)
             {
                 Add(properties, "category", category.Name);
@@ -357,7 +380,8 @@ namespace ConfigCraft.Definitions
             string label = reader.OptionalString("label");
             string description = reader.OptionalString("description");
             string initialValue = reader.OptionalValue("default");
-            bool isRequired = reader.OptionalBoolean("required");
+            // 行を書くかどうかだけの設定に未入力はないため、読まずに残し、RejectUnread で誤りとして通知する。
+            bool isRequired = type != "fixed" && reader.OptionalBoolean("required");
             switch (type)
             {
                 case "flag":
@@ -379,8 +403,38 @@ namespace ConfigCraft.Definitions
                 case "choice":
                     return new ChoiceDefinition(
                         key, reader.RequiredStringArray("options"), label, description, initialValue, isRequired);
+                case "fixed":
+                    string fixedValue = reader.OptionalValue("value");
+                    if (fixedValue == null)
+                    {
+                        throw new ArgumentException("「value」を指定してください。");
+                    }
+                    return new FixedDefinition(key, fixedValue, label, description, initialValue);
                 default:
                     throw new ArgumentException(string.Format("種類「{0}」はありません。", type));
+            }
+        }
+
+        /// <summary>設定を1つずつ加え、キーがほかの設定と重なっていないかを確かめます。</summary>
+        internal sealed class UsedKeys
+        {
+            private readonly HashSet<string> _keys = new HashSet<string>();
+
+            // 設定ファイルに書くキーごとの、固定値の設定かどうか。
+            private readonly Dictionary<string, bool> _isFixed = new Dictionary<string, bool>();
+
+            /// <returns>重なっていればその理由。なければ null。</returns>
+            public string Add(SettingDefinition item)
+            {
+                bool isFixed;
+                if (_isFixed.TryGetValue(item.EntryKey, out isFixed) && isFixed != item is FixedDefinition)
+                {
+                    // どちらの設定の行か、決められなくなる。
+                    return string.Format("キー「{0}」は、fixed とほかの種類の両方には使えません。", item.EntryKey);
+                }
+                _isFixed[item.EntryKey] = item is FixedDefinition;
+                return _keys.Add(item.Key) ? null
+                    : string.Format("キー{0}「{1}」が重複しています。", item is FixedDefinition ? "と値の組" : "", item.Key);
             }
         }
 

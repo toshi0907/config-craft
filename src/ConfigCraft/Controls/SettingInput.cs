@@ -95,7 +95,7 @@ namespace ConfigCraft.Controls
             }
 
             SettingInput input;
-            if (definition is FlagDefinition)
+            if (definition is FlagDefinition || definition is FixedDefinition)
             {
                 input = new FlagInput(definition);
             }

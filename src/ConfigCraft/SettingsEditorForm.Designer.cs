@@ -66,6 +66,8 @@
             this._maxLengthTextBox = new System.Windows.Forms.TextBox();
             this._optionsLabel = new System.Windows.Forms.Label();
             this._optionsTextBox = new System.Windows.Forms.TextBox();
+            this._fixedValueLabel = new System.Windows.Forms.Label();
+            this._fixedValueTextBox = new System.Windows.Forms.TextBox();
             this._initialValueCheckBox = new System.Windows.Forms.CheckBox();
             this._initialValueTextBox = new System.Windows.Forms.TextBox();
             this._requiredCheckBox = new System.Windows.Forms.CheckBox();
@@ -270,14 +272,17 @@
             this._settingPanel.Controls.Add(this._maxLengthTextBox, 1, 9);
             this._settingPanel.Controls.Add(this._optionsLabel, 0, 10);
             this._settingPanel.Controls.Add(this._optionsTextBox, 1, 10);
-            this._settingPanel.Controls.Add(this._initialValueCheckBox, 0, 11);
-            this._settingPanel.Controls.Add(this._initialValueTextBox, 1, 11);
-            this._settingPanel.Controls.Add(this._requiredCheckBox, 1, 12);
+            this._settingPanel.Controls.Add(this._fixedValueLabel, 0, 11);
+            this._settingPanel.Controls.Add(this._fixedValueTextBox, 1, 11);
+            this._settingPanel.Controls.Add(this._initialValueCheckBox, 0, 12);
+            this._settingPanel.Controls.Add(this._initialValueTextBox, 1, 12);
+            this._settingPanel.Controls.Add(this._requiredCheckBox, 1, 13);
             this._settingPanel.Dock = System.Windows.Forms.DockStyle.Top;
             this._settingPanel.Location = new System.Drawing.Point(0, 0);
             this._settingPanel.Name = "_settingPanel";
             this._settingPanel.Padding = new System.Windows.Forms.Padding(6);
-            this._settingPanel.RowCount = 13;
+            this._settingPanel.RowCount = 14;
+            this._settingPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this._settingPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this._settingPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this._settingPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
@@ -468,11 +473,26 @@
             this._optionsTextBox.Size = new System.Drawing.Size(300, 90);
             this._optionsTextBox.TabIndex = 21;
             // 
+            // _fixedValueLabel
+            // 
+            this._fixedValueLabel.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this._fixedValueLabel.AutoSize = true;
+            this._fixedValueLabel.Name = "_fixedValueLabel";
+            this._fixedValueLabel.TabIndex = 22;
+            this._fixedValueLabel.Text = "固定値";
+            // 
+            // _fixedValueTextBox
+            // 
+            this._fixedValueTextBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
+            this._fixedValueTextBox.Name = "_fixedValueTextBox";
+            this._fixedValueTextBox.Size = new System.Drawing.Size(300, 19);
+            this._fixedValueTextBox.TabIndex = 23;
+            // 
             // _initialValueCheckBox
             // 
             this._initialValueCheckBox.AutoSize = true;
             this._initialValueCheckBox.Name = "_initialValueCheckBox";
-            this._initialValueCheckBox.TabIndex = 22;
+            this._initialValueCheckBox.TabIndex = 24;
             this._initialValueCheckBox.Text = "初期値を指定する";
             this._initialValueCheckBox.UseVisualStyleBackColor = true;
             // 
@@ -481,13 +501,13 @@
             this._initialValueTextBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
             this._initialValueTextBox.Name = "_initialValueTextBox";
             this._initialValueTextBox.Size = new System.Drawing.Size(300, 19);
-            this._initialValueTextBox.TabIndex = 23;
+            this._initialValueTextBox.TabIndex = 25;
             // 
             // _requiredCheckBox
             // 
             this._requiredCheckBox.AutoSize = true;
             this._requiredCheckBox.Name = "_requiredCheckBox";
-            this._requiredCheckBox.TabIndex = 24;
+            this._requiredCheckBox.TabIndex = 26;
             this._requiredCheckBox.Text = "必須にする";
             this._requiredCheckBox.UseVisualStyleBackColor = true;
             // 
@@ -598,6 +618,8 @@
         private System.Windows.Forms.TextBox _maxLengthTextBox;
         private System.Windows.Forms.Label _optionsLabel;
         private System.Windows.Forms.TextBox _optionsTextBox;
+        private System.Windows.Forms.Label _fixedValueLabel;
+        private System.Windows.Forms.TextBox _fixedValueTextBox;
         private System.Windows.Forms.CheckBox _initialValueCheckBox;
         private System.Windows.Forms.TextBox _initialValueTextBox;
         private System.Windows.Forms.CheckBox _requiredCheckBox;

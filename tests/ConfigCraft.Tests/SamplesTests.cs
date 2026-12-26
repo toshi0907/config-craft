@@ -59,6 +59,7 @@ namespace ConfigCraft.Tests
 
             Assert.IsTrue(items.OfType<FlagDefinition>().Any());
             Assert.IsTrue(items.OfType<ChoiceDefinition>().Any());
+            Assert.IsTrue(items.OfType<FixedDefinition>().GroupBy(d => d.EntryKey).Any(g => g.Count() > 1));
             Assert.IsTrue(items.OfType<TextDefinition>().Any(d => d.MaxLength != null));
             Assert.IsTrue(items.OfType<TextDefinition>().Any(d => d.MaxLength == null));
             Assert.IsTrue(items.OfType<NumberDefinition>().Any(
@@ -169,7 +170,8 @@ namespace ConfigCraft.Tests
                 new[]
                 {
                     "new_flag:Flag", "new_number:Number", "new_decimal:Number", "new_text:Text", "new_zip_code:Text",
-                    "new_empty:Text", "new_level_1:Flag", "new_level_2:Flag", "new_level_3:Number"
+                    "new_empty:Text", "new_level_1:Flag", "new_level_2:Flag", "new_level_3:Number",
+                    "new_option:Fixed", "new_option:Fixed"
                 },
                 settings.Items.Select(s => s.Key + ":" + s.Type).ToArray());
         }

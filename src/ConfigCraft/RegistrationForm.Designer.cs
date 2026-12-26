@@ -60,7 +60,7 @@
             this._messageLabel.Padding = new System.Windows.Forms.Padding(6);
             this._messageLabel.Size = new System.Drawing.Size(784, 66);
             this._messageLabel.TabIndex = 0;
-            this._messageLabel.Text = "開いたファイルに、settings.json に定義がない設定があります。チェックを付けた設定を settings.json に登録します。\r\nキーを書き込みます。種類が choice の設定は、値も選択肢として書き込みます。\r\n種類とカテゴリは、一覧で行を選んでから下で変えます。Ctrl キーか Shift キーを押しながら選ぶと、まとめて変えられます。\r\n登録しない設定はファイルに残り、次に開いた時にもう一度表示します。";
+            this._messageLabel.Text = "開いたファイルに、settings.json に定義がない設定があります。チェックを付けた設定を settings.json に登録します。\r\nキーを書き込みます。種類が choice か fixed の設定は、値も書き込みます。同じキーで値が違う設定は、fixed にすると別々に登録できます。\r\n種類とカテゴリは、一覧で行を選んでから下で変えます。Ctrl キーか Shift キーを押しながら選ぶと、まとめて変えられます。\r\n登録しない設定はファイルに残り、次に開いた時にもう一度表示します。";
             this._messageLabel.UseMnemonic = false;
             // 
             // _listView

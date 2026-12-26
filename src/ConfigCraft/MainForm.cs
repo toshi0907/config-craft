@@ -166,7 +166,7 @@ namespace ConfigCraft
         /// </summary>
         private void RegisterUnregisteredSettings(ConfigDocument document)
         {
-            if (document.Entries.All(e => _ruleSet.Definitions.Find(e.Key) != null))
+            if (document.Entries.All(e => _ruleSet.Definitions.FindForEntry(e) != null))
             {
                 return;
             }

@@ -9,6 +9,7 @@ namespace ConfigCraft.Dependencies
     /// <summary>
     /// 定義されたすべての設定の値を保持し、値やカテゴリのチェックの変更に応じて依存関係を処理します。
     /// 属するカテゴリか、その上位のカテゴリのチェックが外れている設定は、無効な設定として扱います。
+    /// 固定値の設定（<see cref="FixedDefinition"/>）の値は、行を書くなら 1、書かないなら 0 です。
     /// </summary>
     public sealed class DependencyEvaluator
     {
@@ -26,11 +27,15 @@ namespace ConfigCraft.Dependencies
         // ファイルに書かれている、定義のある設定のキー。
         private HashSet<string> _writtenKeys;
 
+        // 作成した後に保存していて、ファイルの内容が _source と異なるかもしれなければ true。
+        private bool _savedSinceCreated;
+
         // 定義の変更によって、保存していないキーの変更か行の削除があれば true。
         private bool _hasUnsavedLineChanges;
 
         /// <summary>
         /// 設定ファイルの値で作成します。ファイルにない設定は初期値にします。
+        /// ただし、ファイルに設定が1つでもあれば、ファイルにない固定値の設定は 0 にします。
         /// この時点で条件を満たしていても、値の自動設定は行いません。
         /// カテゴリのチェックは、紐づく設定がファイルにあるかどうかに合わせます。
         /// ファイルに設定が1つもない場合と、紐づく設定がないカテゴリは、定義の初期状態にします。
@@ -49,26 +54,31 @@ namespace ConfigCraft.Dependencies
             _definitions = ruleSet.Definitions;
             _ruleSet = ruleSet;
             _source = document;
-            _values = _definitions.Items.ToDictionary(d => d.Key, d => d.InitialValue);
-            foreach (EntryLine entry in document.Entries.Where(e => _values.ContainsKey(e.Key)))
+            bool isNewFile = !document.Entries.Any();
+            _values = _definitions.Items.ToDictionary(d => d.Key, d => GetUnwrittenValue(d, isNewFile));
+            _writtenKeys = new HashSet<string>();
+            foreach (EntryLine entry in document.Entries)
             {
-                _values[entry.Key] = entry.Value;
+                SettingDefinition definition = _definitions.FindForEntry(entry);
+                if (definition != null)
+                {
+                    _values[definition.Key] = GetWrittenValue(definition, entry);
+                    _writtenKeys.Add(definition.Key);
+                }
             }
-            var existingKeys = new HashSet<string>(document.Entries.Select(e => e.Key));
             // 非表示の設定は保存されないため、ファイルにあるかどうかで保存した時のチェックを再現できる。
             _categoryChecked = _definitions.Categories.ToDictionary(
                 c => c.Name,
-                c => existingKeys.Count == 0 || c.SettingKeys.Count == 0
+                c => isNewFile || c.SettingKeys.Count == 0
                     ? c.IsCheckedInitially
-                    : c.SettingKeys.Any(existingKeys.Contains));
+                    : c.SettingKeys.Any(_writtenKeys.Contains));
             // 上位のチェックが外れていると下位の設定も保存されないため、ファイルにあれば上位もチェックされていた。
             foreach (CategoryDefinition category in _definitions.Categories
-                .Where(c => c.SettingKeys.Any(existingKeys.Contains))
+                .Where(c => c.SettingKeys.Any(_writtenKeys.Contains))
                 .SelectMany(c => _definitions.GetSelfAndAncestors(c)))
             {
                 _categoryChecked[category.Name] = true;
             }
-            _writtenKeys = new HashSet<string>(existingKeys.Where(_values.ContainsKey));
             Evaluate();
             KeepSavedValues();
         }
@@ -88,12 +98,6 @@ namespace ConfigCraft.Dependencies
             _values = new Dictionary<string, string>();
             _writtenKeys = new HashSet<string>();
 
-            // これまで定義になかった、ファイルの設定。
-            var undefinedValues = new Dictionary<string, string>();
-            foreach (EntryLine entry in previous._source.Entries.Where(e => !previous._values.ContainsKey(e.Key)))
-            {
-                undefinedValues[entry.Key] = entry.Value;
-            }
             // 変更後のキーから元のキーへの対応。新しく追加した設定は含めない。
             Dictionary<string, string> origins = _definitions.Items
                 .Select(d => new { d.Key, Original = keyChanges.GetOriginalName(d.Key) })
@@ -103,6 +107,17 @@ namespace ConfigCraft.Dependencies
             Dictionary<string, string> carried = origins
                 .Where(o => previous.HasContent(o.Value))
                 .ToDictionary(o => o.Key, o => o.Value);
+            // 定義になかったか、定義から削除された設定の行の値を使う設定。
+            var adoptedValues = new Dictionary<string, string>();
+            foreach (EntryLine entry in previous.GetLinesWith(previous._writtenKeys).OfType<EntryLine>())
+            {
+                EntryLine remaining = GetRemainingEntry(previous, entry, carried);
+                SettingDefinition definition = remaining == null ? null : _definitions.FindForEntry(remaining);
+                if (definition != null)
+                {
+                    adoptedValues[definition.Key] = GetWrittenValue(definition, remaining);
+                }
+            }
             foreach (SettingDefinition definition in _definitions.Items)
             {
                 string key = definition.Key;
@@ -115,19 +130,19 @@ namespace ConfigCraft.Dependencies
                         _writtenKeys.Add(key);
                     }
                 }
-                else if (undefinedValues.TryGetValue(key, out value))
+                else if (adoptedValues.TryGetValue(key, out value))
                 {
                     _values[key] = value;
                     _writtenKeys.Add(key);
                 }
                 else
                 {
-                    _values[key] = definition.InitialValue;
+                    _values[key] = GetUnwrittenValue(definition, previous.IsNewFile);
                 }
             }
 
             _hasUnsavedLineChanges = previous._hasUnsavedLineChanges;
-            _source = CreateRedefinedSource(previous, carried.ToDictionary(c => c.Value, c => c.Key));
+            _source = CreateRedefinedSource(previous, carried);
             _categoryChecked = CarryCategoryChecks(previous, categoryNameChanges, carried);
             Evaluate();
 
@@ -143,7 +158,7 @@ namespace ConfigCraft.Dependencies
                         _savedValues[key] = savedValue;
                     }
                 }
-                else if (undefinedValues.ContainsKey(key))
+                else if (adoptedValues.ContainsKey(key))
                 {
                     _savedValues[key] = _values[key];
                 }
@@ -154,7 +169,7 @@ namespace ConfigCraft.Dependencies
                     bool wasSaved = origins.TryGetValue(key, out original) && previous.IsSettingModified(original)
                         ? previous._savedValues.ContainsKey(original)
                         : IsEnabled(key);
-                    if (wasSaved)
+                    if (wasSaved && WritesLine(key))
                     {
                         _savedValues[key] = _values[key];
                     }
@@ -219,12 +234,13 @@ namespace ConfigCraft.Dependencies
             KeepSavedValues();
             _writtenKeys = new HashSet<string>(_savedValues.Keys);
             _hasUnsavedLineChanges = false;
+            _savedSinceCreated = true;
         }
 
         private void KeepSavedValues()
         {
             _savedValues = _definitions.Items
-                .Where(d => IsEnabled(d.Key))
+                .Where(d => IsSaved(d.Key))
                 .ToDictionary(d => d.Key, d => _values[d.Key]);
         }
 
@@ -294,7 +310,8 @@ namespace ConfigCraft.Dependencies
 
         /// <summary>
         /// 現在の値で保存する内容を作成します。元の設定ファイルのコメントや並び順、定義にない設定は維持します。
-        /// 無効な設定は含めず、元のファイルにない設定は末尾に加えます。
+        /// 無効な設定と、値が 0 の固定値の設定は含めません。元のファイルにない設定は末尾に加えます。
+        /// ただし、固定値の設定は、同じキーの行があればその最後の行の直後に加えます。
         /// </summary>
         /// <exception cref="InvalidOperationException">保存できない値があります。</exception>
         public ConfigDocument CreateDocument()
@@ -305,30 +322,24 @@ namespace ConfigCraft.Dependencies
             }
 
             var document = new ConfigDocument();
-            foreach (ConfigLine line in _source.Lines)
+            IEnumerable<string> savedKeys = _definitions.Items.Select(d => d.Key).Where(IsSaved);
+            foreach (ConfigLine line in GetLinesWith(savedKeys))
             {
                 var entry = line as EntryLine;
                 if (entry == null)
                 {
                     document.Lines.Add(line);
+                    continue;
                 }
-                else if (!_values.ContainsKey(entry.Key))
+                SettingDefinition definition = _definitions.FindForEntry(entry);
+                if (definition == null)
                 {
                     // 値を書き換えられる行なので、元のファイルの行と共有しない。
                     document.Lines.Add(new EntryLine(entry.Key, entry.Value));
                 }
-                else if (IsEnabled(entry.Key))
+                else if (IsSaved(definition.Key))
                 {
-                    document.Lines.Add(new EntryLine(entry.Key, _values[entry.Key]));
-                }
-            }
-
-            var existingKeys = new HashSet<string>(_source.Entries.Select(e => e.Key));
-            foreach (SettingDefinition definition in _definitions.Items)
-            {
-                if (!existingKeys.Contains(definition.Key) && IsEnabled(definition.Key))
-                {
-                    document.Lines.Add(new EntryLine(definition.Key, _values[definition.Key]));
+                    document.Lines.Add(CreateEntry(definition));
                 }
             }
             return document;
@@ -355,81 +366,152 @@ namespace ConfigCraft.Dependencies
         private bool IsSettingModified(string key)
         {
             string savedValue;
-            bool wasEnabled = _savedValues.TryGetValue(key, out savedValue);
-            return IsEnabled(key) != wasEnabled
-                || (wasEnabled && !_definitions.Find(key).AreSameValues(_values[key], savedValue));
+            bool wasSaved = _savedValues.TryGetValue(key, out savedValue);
+            return IsSaved(key) != wasSaved
+                || (wasSaved && !_definitions.Find(key).AreSameValues(_values[key], savedValue));
         }
 
-        /// <summary>ファイルに書かれているか、初期値から変えているかどうか。</summary>
+        /// <summary>設定が1つもない、まだ保存していないファイルかどうか。</summary>
+        private bool IsNewFile
+        {
+            get { return _writtenKeys.Count == 0 && !_source.Entries.Any(); }
+        }
+
+        /// <summary>
+        /// ファイルに書かれていない設定の値を返します。固定値の設定は、行がないこと自体が 0 を表すため、
+        /// 新しいファイルでだけ初期値を使います。
+        /// </summary>
+        private static string GetUnwrittenValue(SettingDefinition definition, bool isNewFile)
+        {
+            return definition is FixedDefinition && !isNewFile ? FlagDefinition.Off : definition.InitialValue;
+        }
+
+        /// <summary>ファイルに行が書かれている設定の値を返します。</summary>
+        private static string GetWrittenValue(SettingDefinition definition, EntryLine entry)
+        {
+            return definition is FixedDefinition ? FlagDefinition.On : entry.Value;
+        }
+
+        /// <summary>現在の値で、設定ファイルに書く行を作成します。固定値の設定は、値によらず固定値の行にします。</summary>
+        private EntryLine CreateEntry(SettingDefinition definition)
+        {
+            var fixedDefinition = definition as FixedDefinition;
+            return new EntryLine(
+                definition.EntryKey, fixedDefinition == null ? _values[definition.Key] : fixedDefinition.FixedValue);
+        }
+
+        /// <summary>
+        /// 定義の変更後に残す、元の設定ファイルの行の内容を返します。同じキーの行が複数あり、値を変えも保存もしていなければ、
+        /// 後で固定値の設定に変えられるように、書かれているそれぞれの値を残します。
+        /// </summary>
+        private EntryLine GetCurrentEntry(SettingDefinition definition, EntryLine entry)
+        {
+            EntryLine last = _source.Entries.LastOrDefault(e => e.Key == definition.EntryKey);
+            bool keepsLine = definition is FixedDefinition
+                || (!_savedSinceCreated && last != null && last.Value == _values[definition.Key]);
+            return keepsLine ? entry : CreateEntry(definition);
+        }
+
+        /// <summary>
+        /// 元の設定ファイルの行に、指定した設定のうち行がないものを加えて返します。元の行の値は変えません。
+        /// </summary>
+        private List<ConfigLine> GetLinesWith(IEnumerable<string> keys)
+        {
+            List<ConfigLine> lines = _source.Lines.ToList();
+            var missingKeys = new HashSet<string>(keys);
+            missingKeys.ExceptWith(_source.Entries
+                .Select(_definitions.FindForEntry).Where(d => d != null).Select(d => d.Key));
+            foreach (SettingDefinition definition in _definitions.Items.Where(d => missingKeys.Contains(d.Key)))
+            {
+                // 同じキーの行はまとめて並べる。
+                int previousIndex = definition is FixedDefinition
+                    ? lines.FindLastIndex(l => l is EntryLine && ((EntryLine)l).Key == definition.EntryKey)
+                    : -1;
+                lines.Insert(previousIndex < 0 ? lines.Count : previousIndex + 1, CreateEntry(definition));
+            }
+            return lines;
+        }
+
+        /// <summary>ファイルに書かれているか、書かれていない時の値から変えているかどうか。</summary>
         private bool HasContent(string key)
         {
             SettingDefinition definition = _definitions.Find(key);
-            return _writtenKeys.Contains(key) || !definition.AreSameValues(_values[key], definition.InitialValue);
+            return _writtenKeys.Contains(key) || !definition.AreSameValues(
+                _values[key], GetUnwrittenValue(definition, IsNewFile));
+        }
+
+        /// <summary>
+        /// 値を引き継ぐ設定のものではない行のうち、定義の変更後も残す行を返します。残さなければ null を返します。
+        /// </summary>
+        /// <param name="previous">定義を差し替える前のもの。</param>
+        /// <param name="entry">差し替える前の行。</param>
+        /// <param name="carried">値を引き継ぐ設定の、変更後のキーから元のキーへの対応。</param>
+        private EntryLine GetRemainingEntry(
+            DependencyEvaluator previous, EntryLine entry, Dictionary<string, string> carried)
+        {
+            SettingDefinition original = previous._definitions.FindForEntry(entry);
+            if (original != null)
+            {
+                // 削除された設定は、保存の対象だったものだけを残す。
+                if (carried.ContainsValue(original.Key) || !previous.IsSaved(original.Key))
+                {
+                    return null;
+                }
+                entry = previous.GetCurrentEntry(original, entry);
+            }
+            SettingDefinition current = _definitions.FindForEntry(entry);
+            // 同じキーがほかの設定に使われていれば、重複しないように取り除く。
+            bool isReplaced = current != null
+                && (carried.ContainsKey(current.Key) || (original != null && original.Key == current.Key));
+            return isReplaced ? null : entry;
         }
 
         /// <summary>元の設定ファイルの行を、新しい定義に合わせて作り直します。</summary>
         /// <param name="previous">定義を差し替える前のもの。</param>
-        /// <param name="currentKeys">値を引き継ぐ設定の、元のキーから変更後のキーへの対応。</param>
-        private ConfigDocument CreateRedefinedSource(
-            DependencyEvaluator previous, Dictionary<string, string> currentKeys)
+        /// <param name="carried">値を引き継ぐ設定の、変更後のキーから元のキーへの対応。</param>
+        private ConfigDocument CreateRedefinedSource(DependencyEvaluator previous, Dictionary<string, string> carried)
         {
+            Dictionary<string, string> currentKeys = carried.ToDictionary(c => c.Value, c => c.Key);
             var source = new ConfigDocument();
-            foreach (ConfigLine line in previous._source.Lines)
+            // 開いた後の保存で加わった設定も、ファイルに書かれているものとして扱う。
+            foreach (ConfigLine line in previous.GetLinesWith(previous._writtenKeys))
             {
                 var entry = line as EntryLine;
                 if (entry == null)
                 {
                     source.Lines.Add(line);
+                    continue;
                 }
-                else if (previous._values.ContainsKey(entry.Key))
+                SettingDefinition original = previous._definitions.FindForEntry(entry);
+                string currentKey;
+                if (original != null && currentKeys.TryGetValue(original.Key, out currentKey))
                 {
-                    AddRedefinedEntry(source, previous, entry.Key, currentKeys);
+                    SettingDefinition current = _definitions.Find(currentKey);
+                    source.Lines.Add(current is FixedDefinition
+                        ? CreateEntry(current)
+                        : new EntryLine(current.EntryKey, previous.GetCurrentEntry(original, entry).Value));
+                    _hasUnsavedLineChanges |=
+                        currentKey != original.Key && previous._writtenKeys.Contains(original.Key);
+                    continue;
                 }
-                else if (currentKeys.ContainsValue(entry.Key))
+                EntryLine remaining = GetRemainingEntry(previous, entry, carried);
+                if (remaining != null)
                 {
-                    // 値を引き継ぐ設定のキーがこのキーに変わったため、重複しないように取り除く。
-                    _hasUnsavedLineChanges = true;
+                    source.Lines.Add(remaining);
                 }
-                else
-                {
-                    source.Lines.Add(line);
-                }
-            }
-            // 開いた後の保存で末尾に加わった設定も、ファイルに書かれているものとして扱う。
-            var existingKeys = new HashSet<string>(previous._source.Entries.Select(e => e.Key));
-            foreach (SettingDefinition definition in previous._definitions.Items
-                .Where(d => previous._writtenKeys.Contains(d.Key) && !existingKeys.Contains(d.Key)))
-            {
-                AddRedefinedEntry(source, previous, definition.Key, currentKeys);
+                _hasUnsavedLineChanges |= original == null
+                    ? remaining == null
+                    : previous.IsSettingModified(original.Key)
+                        || (remaining == null
+                            && previous._savedValues.ContainsKey(original.Key)
+                            && previous._writtenKeys.Contains(original.Key));
             }
             return source;
-        }
-
-        private void AddRedefinedEntry(
-            ConfigDocument source, DependencyEvaluator previous, string key, Dictionary<string, string> currentKeys)
-        {
-            string currentKey;
-            if (currentKeys.TryGetValue(key, out currentKey))
-            {
-                source.Lines.Add(new EntryLine(currentKey, _values[currentKey]));
-                _hasUnsavedLineChanges |= currentKey != key && previous._writtenKeys.Contains(key);
-                return;
-            }
-            // 削除された設定は、保存の対象だったものだけを、定義にない設定として残す。
-            // 同じキーがほかの設定に使われていれば、重複しないように取り除く。
-            bool remains = !_values.ContainsKey(key) && previous.IsEnabled(key);
-            if (remains)
-            {
-                source.Lines.Add(new EntryLine(key, previous._values[key]));
-            }
-            _hasUnsavedLineChanges |= previous.IsSettingModified(key)
-                || (!remains && previous._savedValues.ContainsKey(key) && previous._writtenKeys.Contains(key));
         }
 
         private Dictionary<string, bool> CarryCategoryChecks(
             DependencyEvaluator previous, NameChanges nameChanges, Dictionary<string, string> carried)
         {
-            bool isNewFile = previous._writtenKeys.Count == 0 && !previous._source.Entries.Any();
             var checks = new Dictionary<string, bool>();
             foreach (CategoryDefinition category in _definitions.Categories)
             {
@@ -439,7 +521,7 @@ namespace ConfigCraft.Dependencies
                 {
                     isChecked = category.IsCheckedInitially;
                 }
-                else if (isNewFile
+                else if (previous.IsNewFile
                     && isChecked == previous._definitions.Categories.First(c => c.Name == original).IsCheckedInitially)
                 {
                     // 切り替えていないチェックは、値と同じく新しい定義の初期状態に従う。
@@ -564,6 +646,18 @@ namespace ConfigCraft.Dependencies
             CategoryDefinition category = _definitions.FindCategory(key);
             return category == null
                 || _definitions.GetSelfAndAncestors(category).All(c => _categoryChecked[c.Name]);
+        }
+
+        /// <summary>現在の値で、設定ファイルに行を書くかどうか。</summary>
+        private bool IsSaved(string key)
+        {
+            return IsEnabled(key) && WritesLine(key);
+        }
+
+        /// <summary>有効なら行を書く値かどうか。固定値の設定は、値が 1 の時だけ行を書く。</summary>
+        private bool WritesLine(string key)
+        {
+            return !(_definitions.Find(key) is FixedDefinition) || _values[key] == FlagDefinition.On;
         }
 
         private bool IsEnabled(string key)

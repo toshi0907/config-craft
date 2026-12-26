@@ -60,7 +60,7 @@ namespace ConfigCraft
         public DependencyRuleSet SavedRuleSet { get; private set; }
 
         /// <summary>
-        /// チェックを付けた設定を登録します。値が種類に合わない設定があれば、理由を表示してその行を選び、何も登録しません。
+        /// チェックを付けた設定を登録します。値が種類に合わないか、キーが重なる設定があれば、理由を表示してその行を選び、何も登録しません。
         /// </summary>
         /// <returns>登録できれば true。</returns>
         public bool Register()
@@ -99,6 +99,13 @@ namespace ConfigCraft
                     NameChanges.None);
                 update.Save();
                 SavedRuleSet = update.RuleSet;
+            }
+            catch (DefinitionDraftException ex)
+            {
+                SelectRows(rows.Where(r => GetSetting(r) == ex.Item));
+                _dialogs.ShowError(this, ex.Message + Environment.NewLine
+                    + "同じキーの設定は、種類をすべて fixed にするか、1つだけに「登録する」のチェックを付けてください。");
+                return false;
             }
             catch (DefinitionFileException ex)
             {

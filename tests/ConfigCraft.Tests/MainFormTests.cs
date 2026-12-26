@@ -732,6 +732,32 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 同じキーの行を固定値の設定として別々に登録できる()
+        {
+            WriteSettings();
+            string settings = Read("settings.json");
+            const string Text = "opt=123,\r\nopt=234,\r\nname=n,\r\n";
+            _dialogs.Register = form =>
+            {
+                form.Show();
+                ListView list = GetInput<ListView>(form, "_listView");
+                list.Items[0].Selected = false;
+                list.Items[1].Selected = true;
+                GetInput<ComboBox>(form, "_typeComboBox").SelectedIndex = (int)SettingType.Number;
+                Assert.IsFalse(form.Register());
+                StringAssert.Contains(_dialogs.Errors.Single(), "キー「opt」");
+                Assert.AreEqual(settings, Read("settings.json"));
+                Assert.IsTrue(list.Items[1].Selected);
+                GetInput<ComboBox>(form, "_typeComboBox").SelectedIndex = (int)SettingType.Fixed;
+                Assert.IsTrue(form.Register());
+            };
+            Open("app.txt", Text);
+            Assert.AreEqual("1", _tree.Source.Find("opt=123").Value);
+            Assert.AreEqual("1", _tree.Source.Find("opt=234").Value);
+            AssertEditing("app.txt", Text);
+        }
+
+        [TestMethod]
         public void 種類に合わない値があれば理由を表示して何も登録しない()
         {
             WriteSettings();
