@@ -1,0 +1,4 @@
+# 3行目の末尾にカンマがない例
+app_name=受付システム,
+mode=standard
+port=8080,

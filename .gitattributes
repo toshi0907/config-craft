@@ -9,3 +9,4 @@
 
 # サンプルは、アプリが保存する時の改行と同じ CRLF にして、保存前後の内容を比べられるようにする
 samples/* text eol=crlf
+doc/example/* text eol=crlf

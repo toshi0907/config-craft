@@ -1,0 +1,8 @@
+{
+  "dependencies": [
+    { "target": "timeout", "when": { "key": "mode", "equals": "fast" }, "value": 10 },
+    { "target": "proxy_host", "when": { "key": "use_proxy", "equals": 0 }, "disable": true },
+    { "target": "log_level", "when": { "key": "log_enabled", "equals": 0 }, "disable": true },
+    { "target": "log_level", "when": { "key": "mode", "equals": "safe" }, "options": ["error", "warning"] }
+  ]
+}

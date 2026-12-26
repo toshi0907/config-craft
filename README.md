@@ -2,6 +2,8 @@
 
 `key=value,` 形式の設定ファイルの作成を補助する Windows デスクトップアプリです。
 
+使い方は、画面の画像付きの[ユーザーガイド](doc/index.html)で説明しています。リポジトリを取得し、`doc/index.html` をブラウザーで開いてください。
+
 ## 開発環境
 
 - Visual Studio 2013
@@ -20,6 +22,7 @@
 | `src/ConfigCraft/Dependencies` | 設定の依存関係の読み込み、書き換え、処理 |
 | `src/ConfigCraft/Controls` | 項目の種類に応じた入力用 Control、依存関係・カテゴリの反映、入力欄の配置、プレビュー |
 | `tests/ConfigCraft.Tests` | 単体テスト |
+| `doc` | ユーザーガイド（HTML）と、その中で使う例のファイル（`doc/example`） |
 | `docs/security.md` | [セキュリティ方針](docs/security.md) |
 
 ## 定義ファイルの置き場所
