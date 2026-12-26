@@ -1,0 +1,10 @@
+# settings.json に定義がない設定を含む例
+app_name=受付システム,
+mode=standard,
+host=server.example.com,
+port=8080,
+
+cache_enabled=1,
+cache_size=256,
+cache_folder=cache,
+theme=dark,

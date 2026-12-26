@@ -1,0 +1,15 @@
+# 受付システムの設定
+app_name=受付システム,
+mode=standard,
+
+# 通信
+host=server.example.com,
+port=8443,
+timeout=60,
+use_proxy=0,
+
+# ログ
+log_enabled=1,
+log_level=info,
+
+retry_count=3,

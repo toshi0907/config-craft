@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ConfigCraft ユーザーガイド</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>ConfigCraft ユーザーガイド</h1>
+  <p>ConfigCraft は、<code>key=value,</code> 形式の設定ファイルを、画面の入力欄で作成・編集する Windows アプリです。書き方の誤りや、範囲外の値を防げます。</p>
+</header>
+
+<div class="layout">
+<nav aria-label="目次">
+  <h2>目次</h2>
+  <ol>
+    <li><a href="#prepare">準備と起動</a></li>
+    <li><a href="#screen">画面の見方</a></li>
+    <li><a href="#create">設定ファイルを作る</a></li>
+    <li><a href="#open">設定ファイルを開いて直す</a></li>
+    <li><a href="#category">カテゴリで表示を切り替える</a></li>
+    <li><a href="#linked">連動して変わる設定</a></li>
+    <li><a href="#register">定義にない設定を登録する</a></li>
+    <li><a href="#editor">設定項目を編集する</a></li>
+    <li><a href="#dependencies">連動の規則を書く</a></li>
+    <li><a href="#trouble">困った時は</a></li>
+    <li><a href="#security">機密情報の扱い</a></li>
+  </ol>
+</nav>
+
+<main>
+<p class="note">設定ファイルを編集するだけなら、1～7 章を読めば使えます。8 章と 9 章は、入力欄そのものを用意する人に向けた説明です。</p>
+
+<section id="prepare">
+<h2>1. 準備と起動</h2>
+<p>.NET Framework 4.5.1 以降が入った Windows で動きます。次のファイルを同じフォルダーに置き、<code>ConfigCraft.exe</code> を起動します。</p>
+<table>
+  <thead><tr><th>ファイル</th><th>内容</th><th>必要か</th></tr></thead>
+  <tbody>
+    <tr><td><code>ConfigCraft.exe</code></td><td>アプリ本体</td><td>必須</td></tr>
+    <tr><td><code>settings.json</code></td><td>どのような設定項目があるかを書いた定義ファイル</td><td>必須</td></tr>
+    <tr><td><code>dependencies.json</code></td><td>設定どうしの連動の規則を書いたファイル</td><td>連動を使う時だけ</td></tr>
+  </tbody>
+</table>
+<p>編集する設定ファイル（<code>.txt</code>）は、どのフォルダーにあっても構いません。</p>
+<div class="tip">
+  <h3>このガイドと同じ画面で試すには</h3>
+  <p><a href="example/"><code>doc/example</code></a> フォルダーのファイルをすべて、<code>ConfigCraft.exe</code> と同じフォルダーにコピーしてから起動します。同じ名前の <code>settings.json</code> と <code>dependencies.json</code> は上書きされるため、必要なら先に控えを取ってください。</p>
+</div>
+</section>
+
+<section id="screen">
+<h2>2. 画面の見方</h2>
+<p>起動すると、すべての設定が初期値の、新しい設定ファイルが表示されます。</p>
+<figure>
+  <div class="marked">
+    <img src="images/main.png" alt="起動した直後の画面。左に入力欄、右にプレビューがある">
+    <span class="mark" style="left:19%;top:3.5%" aria-hidden="true">1</span>
+    <span class="mark" style="left:27%;top:10%" aria-hidden="true">2</span>
+    <span class="mark" style="left:11.5%;top:16%" aria-hidden="true">3</span>
+    <span class="mark" style="left:50%;top:27.5%" aria-hidden="true">4</span>
+    <span class="mark" style="left:55%;top:16%" aria-hidden="true">5</span>
+    <span class="mark" style="left:82%;top:45%" aria-hidden="true">6</span>
+  </div>
+  <figcaption>起動した直後の画面</figcaption>
+</figure>
+<ol class="legend">
+  <li><strong>タイトル</strong>：開いているファイルの名前です。まだファイルがなければ「無題」、未保存の変更があれば名前に「*」が付きます。</li>
+  <li><strong>メニュー</strong>：「ファイル」でファイルを開いたり保存したりし、「ツール」で設定項目を編集します。</li>
+  <li><strong>カテゴリ</strong>：チェックで、まとまった設定の表示を切り替えます。</li>
+  <li><strong>入力欄</strong>：設定の値を入力します。</li>
+  <li><strong>必須とエラーの印</strong>：赤い「*」は必須の設定です。入力欄の右の赤いアイコンは、未入力などの問題を示します。</li>
+  <li><strong>プレビュー</strong>：保存されるファイルの内容です。入力に合わせて変わります。直接は編集できません。</li>
+</ol>
+<p>入力欄とプレビューの境界は、ドラッグして動かせます。</p>
+
+<h3>設定の説明を見る</h3>
+<p>設定の名前か入力欄にマウスを重ねると、説明が表示されます（説明がある設定だけ）。</p>
+<figure>
+  <img src="images/tooltip.png" alt="「アプリ名」にマウスを重ね、説明が表示された画面">
+  <figcaption>「アプリ名」にマウスを重ねた時の説明</figcaption>
+</figure>
+
+<h3>入力欄の種類</h3>
+<table>
+  <thead><tr><th>見た目</th><th>入力のしかた</th></tr></thead>
+  <tbody>
+    <tr><td>チェックボックス</td><td>チェックを付けると 1、外すと 0 になります。</td></tr>
+    <tr><td>数字の欄</td><td>数字を入力するか、上下のボタンで増減します。入力した数字は、<kbd>Enter</kbd> を押すかほかの欄に移ると確定します。範囲外の数字は、確定した時に範囲内の値に直ります。</td></tr>
+    <tr><td>文字の欄</td><td>文字を入力します。最大文字数が決まっていることがあります。</td></tr>
+    <tr><td>選択の欄</td><td>一覧から選びます。</td></tr>
+  </tbody>
+</table>
+</section>
+
+<section id="create">
+<h2>3. 設定ファイルを作る</h2>
+<ol class="steps">
+  <li>メニュー「ファイル」の「新規作成」を選びます。起動した直後なら不要です。</li>
+  <li>入力欄に値を入力します。</li>
+  <li>右のプレビューで内容を確かめます。</li>
+  <li>「ファイル」の「名前を付けて保存」を選び、保存先とファイル名を決めます。拡張子を省略すると <code>.txt</code> が付きます。</li>
+</ol>
+<figure>
+  <img src="images/menu.png" alt="メニュー「ファイル」を開いた画面">
+  <figcaption>メニュー「ファイル」</figcaption>
+</figure>
+<table>
+  <thead><tr><th>操作</th><th>キー</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>新規作成</td><td><kbd>Ctrl</kbd>+<kbd>N</kbd></td><td>すべての設定を初期値に戻し、新しいファイルにする</td></tr>
+    <tr><td>開く</td><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>設定ファイルを選んで開く</td></tr>
+    <tr><td>上書き保存</td><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>開いているファイルに保存する。まだファイルがなければ、保存先を選ぶ</td></tr>
+    <tr><td>名前を付けて保存</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></td><td>別のファイルに保存する。以後はそのファイルを編集する</td></tr>
+  </tbody>
+</table>
+<p class="note">必須の設定が未入力でも、エラーの印が出るだけで保存はできます。保存する前に、赤いアイコンが残っていないか確かめてください。</p>
+</section>
+
+<section id="open">
+<h2>4. 設定ファイルを開いて直す</h2>
+<ol class="steps">
+  <li>「ファイル」の「開く」で設定ファイルを選びます。</li>
+  <li>値が入力欄に入ります。直したい設定の値を変えます。</li>
+  <li>「ファイル」の「上書き保存」を選びます。</li>
+</ol>
+<figure>
+  <img src="images/opened.png" alt="app.txt を開き、入力欄とプレビューに内容が表示された画面">
+  <figcaption><code>app.txt</code> を開いた画面。コメント（<code>#</code> の行）と空行は、保存しても残ります</figcaption>
+</figure>
+<p>値を変えると、タイトルに「*」が付きます。元の値に戻すか保存すると消えます。</p>
+<figure>
+  <img src="images/modified.png" alt="タイムアウトを 90 に変え、タイトルが app.txt* になった画面">
+  <figcaption>「タイムアウト（秒）」を 60 から 90 に変えた画面</figcaption>
+</figure>
+
+<h3>保存せずに閉じようとした時</h3>
+<p>未保存の変更がある状態で、終了したり別のファイルを開いたりすると、確認が表示されます。</p>
+<figure>
+  <img src="images/confirm.png" alt="「app.txt」への変更を保存しますか？ という確認">
+  <figcaption>保存の確認</figcaption>
+</figure>
+<ul>
+  <li><strong>保存する</strong>：保存してから、元の操作を続けます。</li>
+  <li><strong>保存しない</strong>：変更を捨てて、元の操作を続けます。</li>
+  <li><strong>キャンセル</strong>：編集に戻ります。</li>
+</ul>
+</section>
+
+<section id="category">
+<h2>5. カテゴリで表示を切り替える</h2>
+<p>使わない設定は、カテゴリのチェックを外すとまとめて隠せます。チェックを付けると、また表示されます。</p>
+<figure>
+  <img src="images/category-on.png" alt="「暗号化」にチェックを付け、証明書ファイルと TLS のバージョンが現れた画面">
+  <figcaption>「暗号化」にチェックを付けると、2つの設定が現れる</figcaption>
+</figure>
+<figure>
+  <img src="images/category-off.png" alt="「通信」のチェックを外し、通信の設定がすべて消えた画面">
+  <figcaption>「通信」のチェックを外すと、下位の「暗号化」も含めて隠れる</figcaption>
+</figure>
+<div class="warn">
+  <h3>隠した設定は、ファイルに保存されません</h3>
+  <p>チェックを外したまま保存すると、そのカテゴリの設定がファイルから消えます。チェックを外した直後なら、付け直すと値は元に戻ります。保存する前に、必要な設定があるかをプレビューで確かめてください。</p>
+</div>
+<p>ファイルを開いた時は、そのカテゴリの設定が1つでも書かれていればチェックが付き、1つもなければ外れます。</p>
+</section>
+
+<section id="linked">
+<h2>6. 連動して変わる設定</h2>
+<p>ある設定の値によって、ほかの設定が変わることがあります。どの設定が連動するかは <a href="#dependencies"><code>dependencies.json</code></a> で決まります。</p>
+<figure>
+  <img src="images/proxy-on.png" alt="「プロキシを使う」にチェックを付け、「プロキシのアドレス」に入力した画面">
+  <figcaption>「プロキシを使う」にチェックを付けると、灰色だった「プロキシのアドレス」に入力できるようになる</figcaption>
+</figure>
+<table>
+  <thead><tr><th>変わり方</th><th>このガイドの例</th></tr></thead>
+  <tbody>
+    <tr><td>灰色になり、入力できなくなる</td><td>「プロキシを使う」のチェックを外すと「プロキシのアドレス」が無効になる</td></tr>
+    <tr><td>値が自動で入る</td><td>「動作モード」を <code>fast</code> にすると「タイムアウト（秒）」が 10 になる。その後は変更できる</td></tr>
+    <tr><td>選択肢が変わる</td><td>「動作モード」が <code>safe</code> の間、「ログの詳しさ」を <code>error</code> と <code>warning</code> から選ぶ</td></tr>
+  </tbody>
+</table>
+<p>このほかに、数字の範囲が変わる設定や、必須になる設定もあります。</p>
+<ul>
+  <li>灰色の設定は、ファイルに保存されません。値はアプリを閉じるか、別のファイルを開くまで残ります。</li>
+  <li>選択肢や範囲が変わって今の値が合わなくなると、エラーになります。選び直すまで保存できません。</li>
+</ul>
+</section>
+
+<section id="register">
+<h2>7. 定義にない設定を登録する</h2>
+<p>開いたファイルに、<code>settings.json</code> に定義がない設定があると、登録する画面が表示されます。登録すると、その設定にも入力欄が付きます。</p>
+<figure>
+  <img src="images/register.png" alt="未登録の設定が4件並んだ登録の画面">
+  <figcaption><code>app-unregistered.txt</code> を開いた時の画面。種類は値から推測される</figcaption>
+</figure>
+<ol class="steps">
+  <li>登録しない設定は、行の先頭のチェックを外します。</li>
+  <li>種類やカテゴリを変えたい行を選びます。<kbd>Ctrl</kbd> か <kbd>Shift</kbd> を押しながら選ぶと、複数の行を選べます。</li>
+  <li>下の「種類」と「カテゴリ」で変えます。選んだすべての行に反映されます。</li>
+  <li>「登録」を押します。</li>
+</ol>
+<figure>
+  <img src="images/register-edit.png" alt="3行を選び、カテゴリを「基本設定」にした画面">
+  <figcaption>3行のカテゴリをまとめて「基本設定」に、<code>theme</code> の種類を <code>choice</code> に変えた画面</figcaption>
+</figure>
+<figure>
+  <img src="images/registered.png" alt="登録した設定の入力欄が加わったメインの画面">
+  <figcaption>登録した後の画面。入力欄が加わる</figcaption>
+</figure>
+<p class="note">「登録しない」を選んでも、その設定は設定ファイルにそのまま残ります。次に開いた時に、もう一度この画面が表示されます。</p>
+<p>種類を <code>choice</code> にすると、選択肢は今の値1つだけになります。ほかの選択肢や、表示名、範囲などは、登録した後に<a href="#editor">設定項目の編集</a>で加えます。</p>
+</section>
+
+<section id="editor">
+<h2>8. 設定項目を編集する</h2>
+<p>入力欄の追加や、名前、範囲、選択肢の変更は、メニュー「ツール」の「settings.json の編集」で行います。</p>
+<figure>
+  <img src="images/menu-tool.png" alt="メニュー「ツール」を開いた画面">
+  <figcaption>メニュー「ツール」</figcaption>
+</figure>
+<p>左の一覧で項目を選ぶと、右に内容が表示されます。【】で囲まれているのがカテゴリです。</p>
+<figure>
+  <img src="images/editor-setting.png" alt="「ポート番号」を選び、右に内容が表示された編集の画面">
+  <figcaption>数字の設定「ポート番号」を選んだ画面</figcaption>
+</figure>
+
+<h3>設定を追加する</h3>
+<ol class="steps">
+  <li>一覧で、追加したい場所のカテゴリか設定を選びます。</li>
+  <li>「設定を追加」を押します。カテゴリを選んでいればその末尾に、設定を選んでいればすぐ後ろに加わります。</li>
+  <li>右側で「キー」（設定ファイルに書く名前）と「種類」を決め、必要ならほかの欄も入力します。</li>
+  <li>「保存」を押します。入力した値を残したまま、メインの画面に反映されます。</li>
+</ol>
+
+<h3>設定の内容</h3>
+<table>
+  <thead><tr><th>欄</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>キー</td><td>設定ファイルの <code>=</code> の左に書く名前</td></tr>
+    <tr><td>種類</td><td><code>flag</code>（0 か 1）、<code>number</code>（数字）、<code>text</code>（文字）、<code>choice</code>（選択）</td></tr>
+    <tr><td>カテゴリ</td><td>属するカテゴリ。「（なし）」なら常に表示する</td></tr>
+    <tr><td>表示名</td><td>画面に表示する名前。空ならキーを表示する</td></tr>
+    <tr><td>説明</td><td>マウスを重ねた時に表示する文章</td></tr>
+    <tr><td>最小値、最大値、刻み幅、小数桁数</td><td><code>number</code> だけの欄</td></tr>
+    <tr><td>最大文字数</td><td><code>text</code> だけの欄</td></tr>
+    <tr><td>選択肢</td><td><code>choice</code> だけの欄。1行に1つ書く。空の行は、空の選択肢になる</td></tr>
+    <tr><td>初期値を指定する</td><td>新しいファイルや、ファイルに書かれていない設定に使う値</td></tr>
+    <tr><td>必須にする</td><td>未入力の時にエラーの印を表示する</td></tr>
+  </tbody>
+</table>
+<figure>
+  <img src="images/editor-choice.png" alt="「ログの詳しさ」を選び、選択肢が1行に1つずつ表示された画面">
+  <figcaption>選択の設定では、選択肢を1行に1つ書く</figcaption>
+</figure>
+<figure>
+  <img src="images/editor-category.png" alt="カテゴリ「暗号化」を選んだ画面">
+  <figcaption>カテゴリでは、名称と上位カテゴリ、最初のチェックの状態を決める</figcaption>
+</figure>
+
+<h3>並べ替えと削除</h3>
+<ul>
+  <li>「上へ」「下へ」で、同じ階層の中の順序を変えます。別のカテゴリに移すには、右側の「カテゴリ」を変えます。</li>
+  <li>カテゴリを削除しても、中の設定は消えません。1つ上の階層に移ります。</li>
+  <li>設定を削除しても、設定ファイルに書かれている行は消えません。定義にない設定として残ります。</li>
+  <li>連動に使っている設定を削除すると、保存する前に、取り除く規則が表示されます。</li>
+</ul>
+<figure>
+  <img src="images/editor-confirm.png" alt="dependencies.json から依存関係を取り除くことの確認">
+  <figcaption>「プロキシを使う」を削除して保存した時の確認</figcaption>
+</figure>
+<p class="note">変更は <code>settings.json</code> に保存されるため、同じフォルダーの <code>ConfigCraft.exe</code> を使うほかの人にも影響します。</p>
+</section>
+
+<section id="dependencies">
+<h2>9. 連動の規則を書く</h2>
+<p>設定どうしの連動は、<code>ConfigCraft.exe</code> と同じフォルダーの <code>dependencies.json</code> に書きます。アプリの画面では編集できないため、メモ帳などで編集し、UTF-8 で保存して、アプリを起動し直します。</p>
+<p>次は、このガイドの例で使っている規則です。<code>when</code> の条件を満たす間、<code>target</code> の設定が変わります。</p>
+<pre><code>{
+  "dependencies": [
+    { "target": "timeout", "when": { "key": "mode", "equals": "fast" }, "value": 10 },
+    { "target": "proxy_host", "when": { "key": "use_proxy", "equals": 0 }, "disable": true },
+    { "target": "log_level", "when": { "key": "log_enabled", "equals": 0 }, "disable": true },
+    { "target": "log_level", "when": { "key": "mode", "equals": "safe" }, "options": ["error", "warning"] }
+  ]
+}</code></pre>
+<div class="tables">
+<table>
+  <caption>変わり方</caption>
+  <thead><tr><th>書き方</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td><code>"disable": true</code></td><td>無効にする</td></tr>
+    <tr><td><code>"require": true</code></td><td>必須にする</td></tr>
+    <tr><td><code>"options": [...]</code></td><td>選択肢を変える（<code>choice</code> だけ）</td></tr>
+    <tr><td><code>"min"</code>、<code>"max"</code></td><td>範囲を変える（<code>number</code> だけ）</td></tr>
+    <tr><td><code>"value"</code></td><td>条件を満たした時に、1度だけ値を入れる</td></tr>
+  </tbody>
+</table>
+<table>
+  <caption>条件</caption>
+  <thead><tr><th>書き方</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td><code>"equals"</code>、<code>"notEquals"</code></td><td>値が一致する、一致しない</td></tr>
+    <tr><td><code>"min"</code>、<code>"max"</code></td><td>値が指定した数以上、以下（<code>number</code> だけ）</td></tr>
+    <tr><td><code>"all": [...]</code></td><td>並べた条件をすべて満たす</td></tr>
+    <tr><td><code>"any": [...]</code></td><td>並べた条件のどれかを満たす</td></tr>
+  </tbody>
+</table>
+</div>
+<p>同じ設定の同じ変わり方が重なった時は、先に書いた規則が優先されます。</p>
+</section>
+
+<section id="trouble">
+<h2>10. 困った時は</h2>
+
+<h3>「次の設定を直すまで保存できません。」と表示される</h3>
+<p>選択肢にない値や、最大文字数を超える値があります。右のプレビューに、直す設定と理由が表示されます。すべて直すと保存できます。</p>
+<figure>
+  <img src="images/invalid.png" alt="合わない値の横に赤いアイコン、プレビューに理由の一覧が表示された画面">
+  <figcaption><code>app-invalid.txt</code> を開いた画面。選択肢にない値は、空欄で表示される</figcaption>
+</figure>
+<figure>
+  <img src="images/save-error.png" alt="保存できない設定と理由の一覧">
+  <figcaption>そのまま保存しようとした時の表示</figcaption>
+</figure>
+
+<h3>「開けません。」と表示される</h3>
+<p>設定ファイルの書き方に誤りがあります。表示された行をメモ帳などで直してから、開き直してください。</p>
+<figure>
+  <img src="images/open-error.png" alt="3行目の行末にカンマがないことを知らせる表示">
+  <figcaption><code>app-broken.txt</code> を開いた時の表示</figcaption>
+</figure>
+<p>設定ファイルは、次の形式で書きます。文字コードは UTF-8 です。</p>
+<pre><code># コメント
+host=server.example.com,
+port=8080,</code></pre>
+<ul>
+  <li>1行に1つ、<code>キー=値,</code> の形で書きます。最後の行にも、末尾のカンマが必要です。</li>
+  <li><code>#</code> で始まる行はコメントです。行の途中の <code>#</code> は値の一部になります。</li>
+  <li>「文字コードが UTF-8 ではありません。」と表示された時は、メモ帳などで UTF-8 を選んで保存し直します。</li>
+</ul>
+
+<h3>起動した時に「settings.json」を読み込めないと表示される</h3>
+<p>ファイルがない時は、表示されたフォルダーに <code>settings.json</code> を置いてください。内容に誤りがある時は、表示された理由に従って直します。<code>dependencies.json</code> に誤りがある時も、同じように表示されて終了します。</p>
+<figure>
+  <img src="images/missing.png" alt="settings.json がないことと、置く場所を知らせる表示">
+  <figcaption><code>settings.json</code> がない時の表示</figcaption>
+</figure>
+
+<h3>設定がファイルに保存されない</h3>
+<p>カテゴリのチェックが外れて隠れているか、連動して灰色になっている設定は、保存されません。<a href="#category">カテゴリ</a>と<a href="#linked">連動</a>を確かめてください。</p>
+</section>
+
+<section id="security">
+<h2>11. 機密情報の扱い</h2>
+<ul>
+  <li>ConfigCraft は、設定ファイルの内容を外部に送信しません。ログにも残しません。</li>
+  <li>エラーの表示には、設定の値を含めません。</li>
+  <li>入力欄、プレビュー、登録する画面には、パスワードなどの値もそのまま表示されます。画面の共有や撮影に気を付けてください。</li>
+  <li>キー、表示名、カテゴリの名称、ファイル名には、機密情報を書かないでください。エラーの表示に使われます。</li>
+</ul>
+</section>
+
+<footer>
+  <p>画面の画像は説明用の例です。ConfigCraft を Windows 互換環境（Wine）で動かして撮影したため、文字や枠の見た目は、実際の Windows と少し異なります。</p>
+</footer>
+</main>
+</div>
+</body>
+</html>

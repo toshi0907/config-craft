@@ -1,0 +1,10 @@
+# 定義に合わない値を含む例
+app_name=とても長い名前を付けたために最大文字数を超えてしまった受付システム,
+mode=turbo,
+host=server.example.com,
+port=8080,
+timeout=30,
+use_proxy=0,
+log_enabled=1,
+log_level=trace,
+retry_count=3,
