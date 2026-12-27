@@ -251,7 +251,8 @@ namespace ConfigCraft.Dependencies
                 if (!writtenValues.TryGetValue(definition.Key, out value))
                 {
                     // 保存の対象だった設定は、行が取り除かれている。それ以外は、編集する内容に含まれていなかった。
-                    value = previous.IsSaved(definition.Key)
+                    // 設定が1つもなくなれば、隠れていた値も含めて、新しいファイルと同じ状態にする。
+                    value = isNewFile || previous.IsSaved(definition.Key)
                         ? GetUnwrittenValue(definition, isNewFile)
                         : previous._values[definition.Key];
                 }
@@ -272,10 +273,19 @@ namespace ConfigCraft.Dependencies
 
             _savedValues = new Dictionary<string, string>(previous._savedValues);
             // 値の変更は保存の基準と比べて判定できるため、それ以外の、行の並びやコメントなどの変更だけを調べる。
+            // 加えても無効で保存されない設定の行は、変更に含めない。
             _hasUnsavedLineChanges = previous._hasUnsavedLineChanges
                 || !previous.CreateDocument().Lines.Select(GetTextWithoutValue)
-                    .SequenceEqual(document.Lines.Select(GetTextWithoutValue));
+                    .SequenceEqual(document.Lines.Where(IsLineSaved).Select(GetTextWithoutValue));
             UpdateAllStatuses();
+        }
+
+        /// <summary>元の設定ファイルの行を保存するかどうか。無効な設定の行は保存しません。</summary>
+        private bool IsLineSaved(ConfigLine line)
+        {
+            var entry = line as EntryLine;
+            SettingDefinition definition = entry == null ? null : _definitions.FindForEntry(entry);
+            return definition == null || IsSaved(definition.Key);
         }
 
         /// <summary>行の内容を、定義のある設定の値を除いて返します。</summary>
@@ -339,6 +349,7 @@ namespace ConfigCraft.Dependencies
         /// </summary>
         /// <remarks>
         /// 行を取り除いた設定は、ファイルに書かれていない時の値にします。無効か非表示で、行がなかった設定の値は引き継ぎます。
+        /// ただし、すべての設定の行を取り除くと、それらの値も含めて、新しいファイルと同じ状態にします。
         /// カテゴリのチェックは、属する設定の行を加えると付け、属する設定の行をすべて取り除くと外します。
         /// 同じ設定の行が複数ある内容は、先に <see cref="DuplicateEntry"/> で調べて取り除いてください。
         /// </remarks>

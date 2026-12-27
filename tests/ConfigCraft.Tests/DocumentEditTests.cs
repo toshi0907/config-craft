@@ -113,12 +113,34 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 無効で保存されない行を加えても変更にならない()
+        {
+            const string text = "tls=1,\nlevel=1,\n";
+            var evaluator = new DependencyEvaluator(
+                DependencyFile.Parse(
+                    @"{""dependencies"":[{""target"":""host"",""disable"":true,""when"":{""key"":""tls"",""equals"":1}}]}",
+                    Definitions),
+                ConfigDocument.Parse(text));
+
+            DependencyEvaluator edited = evaluator.Edit(ConfigDocument.Parse(text + "host=y,\n"));
+            Assert.AreEqual(evaluator.CreatePreviewText(), edited.CreatePreviewText());
+            Assert.IsFalse(edited.IsModified);
+
+            edited.SetValue("tls", "0");
+            StringAssert.Contains(edited.CreatePreviewText(), "host=y,\r\n");
+            Assert.IsTrue(edited.IsModified);
+        }
+
+        [TestMethod]
         public void すべての行を取り除くと新しいファイルの状態になる()
         {
-            DependencyEvaluator edited = Edit("tls=1,\nhost=x,\nlevel=1,\n", "");
-            Assert.AreEqual(
-                new DependencyEvaluator(CreateRules(), new ConfigDocument()).CreatePreviewText(),
-                edited.CreatePreviewText());
+            string expected = new DependencyEvaluator(CreateRules(), new ConfigDocument()).CreatePreviewText();
+            var evaluator = new DependencyEvaluator(
+                CreateRules(), ConfigDocument.Parse("tls=1,\nhost=x,\nlevel=1,\na=c,\n"));
+            // 隠れていて編集に現れない値も、初期値に戻す。
+            evaluator.SetCategoryChecked("親", false);
+
+            Assert.AreEqual(expected, evaluator.Edit(new ConfigDocument()).CreatePreviewText());
         }
 
         [TestMethod]
