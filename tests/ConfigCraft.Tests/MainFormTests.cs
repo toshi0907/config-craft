@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text;
 using System.Windows.Forms;
 using ConfigCraft.Controls;
 using ConfigCraft.Definitions;
@@ -315,6 +316,91 @@ namespace ConfigCraft.Tests
 
             items[0].PerformClick();
             Assert.AreEqual("無題 - ConfigCraft", _form.Text);
+        }
+
+        [TestMethod]
+        public void 開いた時の文字コードのまま保存する()
+        {
+            foreach (int codePage in new[] { 932, 51932 })
+            {
+                Encoding encoding = Encoding.GetEncoding(codePage);
+                Open("app.txt", "name=日本語,\r\n", encoding);
+                Assert.AreEqual("日本語", _tree.Source.Find("name").Value);
+
+                _tree.Source.Find("name").Control.Text = "設定";
+                Assert.IsTrue(_form.SaveFile());
+                Assert.AreEqual("name=設定,\r\n", Read("app.txt", encoding));
+
+                // 別名で保存した後も変えない。
+                _dialogs.PathToSave = GetPath("copy.txt");
+                Assert.IsTrue(_form.SaveFileAs());
+                Assert.AreEqual("name=設定,\r\n", Read("copy.txt", encoding));
+                _tree.Source.Find("name").Control.Text = "変更";
+                Assert.IsTrue(_form.SaveFile());
+                Assert.AreEqual("name=変更,\r\n", Read("copy.txt", encoding));
+            }
+        }
+
+        [TestMethod]
+        public void 前に開いたファイルの文字コードを引き継がない()
+        {
+            Encoding shiftJis = Encoding.GetEncoding(932);
+            Open("app.txt", "name=日本語,\r\n", shiftJis);
+            _form.CreateNewFile();
+            _tree.Source.Find("name").Control.Text = "新規";
+            _dialogs.PathToSave = GetPath("new.txt");
+            Assert.IsTrue(_form.SaveFile());
+            Assert.AreEqual("host=,\r\nname=新規,\r\n", Read("new.txt", new UTF8Encoding(false, true)));
+
+            Open("app.txt", "name=日本語,\r\n", shiftJis);
+            Open("other.txt", "name=b,\r\n");
+            _tree.Source.Find("name").Control.Text = "別";
+            Assert.IsTrue(_form.SaveFile());
+            Assert.AreEqual("name=別,\r\n", Read("other.txt", new UTF8Encoding(false, true)));
+
+            // 開けなかったファイルの文字コードにも変えない。
+            Open("broken.txt", "日本語\r\n", shiftJis);
+            Assert.AreEqual(1, _dialogs.Errors.Count);
+            _tree.Source.Find("name").Control.Text = "続き";
+            Assert.IsTrue(_form.SaveFile());
+            Assert.AreEqual("name=続き,\r\n", Read("other.txt", new UTF8Encoding(false, true)));
+        }
+
+        [TestMethod]
+        public void 文字コードで表せない文字があれば直すまで保存しない()
+        {
+            Encoding shiftJis = Encoding.GetEncoding(932);
+            Open("app.txt", "name=日本語,\r\n", shiftJis);
+            _tree.Source.Find("name").Control.Text = "caf\u00E9";
+
+            Assert.IsFalse(_form.SaveFile());
+
+            StringAssert.Contains(_dialogs.Errors.Single(), "「name」に、ファイルの文字コード（Shift-JIS）で保存できない文字");
+            Assert.AreEqual("name=日本語,\r\n", Read("app.txt", shiftJis));
+            AssertEditing("app.txt*", "name=caf\u00E9,\r\n");
+
+            _tree.Source.Find("name").Control.Text = "喫茶";
+            Assert.IsTrue(_form.SaveFile());
+            Assert.AreEqual("name=喫茶,\r\n", Read("app.txt", shiftJis));
+        }
+
+        [TestMethod]
+        public void 設定定義ファイルを編集しても文字コードを維持する()
+        {
+            WriteSettings();
+            Encoding shiftJis = Encoding.GetEncoding(932);
+            Open("app.txt", "name=日本語,\r\n", shiftJis);
+            _dialogs.EditSettings = editor =>
+            {
+                Select(editor, "name");
+                GetInput<TextBox>(editor, "_keyTextBox").Text = "title";
+                Assert.IsTrue(editor.SaveDefinitions());
+            };
+            _form.EditDefinitions();
+
+            Assert.IsTrue(_form.SaveFile());
+
+            Assert.AreEqual("title=日本語,\r\n", Read("app.txt", shiftJis));
         }
 
         [TestMethod]
@@ -1078,9 +1164,19 @@ namespace ConfigCraft.Tests
             return File.ReadAllText(GetPath(name));
         }
 
+        private string Read(string name, Encoding encoding)
+        {
+            return File.ReadAllText(GetPath(name), encoding);
+        }
+
         private void Open(string name, string text)
         {
-            File.WriteAllText(GetPath(name), text);
+            Open(name, text, new UTF8Encoding(false));
+        }
+
+        private void Open(string name, string text, Encoding encoding)
+        {
+            File.WriteAllText(GetPath(name), text, encoding);
             _dialogs.PathToOpen = GetPath(name);
             _form.OpenFile();
         }

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Linq;
 using ConfigCraft.Config;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -51,9 +52,10 @@ namespace ConfigCraft.Tests
         {
             StringAssert.Contains(AssertError(() => ConfigFile.Load(_path)), "ファイルがありません。");
 
-            // Shift_JIS の「あ」。
-            File.WriteAllBytes(_path, new byte[] { 0x82, 0xA0 });
-            StringAssert.Contains(AssertError(() => ConfigFile.Load(_path)), "UTF-8");
+            // Shift-JIS の「あ」の途中で終わるファイル。
+            File.WriteAllBytes(_path, new byte[] { 0x82 });
+            StringAssert.Contains(
+                AssertError(() => ConfigFile.Load(_path)), "文字コードが UTF-8、Shift-JIS、EUC-JP のどれでもありません。");
 
             using (File.Open(_path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             {
@@ -111,6 +113,24 @@ namespace ConfigCraft.Tests
             StringAssert.Contains(AssertError(() => ConfigFile.Save(_path, document)), "UTF-8");
 
             Assert.AreEqual("a=0,", File.ReadAllText(_path));
+        }
+
+        [TestMethod]
+        public void 開いた時の文字コードで表せない文字がある設定を通知する()
+        {
+            // Shift-JIS の「a=あ,」と「b=1,」。
+            var bytes = new byte[] { 0x61, 0x3D, 0x82, 0xA0, 0x2C, 0x0D, 0x0A, 0x62, 0x3D, 0x31, 0x2C, 0x0D, 0x0A };
+            File.WriteAllBytes(_path, bytes);
+            ConfigDocument document = ConfigFile.Load(_path);
+            document.Entries.Last().Value = "secret\u00E9";
+
+            string error = AssertError(() => ConfigFile.Save(_path, document));
+
+            StringAssert.Contains(error, "「b」に、ファイルの文字コード（Shift-JIS）で保存できない文字が含まれています。");
+            Assert.IsFalse(error.Contains("secret"));
+            CollectionAssert.AreEqual(bytes, File.ReadAllBytes(_path));
+            // 書きかけのファイルを残さない。
+            Assert.AreEqual(1, Directory.GetFiles(_folder).Length);
         }
 
         private static string AssertError(Action action)

@@ -309,7 +309,7 @@ namespace ConfigCraft.Dependencies
         }
 
         /// <summary>
-        /// 現在の値で保存する内容を作成します。元の設定ファイルのコメントや並び順、定義にない設定は維持します。
+        /// 現在の値で保存する内容を作成します。元の設定ファイルの文字コード、コメント、並び順、定義にない設定は維持します。
         /// 無効な設定と、値が 0 の固定値の設定は含めません。元のファイルにない設定は末尾に加えます。
         /// ただし、固定値の設定は、同じキーの行があればその最後の行の直後に加えます。
         /// </summary>
@@ -321,7 +321,7 @@ namespace ConfigCraft.Dependencies
                 throw new InvalidOperationException("定義に合わない値があるため保存できません。");
             }
 
-            var document = new ConfigDocument();
+            var document = new ConfigDocument(_source.Encoding);
             IEnumerable<string> savedKeys = _definitions.Items.Select(d => d.Key).Where(IsSaved);
             foreach (ConfigLine line in GetLinesWith(savedKeys))
             {
@@ -491,7 +491,7 @@ namespace ConfigCraft.Dependencies
         private ConfigDocument CreateRedefinedSource(DependencyEvaluator previous, Dictionary<string, string> carried)
         {
             Dictionary<string, string> currentKeys = carried.ToDictionary(c => c.Value, c => c.Key);
-            var source = new ConfigDocument();
+            var source = new ConfigDocument(previous._source.Encoding);
             // 開いた後の保存で加わった設定も、ファイルに書かれているものとして扱う。
             foreach (ConfigLine line in previous.GetLinesWith(previous._writtenKeys))
             {

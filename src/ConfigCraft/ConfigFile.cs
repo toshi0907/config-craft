@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Linq;
 using System.Text;
 using ConfigCraft.Config;
 
@@ -41,7 +42,7 @@ namespace ConfigCraft
             }
             catch (Exception ex)
             {
-                string reason = GetReason(ex);
+                string reason = ex is EncoderFallbackException ? GetEncodingError(document) : GetReason(ex);
                 if (reason == null)
                 {
                     throw;
@@ -59,17 +60,23 @@ namespace ConfigCraft
             }
             if (ex is DecoderFallbackException)
             {
-                return "文字コードが UTF-8 ではありません。UTF-8 で保存し直してください。";
-            }
-            if (ex is EncoderFallbackException)
-            {
-                return "UTF-8 で保存できない文字が含まれています。";
+                return "文字コードが UTF-8、Shift-JIS、EUC-JP のどれでもありません。UTF-8 で保存し直してください。";
             }
             if (ex is ConfigFormatException || ex is IOException || ex is UnauthorizedAccessException)
             {
                 return ex.Message;
             }
             return null;
+        }
+
+        /// <summary>文字コードで表せない文字がある設定を、直せるように知らせます。値は機密情報かもしれないため含めません。</summary>
+        private static string GetEncodingError(ConfigDocument document)
+        {
+            EntryLine entry = document.Entries.FirstOrDefault(e => !document.Encoding.CanEncode(e.ToText()));
+            return string.Format(
+                "{0}ファイルの文字コード（{1}）で保存できない文字が含まれています。",
+                entry == null ? string.Empty : "「" + entry.Key + "」に、",
+                document.Encoding.Name);
         }
 
         private static ConfigFileException CreateException(

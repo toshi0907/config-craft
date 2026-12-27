@@ -41,8 +41,11 @@
   <ItemGroup>
     <Compile Include="CategoryChoice.cs" />
     <Compile Include="Config\ConfigDocument.cs" />
+    <Compile Include="Config\ConfigEncoding.cs" />
     <Compile Include="Config\ConfigFormatException.cs" />
     <Compile Include="Config\ConfigLine.cs" />
+    <Compile Include="Config\JapaneseEncodingCost.cs" />
+    <Compile Include="Config\SafeFile.cs" />
     <Compile Include="Config\Utf8File.cs" />
     <Compile Include="ConfigFile.cs" />
     <Compile Include="ConfigFileException.cs" />
