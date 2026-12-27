@@ -47,6 +47,9 @@ namespace ConfigCraft
         public ReadOnlyCollection<string> RemovedDependencies { get; private set; }
 
         /// <summary>設定定義ファイルを保存し、変更があれば依存関係ファイルも保存します。</summary>
+        /// <remarks>
+        /// 保存できた後は、もう一度呼び出さないでください。続けて保存する時は、<see cref="DefinitionFiles.PrepareUpdate"/> からやり直します。
+        /// </remarks>
         /// <exception cref="DefinitionFileException">
         /// 保存できないか、準備した後に依存関係ファイルがほかで変えられました。どちらのファイルも元の内容のままです。
         /// 依存関係ファイルを保存できず、設定定義ファイルも元に戻せなかった場合は、両方の理由を Message に含みます。
