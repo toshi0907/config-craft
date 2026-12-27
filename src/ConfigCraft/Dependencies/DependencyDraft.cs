@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
+using ConfigCraft.Config;
 using ConfigCraft.Definitions;
 
 namespace ConfigCraft.Dependencies
@@ -30,13 +31,19 @@ namespace ConfigCraft.Dependencies
         /// <summary>すべての依存関係。ファイルに書く順序で並びます。</summary>
         public ReadOnlyCollection<DependencyRuleDraft> Rules { get; private set; }
 
+        /// <summary>
+        /// 編集を始めた時か、最後に保存した時の、依存関係ファイルの内容。ファイルがなければ null。
+        /// 編集している間に、ほかで変えられたかどうかを確かめるために使います。
+        /// </summary>
+        internal string SourceJson { get; set; }
+
         /// <summary>依存関係ファイルの JSON の文字列から作成します。</summary>
         /// <exception cref="DependencyException">依存関係に誤りがあります。</exception>
         public static DependencyDraft Parse(string json, SettingDefinitions definitions)
         {
             // 誤りがないことを先に確かめるため、以後は型や必須の項目の誤りは起こらない。
             DependencyFile.Parse(json, definitions);
-            var draft = new DependencyDraft(definitions);
+            var draft = new DependencyDraft(definitions) { SourceJson = json };
             draft._rules.AddRange(PropertyReader.Parse(json).RequiredArray("dependencies").Select(ReadRule));
             return draft;
         }
@@ -134,7 +141,8 @@ namespace ConfigCraft.Dependencies
             };
             if (rule.HasOptions)
             {
-                rule.Options = SettingDraft.JoinOptions(reader.RequiredStringArray("options"));
+                rule.Options = SettingDraft.JoinOptions(
+                    reader.RequiredStringArray("options").Select(EntryLine.NormalizeValue).ToArray());
             }
 
             PropertyReader condition = reader.RequiredObject("when");

@@ -144,6 +144,31 @@ namespace ConfigCraft.Tests
             Assert.AreSame(rule, AssertError(draft, "循環しています").Item);
         }
 
+        [TestMethod]
+        public void 循環に含まれる依存関係を通知する()
+        {
+            var draft = new DependencyDraft(Definitions);
+            string[,] rules = { { "port", "debug" }, { "host", "debug" }, { "port", "host" }, { "host", "port" } };
+            for (int i = 0; i < rules.GetLength(0); i++)
+            {
+                DependencyRuleDraft rule = AddRule(draft, rules[i, 0]);
+                rule.Disables = true;
+                rule.Condition.Children[0].Key = rules[i, 1];
+            }
+            object item = AssertError(draft, "循環しています").Item;
+            CollectionAssert.Contains(draft.Rules.Skip(2).ToArray(), item);
+        }
+
+        [TestMethod]
+        public void 選択肢の前後の改行は読み込む時と同じく無視する()
+        {
+            const string Format =
+                @"{{ ""target"": ""mode"", ""when"": {{ ""key"": ""debug"", ""equals"": 1 }}, ""options"": [{0}] }}";
+            Assert.AreEqual(
+                CreateJson(string.Format(Format, @"""fast"", """"")),
+                Rewrite(CreateJson(string.Format(Format, @"""\nfast"", ""\n\n"""))));
+        }
+
         private static string Rewrite(string json)
         {
             return DependencyDraft.Parse(json, Definitions).ToJson();

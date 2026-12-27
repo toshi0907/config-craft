@@ -97,7 +97,11 @@ namespace ConfigCraft.Dependencies
             int start = path.IndexOf(key);
             if (start >= 0)
             {
-                DependencyRule rule = Rules.First(r => r.Disables && r.Target.Key == key);
+                // 同じ対象でも、循環に関わらない依存関係は選ばない。
+                string next = start + 1 < path.Count ? path[start + 1] : key;
+                DependencyRule rule = Rules.First(r => r.Disables
+                    && r.Target.Key == key
+                    && r.Condition.ReferencedDefinitions.Any(d => d.Key == next));
                 throw new DependencyRuleException(
                     Rules.IndexOf(rule),
                     "無効にする依存関係が循環しています: " + string.Join(" → ", path.Skip(start).Concat(new[] { key })));

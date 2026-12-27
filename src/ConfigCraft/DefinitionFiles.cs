@@ -178,7 +178,9 @@ namespace ConfigCraft
         /// <summary>編集した依存関係を、依存関係ファイルに保存します。設定定義ファイルは変えません。</summary>
         /// <returns>保存した依存関係。</returns>
         /// <exception cref="DefinitionDraftException">内容に誤りがあります。ファイルは変わりません。</exception>
-        /// <exception cref="DefinitionFileException">保存できません。ファイルは元の内容のままです。</exception>
+        /// <exception cref="DefinitionFileException">
+        /// 保存できないか、編集している間に、どちらかの定義ファイルがほかで変えられました。ファイルは元の内容のままです。
+        /// </exception>
         public static DependencyRuleSet SaveDependencies(string folder, DependencyDraft draft)
         {
             if (folder == null)
@@ -200,9 +202,46 @@ namespace ConfigCraft
             {
                 throw DefinitionFileException.CreateForSaving(DependenciesFileName, ex.Message, ex);
             }
+            ThrowIfChangedElsewhere(folder, draft);
             DefinitionUpdate.Write(
                 DependenciesFileName, () => Utf8File.WriteAllText(Path.Combine(folder, DependenciesFileName), json));
+            draft.SourceJson = json;
             return ruleSet;
+        }
+
+        /// <summary>
+        /// ほかで保存された依存関係を失ったり、今の設定の定義に合わない依存関係を保存して起動できなくなったりすることを防ぎます。
+        /// </summary>
+        private static void ThrowIfChangedElsewhere(string folder, DependencyDraft draft)
+        {
+            string changed =
+                LoadSettings(folder).ToJson() != draft.Definitions.ToJson() ? SettingsFileName
+                : ReadDependenciesText(folder) != draft.SourceJson ? DependenciesFileName
+                : null;
+            if (changed != null)
+            {
+                throw DefinitionFileException.CreateForSaving(
+                    DependenciesFileName,
+                    string.Format("編集している間に「{0}」がほかで変えられたためです。編集する画面を開き直してください。", changed),
+                    null);
+            }
+        }
+
+        /// <summary>依存関係ファイルの内容を返します。ファイルがなければ null を返します。</summary>
+        private static string ReadDependenciesText(string folder)
+        {
+            try
+            {
+                return Read(folder, DependenciesFileName, Utf8File.ReadAllText);
+            }
+            catch (DefinitionFileException ex)
+            {
+                if (ex.InnerException is FileNotFoundException)
+                {
+                    return null;
+                }
+                throw;
+            }
         }
 
         private static DefinitionFileException CreateMismatchException(Exception ex)

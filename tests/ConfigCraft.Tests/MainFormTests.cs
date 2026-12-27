@@ -746,6 +746,62 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 編集中にほかで変えられた定義ファイルを上書きしない()
+        {
+            WriteSettings();
+            const string Rule =
+                @"{""dependencies"":[{""target"":""host"",""when"":{""key"":""name"",""equals"":""a""},""disable"":true}]}";
+            string settings = Read("settings.json");
+            _dialogs.EditDependencies = editor =>
+            {
+                // 開いた時にはなかったファイルが作られた場合。
+                File.WriteAllText(GetPath("dependencies.json"), Rule);
+                Assert.IsFalse(editor.SaveDependencies());
+                StringAssert.Contains(_dialogs.Errors.Last(), "「dependencies.json」がほかで変えられた");
+                Assert.AreEqual(Rule, Read("dependencies.json"));
+                File.Delete(GetPath("dependencies.json"));
+
+                File.WriteAllText(GetPath("settings.json"), settings.Replace("\"name\", \"type\"", "\"x\", \"type\""));
+                Assert.AreNotEqual(settings, Read("settings.json"));
+                Assert.IsFalse(editor.SaveDependencies());
+                StringAssert.Contains(_dialogs.Errors.Last(), "「settings.json」がほかで変えられた");
+                Assert.IsFalse(File.Exists(GetPath("dependencies.json")));
+
+                File.WriteAllText(GetPath("settings.json"), settings);
+                Assert.IsTrue(editor.SaveDependencies());
+                Assert.IsTrue(editor.SaveDependencies());
+            };
+            _form.EditDependencies();
+            Assert.AreEqual(2, _dialogs.Errors.Count);
+        }
+
+        [TestMethod]
+        public void ほかで取り除かれた設定の入力を失う前に確認する()
+        {
+            WriteSettings();
+            File.WriteAllText(
+                GetPath("settings.json"),
+                Read("settings.json").Replace("\"name\", \"type\"", "\"x\", \"type\""));
+            int count = 0;
+            _dialogs.EditDependencies = editor =>
+            {
+                count++;
+                Assert.IsTrue(editor.SaveDependencies());
+            };
+            _tree.Source.Find("name").Control.Text = "入力した値";
+
+            _form.EditDependencies();
+            StringAssert.Contains(_dialogs.Confirmations.Single(), "name");
+            Assert.AreEqual(0, count);
+            Assert.AreEqual("入力した値", _tree.Source.Find("name").Value);
+
+            _dialogs.IsConfirmed = true;
+            _form.EditDependencies();
+            Assert.AreEqual(1, count);
+            Assert.IsNotNull(_tree.Source.Find("x"));
+        }
+
+        [TestMethod]
         public void 依存関係ファイルに誤りがあれば編集する画面を開かない()
         {
             WriteSettings();
