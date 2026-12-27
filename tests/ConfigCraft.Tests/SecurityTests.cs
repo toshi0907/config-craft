@@ -150,6 +150,7 @@ namespace ConfigCraft.Tests
             var settings = new UnregisteredSettings(
                 new SettingDefinitions(new SettingDefinition[0]),
                 ConfigDocument.Parse("a=" + Secret + "1,\r\nb=" + Secret + "2,\r\nc=98765,\r\n"));
+            settings.Items[2].Type = SettingType.Number;
 
             AssertHidden(settings.CreateDefinitions(settings.Items).ToJson(), Secret, "98765");
 

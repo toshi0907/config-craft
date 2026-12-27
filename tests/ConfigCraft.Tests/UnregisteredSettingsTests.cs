@@ -15,27 +15,35 @@ namespace ConfigCraft.Tests
 
             // 同じキーで値が違うものは、固定値の設定として値ごとに分ける。
             CollectionAssert.AreEqual(
-                new[] { "b=1:Fixed", "a=2:Number", "b=文字:Fixed" },
+                new[] { "b=1:Fixed", "a=2:Text", "b=文字:Fixed" },
                 settings.Items.Select(s => s.Key + "=" + s.Value + ":" + s.Type).ToArray());
             Assert.IsTrue(settings.Items.All(s => s.Category == null));
         }
 
         [TestMethod]
-        public void 種類を値から推測する()
+        public void 種類の初期値は値にかかわらずtextにする()
         {
-            AssertGuessed(SettingType.Flag, "0", "1");
-            AssertGuessed(SettingType.Number, "2", "-1", "10", "1.0", "0.25", "79228162514264337593543950335");
-            AssertGuessed(
-                SettingType.Text,
-                "", "a", "007", "+1", ".5", "1.", "1e3", "192.168.0.1", "true", "79228162514264337593543950336");
+            foreach (string value in new[] { "0", "1", "2", "-1", "1.50", "007", "", "a", "true" })
+            {
+                Assert.AreEqual(SettingType.Text, Create("a=" + value + ",").Items.Single().Type, value);
+            }
         }
 
         [TestMethod]
-        public void 推測した種類で登録した定義に値が合う()
+        public void 選んだ種類で登録した定義に値が合う()
         {
             string[] values = { "0", "-1", "1.50", "0.0000000000000000000000000001", "007", "", "a=b;c" };
+            SettingType[] types =
+            {
+                SettingType.Flag, SettingType.Number, SettingType.Number, SettingType.Number,
+                SettingType.Text, SettingType.Text, SettingType.Text
+            };
             UnregisteredSettings settings = Create(
                 string.Concat(values.Select((v, i) => "k" + i + "=" + v + ",\r\n")));
+            for (int i = 0; i < values.Length; i++)
+            {
+                settings.Items[i].Type = types[i];
+            }
 
             SettingDefinitions definitions = SettingDefinitions.Parse(settings.CreateDefinitions(settings.Items).ToJson());
 
@@ -53,14 +61,14 @@ namespace ConfigCraft.Tests
             UnregisteredSettings settings = Create("a=x,\r\nb=1,\r\nc=2,\r\n");
             settings.Items[0].Type = SettingType.Choice;
             settings.Items[0].Category = settings.Categories.Single();
-            settings.Items[2].Type = SettingType.Text;
+            settings.Items[2].Type = SettingType.Number;
 
             SettingDefinitions definitions = settings.CreateDefinitions(new[] { settings.Items[0], settings.Items[2] });
 
             CollectionAssert.AreEqual(new[] { "host", "a", "c" }, definitions.Items.Select(d => d.Key).ToArray());
             CollectionAssert.AreEqual(new[] { "x" }, ((ChoiceDefinition)definitions.Find("a")).Options.ToArray());
             Assert.AreEqual("通信", definitions.FindCategory("a").Name);
-            Assert.IsTrue(definitions.Find("c") is TextDefinition);
+            Assert.IsTrue(definitions.Find("c") is NumberDefinition);
             Assert.IsNull(definitions.FindCategory("c"));
 
             // 選び直して作成しても、前に選んだものは残らない。
@@ -88,14 +96,6 @@ namespace ConfigCraft.Tests
             Assert.AreEqual(
                 string.Empty,
                 ((ChoiceDefinition)settings.CreateDefinitions(new[] { settings.Items[2] }).Find("c")).Options.Single());
-        }
-
-        private static void AssertGuessed(SettingType expected, params string[] values)
-        {
-            foreach (string value in values)
-            {
-                Assert.AreEqual(expected, Create("a=" + value + ",").Items.Single().Type, value);
-            }
         }
 
         private static UnregisteredSettings Create(string text)
