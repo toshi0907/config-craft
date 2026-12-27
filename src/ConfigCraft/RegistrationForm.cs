@@ -16,6 +16,9 @@ namespace ConfigCraft
         // 登録できない設定を1度に表示する数。多すぎるとメッセージが画面に収まらない。
         private const int MaxShownErrors = 10;
 
+        // 行がこの数より多ければ、続けて起きた変化をまとめてから入力欄に反映する。
+        private const int MaxImmediateRows = 500;
+
         private const int TypeColumn = 2;
         private const int CategoryColumn = 3;
 
@@ -23,9 +26,13 @@ namespace ConfigCraft
         private readonly UnregisteredSettings _settings;
         private readonly IFileDialogs _dialogs;
         private readonly CategoryChoice[] _categoryChoices;
+        private readonly Dictionary<CategoryDraft, CategoryChoice> _choicesByCategory;
 
         // 一覧や入力欄を、ユーザーの操作によらずに変えている間は true。
         private bool _updating;
+
+        // 選んだ行などが変わり、入力欄を後でまとめて表示し直すことにしていれば true。
+        private bool _showsSelectionLater;
 
         /// <param name="folder">定義ファイルを置いたフォルダー。</param>
         /// <param name="settings">フォルダーから読み込んだ定義にない設定。</param>
@@ -48,9 +55,10 @@ namespace ConfigCraft
             _settings = settings;
             _dialogs = dialogs;
             _categoryChoices = CategoryChoice.CreateAll(settings.Categories);
+            _choicesByCategory = _categoryChoices.Where(c => c.Category != null).ToDictionary(c => c.Category);
             InitializeComponent();
             _typeComboBox.Items.AddRange(SettingsEditorForm.TypeNames);
-            _categoryComboBox.Items.AddRange(_categoryChoices);
+            _categoryComboBox.SetChoices(_categoryChoices, null);
             ShowSettings();
             // 一覧から操作を始められるようにする。
             ActiveControl = _listView;
@@ -141,6 +149,7 @@ namespace ConfigCraft
         {
             Change(() =>
             {
+                var rows = new List<ListViewItem>();
                 foreach (UnregisteredSetting setting in _settings.Items)
                 {
                     var row = new ListViewItem(new[] { setting.Key, setting.Value, string.Empty, string.Empty })
@@ -149,8 +158,9 @@ namespace ConfigCraft
                         Tag = setting
                     };
                     UpdateRow(row);
-                    _listView.Items.Add(row);
+                    rows.Add(row);
                 }
+                _listView.Items.AddRange(rows.ToArray());
             });
         }
 
@@ -163,7 +173,8 @@ namespace ConfigCraft
 
         private CategoryChoice GetChoice(CategoryDraft category)
         {
-            return _categoryChoices.First(c => c.Category == category);
+            // 先頭は「（なし）」。
+            return category == null ? _categoryChoices[0] : _choicesByCategory[category];
         }
 
         private void SelectRows(IEnumerable<ListViewItem> rows)
@@ -222,7 +233,7 @@ namespace ConfigCraft
                 : checks.Count == 1 && checks[0] ? CheckState.Checked
                 : CheckState.Unchecked;
             _typeComboBox.SelectedIndex = types.Count == 1 ? (int)types[0] : -1;
-            _categoryComboBox.SelectedItem = categories.Count == 1 ? GetChoice(categories[0]) : null;
+            _categoryComboBox.SelectChoice(categories.Count == 1 ? GetChoice(categories[0]) : null);
 
             int checkedCount = GetCheckedRows().Count();
             _countLabel.Text = string.Format(
@@ -236,7 +247,28 @@ namespace ConfigCraft
             {
                 return;
             }
-            // 複数の行を選ぶと1行ごとに呼び出されるため、一覧は描き直さず、入力欄だけを表示し直す。
+            if (_listView.Items.Count <= MaxImmediateRows || !IsHandleCreated)
+            {
+                ShowChangedSelection();
+            }
+            else if (!_showsSelectionLater)
+            {
+                // 複数の行を選んだ時や画面を表示する時は、1行ごとに呼び出される。
+                _showsSelectionLater = true;
+                BeginInvoke(new Action(() =>
+                {
+                    _showsSelectionLater = false;
+                    if (!IsDisposed)
+                    {
+                        ShowChangedSelection();
+                    }
+                }));
+            }
+        }
+
+        /// <summary>一覧は描き直さず、入力欄だけを表示し直します。</summary>
+        private void ShowChangedSelection()
+        {
             _updating = true;
             try
             {

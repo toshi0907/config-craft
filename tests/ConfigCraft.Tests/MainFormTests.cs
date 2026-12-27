@@ -20,7 +20,7 @@ namespace ConfigCraft.Tests
         private FakeDialogs _dialogs;
         private string _folder;
         private SettingTreePanel _tree;
-        private PreviewTextBox _preview;
+        private PreviewPanel _preview;
 
         [TestInitialize]
         public void Initialize()
@@ -43,7 +43,7 @@ namespace ConfigCraft.Tests
             _form = new MainForm(new DependencyRuleSet(definitions, new DependencyRule[0]), _folder, _dialogs);
             SplitContainer split = _form.Controls.OfType<SplitContainer>().Single();
             _tree = split.Panel1.Controls.OfType<SettingTreePanel>().Single();
-            _preview = split.Panel2.Controls.OfType<PreviewTextBox>().Single();
+            _preview = split.Panel2.Controls.OfType<PreviewPanel>().Single();
         }
 
         [TestCleanup]
@@ -57,7 +57,7 @@ namespace ConfigCraft.Tests
         public void 起動時は新しい設定ファイルの状態で表示する()
         {
             CollectionAssert.AreEqual(
-                new[] { true, false }, _tree.Source.CategoryCheckBoxes.Select(c => c.Checked).ToArray());
+                new[] { true, false }, GetCategoryChecks());
             Assert.AreEqual("host=,\r\nname=,\r\n", _preview.Text);
         }
 
@@ -67,10 +67,10 @@ namespace ConfigCraft.Tests
             _tree.Source.Find("host").Control.Text = "a";
             Assert.AreEqual("host=a,\r\nname=,\r\n", _preview.Text);
 
-            _tree.Source.CategoryCheckBoxes[1].Checked = true;
+            _tree.Source.SetCategoryChecked("詳細", true);
             Assert.AreEqual("host=a,\r\nport=8080,\r\nname=,\r\n", _preview.Text);
 
-            _tree.Source.CategoryCheckBoxes[0].Checked = false;
+            _tree.Source.SetCategoryChecked("通信", false);
             Assert.AreEqual("port=8080,\r\nname=,\r\n", _preview.Text);
         }
 
@@ -100,7 +100,7 @@ namespace ConfigCraft.Tests
             Assert.AreEqual("1", _tree.Source.Find("port").Control.Text);
             Assert.AreEqual("b", _tree.Source.Find("name").Control.Text);
             CollectionAssert.AreEqual(
-                new[] { false, true }, _tree.Source.CategoryCheckBoxes.Select(c => c.Checked).ToArray());
+                new[] { false, true }, GetCategoryChecks());
             Assert.AreEqual(text, _preview.Text);
         }
 
@@ -405,6 +405,22 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 保存できない時は選んでいないカテゴリの設定の入力欄を選ぶ()
+        {
+            _tree.Source.SetCategoryChecked("詳細", true);
+            _tree.Source.Find("port").Value = "70000";
+            LargeTreeView categories = GetDescendants(_tree).OfType<LargeTreeView>().Single();
+            Assert.AreEqual("通信", categories.SelectedNode.Text);
+            Assert.IsNull(_tree.Source.Find("port").Control.Parent);
+
+            Assert.IsFalse(_form.SaveFile());
+
+            StringAssert.Contains(_dialogs.Errors.Single(), "ポート番号");
+            Assert.AreEqual("詳細（エラー 1 件）", categories.SelectedNode.Text);
+            Assert.IsNotNull(_tree.Source.Find("port").Control.Parent);
+        }
+
+        [TestMethod]
         public void 変更がある間だけタイトルに印を付ける()
         {
             Assert.AreEqual("無題 - ConfigCraft", _form.Text);
@@ -421,12 +437,12 @@ namespace ConfigCraft.Tests
             _tree.Source.Find("name").Control.Text = "";
             Assert.AreEqual("app.txt - ConfigCraft", _form.Text);
 
-            _tree.Source.CategoryCheckBoxes[0].Checked = true;
+            _tree.Source.SetCategoryChecked("通信", true);
             Assert.AreEqual("app.txt* - ConfigCraft", _form.Text);
             Assert.IsTrue(_form.SaveFile());
             Assert.AreEqual("app.txt - ConfigCraft", _form.Text);
             // 保存した後は、保存した時の状態と比べる。
-            _tree.Source.CategoryCheckBoxes[0].Checked = false;
+            _tree.Source.SetCategoryChecked("通信", false);
             Assert.AreEqual("app.txt* - ConfigCraft", _form.Text);
         }
 
@@ -733,7 +749,7 @@ namespace ConfigCraft.Tests
                 GetInput<TextBox>(editor, "_optionsTextBox").Text = "a\r\nb";
 
                 // 通信のカテゴリ。
-                GetInput<TreeView>(editor, "_treeView").SelectedNode = GetInput<TreeView>(editor, "_treeView").Nodes[0];
+                GetInput<LargeTreeView>(editor, "_treeView").SelectedNode = GetInput<LargeTreeView>(editor, "_treeView").Nodes[0];
                 GetInput<TextBox>(editor, "_categoryNameTextBox").Text = "接続";
                 GetInput<ComboBox>(editor, "_parentComboBox").SelectedIndex = 1;
                 Assert.IsTrue(editor.SaveDefinitions());
@@ -767,7 +783,7 @@ namespace ConfigCraft.Tests
                 // 誤りのある条件を選ぶため、続けて直せる。
                 SelectSetting(editor, "_sourceComboBox", "host");
                 GetInput<ComboBox>(editor, "_valueComboBox").Text = "a";
-                TreeNode rule = GetInput<TreeView>(editor, "_treeView").Nodes[0];
+                LargeTreeNode rule = GetInput<LargeTreeView>(editor, "_treeView").Nodes[0];
                 StringAssert.EndsWith(rule.Text, "：無効");
                 StringAssert.EndsWith(rule.Nodes[0].Text, " ＝ a");
                 Assert.IsTrue(editor.SaveDependencies());
@@ -794,7 +810,7 @@ namespace ConfigCraft.Tests
             _dialogs.EditDependencies = editor =>
             {
                 editor.Show();
-                TreeView tree = GetInput<TreeView>(editor, "_treeView");
+                LargeTreeView tree = GetInput<LargeTreeView>(editor, "_treeView");
                 GetInput<ComboBox>(editor, "_combinationComboBox").SelectedIndex = 1;
                 GetInput<Button>(editor, "_addConditionButton").PerformClick();
                 GetInput<ComboBox>(editor, "_kindComboBox").SelectedIndex = (int)ConditionKind.All;
@@ -831,7 +847,7 @@ namespace ConfigCraft.Tests
             {
                 editor.Show();
                 // 選んで表示しただけでは、変更したことにならない。
-                TreeView tree = GetInput<TreeView>(editor, "_treeView");
+                LargeTreeView tree = GetInput<LargeTreeView>(editor, "_treeView");
                 tree.SelectedNode = tree.Nodes[0].Nodes[0];
                 editor.Close();
                 Assert.IsFalse(editor.Visible);
@@ -1142,13 +1158,13 @@ namespace ConfigCraft.Tests
         {
             // 表示していない画面のボタンは押せない。
             editor.Show();
-            var tree = GetInput<TreeView>(editor, "_treeView");
-            tree.SelectedNode = GetNodes(tree.Nodes).Single(n => n.Text == key || n.Text.EndsWith("（" + key + "）"));
+            var tree = GetInput<LargeTreeView>(editor, "_treeView");
+            tree.SelectedNode = tree.GetAllNodes().Single(n => n.Text == key || n.Text.EndsWith("（" + key + "）"));
         }
 
-        private static IEnumerable<TreeNode> GetNodes(TreeNodeCollection nodes)
+        private bool[] GetCategoryChecks()
         {
-            return nodes.Cast<TreeNode>().SelectMany(n => new[] { n }.Concat(GetNodes(n.Nodes)));
+            return _tree.Source.Definitions.Categories.Select(c => _tree.Source.IsCategoryChecked(c.Name)).ToArray();
         }
 
         private static bool CloseEditor(SettingsEditorForm editor)

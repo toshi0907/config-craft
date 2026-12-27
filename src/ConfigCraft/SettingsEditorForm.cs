@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
+using ConfigCraft.Controls;
 using ConfigCraft.Definitions;
 using ConfigCraft.Dependencies;
 
@@ -26,6 +27,9 @@ namespace ConfigCraft
         private readonly SettingDefinitions _original;
         private readonly DefinitionDraft _draft;
         private readonly IFileDialogs _dialogs;
+
+        // 「カテゴリ」の選択肢。カテゴリの名称か階層が変わったら null にして作り直す。
+        private CategoryChoice[] _categoryChoices;
 
         // 選んだ項目の内容を入力欄に表示している間は true。
         private bool _showingItem;
@@ -56,6 +60,8 @@ namespace ConfigCraft
             _dialogs = dialogs;
             InitializeComponent();
             _typeComboBox.Items.AddRange(TypeNames);
+            _treeView.TextSelector = n => GetNodeText(n.Tag);
+            _treeView.AfterSelect += (sender, e) => ShowSelectedItem();
             BindInputs();
             RebuildTree(_draft.Categories.FirstOrDefault(c => c.Parent == null) ?? (object)_draft.Settings.FirstOrDefault());
             // 一覧から操作を始められるようにする。
@@ -157,7 +163,11 @@ namespace ConfigCraft
         private void BindInputs()
         {
             _categoryNameTextBox.TextChanged += (sender, e) =>
-                EditItem<CategoryDraft>(c => c.Name = _categoryNameTextBox.Text);
+                EditItem<CategoryDraft>(c =>
+                {
+                    c.Name = _categoryNameTextBox.Text;
+                    _categoryChoices = null;
+                });
             _checkedCheckBox.CheckedChanged += (sender, e) =>
                 EditItem<CategoryDraft>(c => c.IsCheckedInitially = _checkedCheckBox.Checked);
             _parentComboBox.SelectedIndexChanged += (sender, e) => EditItem<CategoryDraft>(c =>
@@ -211,7 +221,7 @@ namespace ConfigCraft
             }
             edit(item);
             _isModified = true;
-            _treeView.SelectedNode.Text = GetNodeText(item);
+            _treeView.Invalidate();
         }
 
         private void ShowSelectedItem()
@@ -243,14 +253,25 @@ namespace ConfigCraft
         {
             _categoryNameTextBox.Text = category.Name;
             _checkedCheckBox.Checked = category.IsCheckedInitially;
-            ShowChoices(_parentComboBox, _draft.GetPossibleParents(category), category.Parent);
+            CategoryChoice[] choices = CategoryChoice.CreateAll(_draft.GetPossibleParents(category));
+            _parentComboBox.SetChoices(choices, choices.First(c => c.Category == category.Parent));
         }
 
         private void ShowSetting(SettingDraft setting)
         {
             _keyTextBox.Text = setting.Key;
             _typeComboBox.SelectedIndex = (int)setting.Type;
-            ShowChoices(_categoryComboBox, _draft.Categories, setting.Category);
+            bool isOutdated = _categoryChoices == null;
+            _categoryChoices = _categoryChoices ?? CategoryChoice.CreateAll(_draft.Categories);
+            CategoryChoice choice = _categoryChoices.First(c => c.Category == setting.Category);
+            if (isOutdated)
+            {
+                _categoryComboBox.SetChoices(_categoryChoices, choice);
+            }
+            else
+            {
+                _categoryComboBox.SelectChoice(choice);
+            }
             _labelTextBox.Text = setting.Label;
             // 「\n」だけの改行は、そのままでは改行して表示されない。
             _descriptionTextBox.Text = setting.Description.Replace("\r\n", "\n").Replace("\n", "\r\n");
@@ -265,17 +286,6 @@ namespace ConfigCraft
             _optionsTextBox.Text = setting.Options;
             _fixedValueTextBox.Text = setting.FixedValue;
             UpdateInputStates(setting);
-        }
-
-        private static void ShowChoices(
-            ComboBox comboBox, IEnumerable<CategoryDraft> categories, CategoryDraft selected)
-        {
-            CategoryChoice[] choices = CategoryChoice.CreateAll(categories);
-            comboBox.BeginUpdate();
-            comboBox.Items.Clear();
-            comboBox.Items.AddRange(choices);
-            comboBox.SelectedItem = choices.First(c => c.Category == selected);
-            comboBox.EndUpdate();
         }
 
         /// <summary>種類に合わない入力欄を隠します。</summary>
@@ -301,13 +311,13 @@ namespace ConfigCraft
 
         private void UpdateButtons()
         {
-            TreeNode node = _treeView.SelectedNode;
+            LargeTreeNode node = _treeView.SelectedNode;
             _removeButton.Enabled = node != null;
             _moveUpButton.Enabled = node != null && IsSameKind(node, node.PrevNode);
             _moveDownButton.Enabled = node != null && IsSameKind(node, node.NextNode);
         }
 
-        private static bool IsSameKind(TreeNode node, TreeNode other)
+        private static bool IsSameKind(LargeTreeNode node, LargeTreeNode other)
         {
             return other != null && node.Tag.GetType() == other.Tag.GetType();
         }
@@ -315,51 +325,50 @@ namespace ConfigCraft
         /// <summary>一覧を作り直し、指定した項目を選びます。折りたたみの状態は残します。</summary>
         private void RebuildTree(object selected)
         {
-            var collapsed = new HashSet<object>(GetNodes(_treeView.Nodes)
+            var collapsed = new HashSet<object>(_treeView.GetAllNodes()
                 .Where(n => n.Nodes.Count > 0 && !n.IsExpanded).Select(n => n.Tag));
+            // カテゴリの追加、削除、並べ替えの後にも呼び出される。
+            _categoryChoices = null;
             _treeView.BeginUpdate();
-            // 途中の選択の変化では、入力欄を表示し直さない。
-            _treeView.AfterSelect -= OnTreeViewAfterSelect;
-            _treeView.Nodes.Clear();
-            AddNodes(_treeView.Nodes, null);
-            _treeView.ExpandAll();
-            foreach (TreeNode node in GetNodes(_treeView.Nodes).Where(n => collapsed.Contains(n.Tag)).ToList())
+            _treeView.Clear();
+            AddNodes();
+            LargeTreeNode selectedNode = null;
+            foreach (LargeTreeNode node in _treeView.GetAllNodes())
             {
-                node.Collapse(true);
+                node.IsExpanded = !collapsed.Contains(node.Tag);
+                selectedNode = node.Tag == selected ? node : selectedNode;
             }
-            _treeView.SelectedNode = GetNodes(_treeView.Nodes).FirstOrDefault(n => n.Tag == selected);
-            _treeView.AfterSelect += OnTreeViewAfterSelect;
             _treeView.EndUpdate();
-            if (_treeView.SelectedNode != null)
+            _treeView.SelectedNode = selectedNode;
+            if (selectedNode == null)
             {
-                _treeView.SelectedNode.EnsureVisible();
+                ShowSelectedItem();
             }
-            ShowSelectedItem();
         }
 
         // メインの画面と同じく、カテゴリには属する設定、下位のカテゴリの順に並べ、カテゴリのない設定は最後に並べる。
-        private void AddNodes(TreeNodeCollection nodes, CategoryDraft parent)
+        private void AddNodes()
         {
-            if (parent != null)
+            ILookup<CategoryDraft, CategoryDraft> categories = _draft.Categories.ToLookup(c => c.Parent);
+            ILookup<CategoryDraft, SettingDraft> settings = _draft.Settings.ToLookup(s => s.Category);
+            // 階層の数に上限がないため、再帰呼び出しは使わない。
+            var remaining = new Queue<LargeTreeNode>(categories[null].Select(c => _treeView.Add(c)));
+            while (remaining.Count > 0)
             {
-                AddSettingNodes(nodes, parent);
+                LargeTreeNode node = remaining.Dequeue();
+                var category = (CategoryDraft)node.Tag;
+                foreach (SettingDraft setting in settings[category])
+                {
+                    node.Add(setting);
+                }
+                foreach (CategoryDraft child in categories[category])
+                {
+                    remaining.Enqueue(node.Add(child));
+                }
             }
-            foreach (CategoryDraft category in _draft.Categories.Where(c => c.Parent == parent))
+            foreach (SettingDraft setting in settings[null])
             {
-                AddNodes(nodes.Add(GetNodeText(category)).Nodes, category);
-                nodes[nodes.Count - 1].Tag = category;
-            }
-            if (parent == null)
-            {
-                AddSettingNodes(nodes, null);
-            }
-        }
-
-        private void AddSettingNodes(TreeNodeCollection nodes, CategoryDraft category)
-        {
-            foreach (SettingDraft setting in _draft.Settings.Where(s => s.Category == category))
-            {
-                nodes.Add(GetNodeText(setting)).Tag = setting;
+                _treeView.Add(setting);
             }
         }
 
@@ -378,19 +387,9 @@ namespace ConfigCraft
                 : string.Format("{0}（{1}）", setting.Label.Trim(), key);
         }
 
-        private static IEnumerable<TreeNode> GetNodes(TreeNodeCollection nodes)
-        {
-            return nodes.Cast<TreeNode>().SelectMany(n => new[] { n }.Concat(GetNodes(n.Nodes)));
-        }
-
         private void SelectItem(object item)
         {
-            _treeView.SelectedNode = GetNodes(_treeView.Nodes).First(n => n.Tag == item);
-        }
-
-        private void OnTreeViewAfterSelect(object sender, TreeViewEventArgs e)
-        {
-            ShowSelectedItem();
+            _treeView.SelectedNode = _treeView.GetAllNodes().First(n => n.Tag == item);
         }
 
         private void OnAddCategoryButtonClick(object sender, EventArgs e)
@@ -420,12 +419,12 @@ namespace ConfigCraft
 
         private void OnRemoveButtonClick(object sender, EventArgs e)
         {
-            TreeNode node = _treeView.SelectedNode;
+            LargeTreeNode node = _treeView.SelectedNode;
             if (node == null)
             {
                 return;
             }
-            TreeNode next = node.NextNode ?? node.PrevNode ?? node.Parent;
+            LargeTreeNode next = node.NextNode ?? node.PrevNode ?? node.Parent;
             object nextItem = next == null ? null : next.Tag;
             var category = node.Tag as CategoryDraft;
             if (category != null)

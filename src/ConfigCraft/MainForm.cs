@@ -307,7 +307,7 @@ namespace ConfigCraft
         private void SelectFirstInput()
         {
             // プレビューではなく、先頭の入力欄から操作を始められるようにする。
-            _settingTreePanel.SelectNextControl(null, true, true, true, false);
+            _settingTreePanel.SelectFirstInput();
         }
 
         private bool SaveTo(string path)
@@ -346,6 +346,12 @@ namespace ConfigCraft
             if (errors.Count > MaxShownErrors)
             {
                 message += Environment.NewLine + string.Format("ほか {0} 件", errors.Count - MaxShownErrors);
+            }
+            // 選んでいないカテゴリの設定も、続けて直せるようにする。
+            string key = _inputGroup.FindFirstBlockingKey();
+            if (key != null)
+            {
+                _settingTreePanel.SelectSetting(key);
             }
             _dialogs.ShowError(this, message);
             return false;
@@ -435,7 +441,7 @@ namespace ConfigCraft
             }
             _inputGroup = inputGroup;
             _inputGroup.PreviewOutdated += OnPreviewOutdated;
-            _previewTextBox.Source = inputGroup;
+            _previewPanel.Source = inputGroup;
             _settingTreePanel.Source = inputGroup;
             if (previous != null)
             {

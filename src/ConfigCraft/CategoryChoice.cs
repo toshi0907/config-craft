@@ -7,15 +7,12 @@ namespace ConfigCraft
     /// <summary>カテゴリを選ぶ入力欄の項目。</summary>
     internal sealed class CategoryChoice
     {
-        private readonly string _text;
+        // 選択肢が多くても遅くならないように、表示する時に作成する。
+        private string _text;
 
         public CategoryChoice(CategoryDraft category)
         {
             Category = category;
-            // 同じような名称でも区別できるように、上位のカテゴリから並べる。
-            _text = category == null
-                ? "（なし）"
-                : string.Join(" > ", DefinitionDraft.GetSelfAndAncestors(category).Reverse().Select(c => c.Name));
         }
 
         /// <summary>選んだカテゴリ。「（なし）」なら null。</summary>
@@ -29,7 +26,10 @@ namespace ConfigCraft
 
         public override string ToString()
         {
-            return _text;
+            // 同じような名称でも区別できるように、上位のカテゴリから並べる。
+            return _text = _text ?? (Category == null
+                ? "（なし）"
+                : string.Join(" > ", DefinitionDraft.GetSelfAndAncestors(Category).Reverse().Select(c => c.Name)));
         }
     }
 }

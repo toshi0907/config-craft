@@ -18,13 +18,26 @@ namespace ConfigCraft.Definitions
         /// </summary>
         public static string WriteFile(IEnumerable<KeyValuePair<string, object>> root)
         {
-            IEnumerable<string> properties = root.Select(p =>
+            // 項目が多くても遅くならないように、文字列を作らずに1つの StringBuilder に書き足していく。
+            var result = new StringBuilder("{\r\n");
+            string rootSeparator = string.Empty;
+            foreach (KeyValuePair<string, object> property in root)
             {
-                List<string> items = ((IEnumerable)p.Value).Cast<object>().Select(i => "    " + Write(i)).ToList();
-                return "  " + WriteString(p.Key) + ": "
-                    + (items.Count == 0 ? "[]" : "[\r\n" + string.Join(",\r\n", items) + "\r\n  ]");
-            });
-            return "{\r\n" + string.Join(",\r\n", properties) + "\r\n}\r\n";
+                result.Append(rootSeparator).Append("  ");
+                WriteString(result, property.Key);
+                result.Append(": [");
+                string separator = "\r\n";
+                foreach (object item in (IEnumerable)property.Value)
+                {
+                    result.Append(separator).Append("    ");
+                    Write(result, item);
+                    separator = ",\r\n";
+                }
+                // 要素がなければ「[]」とする。
+                result.Append(separator == "\r\n" ? "]" : "\r\n  ]");
+                rootSeparator = ",\r\n";
+            }
+            return result.Append("\r\n}\r\n").ToString();
         }
 
         /// <summary>
@@ -39,37 +52,58 @@ namespace ConfigCraft.Definitions
                 : value;
         }
 
-        private static string Write(object value)
+        private static void Write(StringBuilder result, object value)
         {
             var text = value as string;
             if (text != null)
             {
-                return WriteString(text);
+                WriteString(result, text);
+                return;
             }
             if (value is bool)
             {
-                return (bool)value ? "true" : "false";
+                result.Append((bool)value ? "true" : "false");
+                return;
             }
             if (value is int || value is long || value is decimal)
             {
-                return ((IFormattable)value).ToString(null, CultureInfo.InvariantCulture);
+                result.Append(((IFormattable)value).ToString(null, CultureInfo.InvariantCulture));
+                return;
             }
+            string separator = string.Empty;
             var properties = value as IEnumerable<KeyValuePair<string, object>>;
             if (properties != null)
             {
-                return "{ " + string.Join(", ", properties.Select(p => WriteString(p.Key) + ": " + Write(p.Value))) + " }";
+                result.Append("{ ");
+                foreach (KeyValuePair<string, object> property in properties)
+                {
+                    result.Append(separator);
+                    WriteString(result, property.Key);
+                    result.Append(": ");
+                    Write(result, property.Value);
+                    separator = ", ";
+                }
+                result.Append(" }");
+                return;
             }
             var items = value as IEnumerable;
-            if (items != null)
+            if (items == null)
             {
-                return "[" + string.Join(", ", items.Cast<object>().Select(Write)) + "]";
+                throw new ArgumentException("JSON に書けない値です。");
             }
-            throw new ArgumentException("JSON に書けない値です。");
+            result.Append('[');
+            foreach (object item in items)
+            {
+                result.Append(separator);
+                Write(result, item);
+                separator = ", ";
+            }
+            result.Append(']');
         }
 
-        private static string WriteString(string text)
+        private static void WriteString(StringBuilder result, string text)
         {
-            var result = new StringBuilder("\"");
+            result.Append('"');
             foreach (char c in text)
             {
                 if (c == '"' || c == '\\')
@@ -97,7 +131,7 @@ namespace ConfigCraft.Definitions
                     result.Append(c);
                 }
             }
-            return result.Append('"').ToString();
+            result.Append('"');
         }
     }
 }

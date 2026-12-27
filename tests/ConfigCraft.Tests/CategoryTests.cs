@@ -21,15 +21,12 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
-        public void カテゴリを定義の順にCheckBoxで表す()
+        public void 最初のカテゴリのチェックに合わせて設定を表示する()
         {
             Create("", "");
 
-            CollectionAssert.AreEqual(
-                new[] { "通信", "詳細&他" }, _group.CategoryCheckBoxes.Select(c => c.Text).ToArray());
-            Assert.IsTrue(Category("通信").Checked);
-            Assert.IsFalse(Category("詳細&他").Checked);
-            Assert.IsFalse(Category("詳細&他").UseMnemonic);
+            Assert.IsTrue(_group.IsCategoryChecked("通信"));
+            Assert.IsFalse(_group.IsCategoryChecked("詳細&他"));
             AssertVisible("tls", "host", "name");
         }
 
@@ -38,13 +35,13 @@ namespace ConfigCraft.Tests
         {
             Create("", "");
 
-            Category("通信").Checked = false;
+            _group.SetCategoryChecked("通信", false);
             AssertVisible("name");
 
-            Category("詳細&他").Checked = true;
+            _group.SetCategoryChecked("詳細&他", true);
             AssertVisible("level", "size", "name");
 
-            Category("通信").Checked = true;
+            _group.SetCategoryChecked("通信", true);
             AssertVisible("tls", "host", "level", "size", "name");
         }
 
@@ -53,11 +50,11 @@ namespace ConfigCraft.Tests
         {
             Create("# c\nhost=x,\nother=1,\nname=n,", "");
 
-            Category("通信").Checked = false;
+            _group.SetCategoryChecked("通信", false);
             Assert.AreEqual("x", _group.Find("host").Value);
             AssertSavedKeys("other", "name");
 
-            Category("通信").Checked = true;
+            _group.SetCategoryChecked("通信", true);
             Assert.AreEqual("x", _group.Find("host").Control.Text);
             AssertSavedKeys("host", "other", "name", "tls");
         }
@@ -68,11 +65,11 @@ namespace ConfigCraft.Tests
             Create("level=99,", "");
             Assert.IsFalse(_group.CanSave);
 
-            Category("詳細&他").Checked = false;
+            _group.SetCategoryChecked("詳細&他", false);
             Assert.IsNull(_group.GetError("level"));
             Assert.IsTrue(_group.CanSave);
 
-            Category("詳細&他").Checked = true;
+            _group.SetCategoryChecked("詳細&他", true);
             Assert.IsNotNull(_group.GetError("level"));
             Assert.IsFalse(_group.CanSave);
         }
@@ -82,7 +79,7 @@ namespace ConfigCraft.Tests
         {
             Create("tls=0,\nsize=3,", "");
 
-            Assert.IsTrue(Category("詳細&他").Checked);
+            Assert.IsTrue(_group.IsCategoryChecked("詳細&他"));
             AssertVisible("tls", "host", "level", "size", "name");
         }
 
@@ -91,7 +88,7 @@ namespace ConfigCraft.Tests
         {
             Create("name=n,", "");
 
-            Assert.IsFalse(Category("通信").Checked);
+            Assert.IsFalse(_group.IsCategoryChecked("通信"));
             AssertVisible("name");
         }
 
@@ -100,8 +97,8 @@ namespace ConfigCraft.Tests
         {
             Create("# c\n", "");
 
-            Assert.IsTrue(Category("通信").Checked);
-            Assert.IsFalse(Category("詳細&他").Checked);
+            Assert.IsTrue(_group.IsCategoryChecked("通信"));
+            Assert.IsFalse(_group.IsCategoryChecked("詳細&他"));
         }
 
         [TestMethod]
@@ -109,13 +106,13 @@ namespace ConfigCraft.Tests
         {
             const string Dependencies = @"{""target"":""name"",""disable"":true,""when"":{""key"":""tls"",""equals"":0}}";
             Create("tls=1,\nname=n,", Dependencies);
-            Category("通信").Checked = false;
+            _group.SetCategoryChecked("通信", false);
             string saved = _group.CreateDocument().ToText();
             _group.Dispose();
 
             Create(saved, Dependencies);
 
-            Assert.IsFalse(Category("通信").Checked);
+            Assert.IsFalse(_group.IsCategoryChecked("通信"));
             AssertSavedKeys("name");
         }
 
@@ -126,10 +123,10 @@ namespace ConfigCraft.Tests
             Control name = _group.Find("name").Control;
             Assert.IsFalse(name.Enabled);
 
-            Category("通信").Checked = false;
+            _group.SetCategoryChecked("通信", false);
             Assert.IsTrue(name.Enabled);
 
-            Category("通信").Checked = true;
+            _group.SetCategoryChecked("通信", true);
             Assert.IsFalse(name.Enabled);
         }
 
@@ -138,8 +135,8 @@ namespace ConfigCraft.Tests
         {
             Create("tls=1,", @"{""target"":""host"",""disable"":true,""when"":{""key"":""tls"",""equals"":1}}");
 
-            Category("通信").Checked = false;
-            Category("通信").Checked = true;
+            _group.SetCategoryChecked("通信", false);
+            _group.SetCategoryChecked("通信", true);
 
             AssertVisible("tls", "host", "name");
             Assert.IsFalse(_group.Find("host").Control.Enabled);
@@ -151,10 +148,10 @@ namespace ConfigCraft.Tests
             Create("tls=1,\nname=n,", @"{""target"":""name"",""value"":""auto"",""when"":{""key"":""tls"",""equals"":1}}");
             Assert.AreEqual("n", _group.Find("name").Value);
 
-            Category("通信").Checked = false;
+            _group.SetCategoryChecked("通信", false);
             Assert.AreEqual("n", _group.Find("name").Value);
 
-            Category("通信").Checked = true;
+            _group.SetCategoryChecked("通信", true);
             Assert.AreEqual("auto", _group.Find("name").Value);
         }
 
@@ -164,8 +161,8 @@ namespace ConfigCraft.Tests
             Create("tls=0,\nsize=3,", "");
             _group.Find("size").Control.Controls.OfType<TextBox>().Single().Text = "8";
 
-            Category("詳細&他").Checked = false;
-            Category("詳細&他").Checked = true;
+            _group.SetCategoryChecked("詳細&他", false);
+            _group.SetCategoryChecked("詳細&他", true);
 
             Assert.AreEqual("8", _group.Find("size").Value);
         }
@@ -174,7 +171,7 @@ namespace ConfigCraft.Tests
         public void 自動設定の反映中に切り替えたチェックを失わない()
         {
             Create("tls=0,\nsize=3,", @"{""target"":""level"",""value"":4,""when"":{""key"":""tls"",""equals"":1}}");
-            _group.Find("level").ValueChanged += (sender, e) => Category("詳細&他").Checked = false;
+            _group.Find("level").ValueChanged += (sender, e) => _group.SetCategoryChecked("詳細&他", false);
 
             ((CheckBox)_group.Find("tls").Control).CheckState = CheckState.Checked;
 
@@ -187,13 +184,13 @@ namespace ConfigCraft.Tests
         public void 反映中に切り替えた直後の通知の中でも新しいチェックで保存する()
         {
             Create("tls=0,\nsize=3,", @"{""target"":""name"",""value"":""auto"",""when"":{""key"":""tls"",""equals"":1}}");
-            Category("詳細&他").Checked = false;
+            _group.SetCategoryChecked("詳細&他", false);
             ConfigDocument saved = null;
             _group.Find("size").ValueChanged += (sender, e) => saved = _group.CreateDocument();
             _group.Find("name").ValueChanged += (sender, e) =>
             {
                 _group.Find("size").Control.Controls.OfType<TextBox>().Single().Text = "8";
-                Category("詳細&他").Checked = true;
+                _group.SetCategoryChecked("詳細&他", true);
             };
 
             ((CheckBox)_group.Find("tls").Control).CheckState = CheckState.Checked;
@@ -203,28 +200,13 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
-        public void CheckBoxのNameを変えても対応するカテゴリは変わらない()
-        {
-            Create("", "");
-            CheckBox network = Category("通信");
-            CheckBox detail = Category("詳細&他");
-            network.Name = "詳細&他";
-            detail.Name = "通信";
-
-            network.Checked = false;
-            detail.Checked = true;
-
-            AssertVisible("level", "size", "name");
-        }
-
-        [TestMethod]
         public void 上位のチェックを外すと下位のカテゴリと設定をすべて非表示にして保存しない()
         {
             CreateTree("");
             AssertVisibleCategories("親", "子1", "孫", "子2");
             AssertVisible("p", "c1", "g", "c2", "name");
 
-            Category("親").Checked = false;
+            _group.SetCategoryChecked("親", false);
 
             AssertVisibleCategories("親");
             AssertVisible("name");
@@ -235,21 +217,21 @@ namespace ConfigCraft.Tests
         public void 上位のチェックを戻すと下位は元のチェックに戻る()
         {
             CreateTree("");
-            Category("子1").Checked = false;
+            _group.SetCategoryChecked("子1", false);
             AssertVisibleCategories("親", "子1", "子2");
             AssertVisible("p", "c2", "name");
 
-            Category("親").Checked = false;
-            Assert.IsFalse(Category("子1").Checked);
-            Assert.IsTrue(Category("孫").Checked);
-            Assert.IsTrue(Category("子2").Checked);
+            _group.SetCategoryChecked("親", false);
+            Assert.IsFalse(_group.IsCategoryChecked("子1"));
+            Assert.IsTrue(_group.IsCategoryChecked("孫"));
+            Assert.IsTrue(_group.IsCategoryChecked("子2"));
 
-            Category("親").Checked = true;
+            _group.SetCategoryChecked("親", true);
             AssertVisibleCategories("親", "子1", "子2");
             AssertVisible("p", "c2", "name");
-            Assert.IsFalse(Category("子1").Checked);
+            Assert.IsFalse(_group.IsCategoryChecked("子1"));
 
-            Category("子1").Checked = true;
+            _group.SetCategoryChecked("子1", true);
             AssertVisibleCategories("親", "子1", "孫", "子2");
             AssertVisible("p", "c1", "g", "c2", "name");
         }
@@ -261,11 +243,11 @@ namespace ConfigCraft.Tests
             Assert.IsFalse(_group.CanSave);
             Assert.IsFalse(_group.Find("name").Control.Enabled);
 
-            Category("親").Checked = false;
+            _group.SetCategoryChecked("親", false);
             Assert.IsTrue(_group.CanSave);
             Assert.IsTrue(_group.Find("name").Control.Enabled);
 
-            Category("親").Checked = true;
+            _group.SetCategoryChecked("親", true);
             Assert.AreEqual("99", _group.Find("g").Value);
             Assert.IsFalse(_group.CanSave);
         }
@@ -275,10 +257,10 @@ namespace ConfigCraft.Tests
         {
             CreateTree("g=1,\nname=n,", @"{""target"":""name"",""value"":""auto"",""when"":{""key"":""g"",""equals"":1}}");
 
-            Category("親").Checked = false;
+            _group.SetCategoryChecked("親", false);
             Assert.AreEqual("n", _group.Find("name").Value);
 
-            Category("親").Checked = true;
+            _group.SetCategoryChecked("親", true);
             Assert.AreEqual("auto", _group.Find("name").Value);
         }
 
@@ -287,10 +269,10 @@ namespace ConfigCraft.Tests
         {
             CreateTree("g=1,");
 
-            Assert.IsTrue(Category("親").Checked);
-            Assert.IsTrue(Category("子1").Checked);
-            Assert.IsTrue(Category("孫").Checked);
-            Assert.IsFalse(Category("子2").Checked);
+            Assert.IsTrue(_group.IsCategoryChecked("親"));
+            Assert.IsTrue(_group.IsCategoryChecked("子1"));
+            Assert.IsTrue(_group.IsCategoryChecked("孫"));
+            Assert.IsFalse(_group.IsCategoryChecked("子2"));
             AssertVisible("p", "c1", "g", "name");
         }
 
@@ -341,15 +323,11 @@ namespace ConfigCraft.Tests
             Assert.Fail("ArgumentException が発生しませんでした。");
         }
 
-        private CheckBox Category(string name)
-        {
-            return _group.CategoryCheckBoxes.Single(c => c.Name == name);
-        }
-
         private void AssertVisible(params string[] keys)
         {
             CollectionAssert.AreEqual(
-                keys, _group.Inputs.Where(i => i.Control.Visible).Select(i => i.Key).ToArray());
+                keys,
+                _group.Definitions.Items.Select(d => d.Key).Where(k => _group.Find(k).Control.Visible).ToArray());
         }
 
         private void AssertSavedKeys(params string[] keys)
@@ -360,7 +338,7 @@ namespace ConfigCraft.Tests
         private void AssertVisibleCategories(params string[] names)
         {
             CollectionAssert.AreEqual(
-                names, _group.CategoryCheckBoxes.Where(c => c.Visible).Select(c => c.Name).ToArray());
+                names, _group.Definitions.Categories.Select(c => c.Name).Where(_group.IsCategoryVisible).ToArray());
         }
 
         private void CreateTree(string config, string dependencies = "")

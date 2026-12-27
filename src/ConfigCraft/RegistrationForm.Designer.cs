@@ -43,7 +43,7 @@
             this._typeLabel = new System.Windows.Forms.Label();
             this._typeComboBox = new System.Windows.Forms.ComboBox();
             this._categoryLabel = new System.Windows.Forms.Label();
-            this._categoryComboBox = new System.Windows.Forms.ComboBox();
+            this._categoryComboBox = new ConfigCraft.Controls.LargeComboBox();
             this._dialogButtonPanel = new System.Windows.Forms.FlowLayoutPanel();
             this._registerButton = new System.Windows.Forms.Button();
             this._cancelButton = new System.Windows.Forms.Button();
@@ -283,7 +283,7 @@
         private System.Windows.Forms.Label _typeLabel;
         private System.Windows.Forms.ComboBox _typeComboBox;
         private System.Windows.Forms.Label _categoryLabel;
-        private System.Windows.Forms.ComboBox _categoryComboBox;
+        private ConfigCraft.Controls.LargeComboBox _categoryComboBox;
         private System.Windows.Forms.FlowLayoutPanel _dialogButtonPanel;
         private System.Windows.Forms.Button _registerButton;
         private System.Windows.Forms.Button _cancelButton;

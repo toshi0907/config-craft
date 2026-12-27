@@ -138,7 +138,7 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void 大きすぎる定義ファイルは理由を通知する()
         {
-            string json = "{\"settings\":[]" + new string(' ', 3000000) + "}";
+            string json = "{\"settings\":[]" + new string(' ', 50000000) + "}";
 
             StringAssert.Contains(
                 AssertError<SettingDefinitionException>(() => SettingDefinitions.Parse(json)).Message, "大きすぎます");
@@ -207,7 +207,7 @@ namespace ConfigCraft.Tests
         {
             string[] allowed =
             {
-                "mscorlib", "System", "System.Core", "System.Drawing", "System.Web.Extensions", "System.Windows.Forms"
+                "Accessibility", "mscorlib", "System", "System.Core", "System.Drawing", "System.Web.Extensions", "System.Windows.Forms"
             };
 
             string[] others = typeof(MainForm).Assembly.GetReferencedAssemblies()

@@ -167,6 +167,9 @@ namespace ConfigCraft.Definitions
     /// <summary>数字の設定。</summary>
     public sealed class NumberDefinition : SettingDefinition
     {
+        // 数値の文字列がこの長さまでなら、decimal で必ず正確に表せる。
+        internal const int MaxExactLength = 28;
+
         private const int MaxDecimalPlaces = 28;
 
         public NumberDefinition(
@@ -230,13 +233,14 @@ namespace ConfigCraft.Definitions
         /// <summary>設定ファイルの値を数字として読み取ります。正確に表せない桁数の値は読み取りません。</summary>
         public static bool TryParse(string value, out decimal number)
         {
-            // decimal.TryParse は多すぎる桁を丸めるため、丸められていないことも確かめる。
+            // decimal.TryParse は多すぎる桁を丸めるため、長い値は、丸められていないことも確かめる。
             return decimal.TryParse(
                 value,
                 NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
                 CultureInfo.InvariantCulture,
                 out number)
-                && TrimDigits(value) == TrimDigits(number.ToString(CultureInfo.InvariantCulture));
+                && (value.Length <= MaxExactLength
+                    || TrimDigits(value) == TrimDigits(number.ToString(CultureInfo.InvariantCulture)));
         }
 
         /// <summary>小数桁数に丸め、設定ファイルに書く文字列にします。</summary>
@@ -273,11 +277,14 @@ namespace ConfigCraft.Definitions
         /// <summary>「1」と「1.0」のように、書き方だけが違う数字は同じ値と見なします。</summary>
         public override bool AreSameValues(string first, string second)
         {
+            if (first == second)
+            {
+                return true;
+            }
             decimal firstNumber;
             decimal secondNumber;
             return TryParse(first, out firstNumber) && TryParse(second, out secondNumber)
-                ? firstNumber == secondNumber
-                : first == second;
+                && firstNumber == secondNumber;
         }
 
         /// <summary>符号と、値に影響しない 0 を取り除きます。</summary>

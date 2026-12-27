@@ -16,6 +16,9 @@ namespace ConfigCraft.Definitions
         private readonly Dictionary<string, CategoryDefinition> _categoryByKey;
         private readonly Dictionary<string, CategoryDefinition> _categoryByName;
 
+        // カテゴリごとの、紐づく設定。設定がないカテゴリは含めない。
+        private readonly ILookup<CategoryDefinition, SettingDefinition> _settingsByCategory;
+
         // 上位カテゴリの名称ごとの、直下のカテゴリ。
         private readonly ILookup<string, CategoryDefinition> _childrenByParentName;
 
@@ -71,6 +74,7 @@ namespace ConfigCraft.Definitions
             }
             ValidateParents();
             _childrenByParentName = Categories.Where(c => c.ParentName != null).ToLookup(c => c.ParentName);
+            _settingsByCategory = Items.ToLookup(d => FindCategory(d.Key));
         }
 
         /// <summary>すべての定義。ファイル内の順序で並びます。</summary>
@@ -78,6 +82,12 @@ namespace ConfigCraft.Definitions
 
         /// <summary>すべてのカテゴリ。ファイル内の順序で並びます。</summary>
         public ReadOnlyCollection<CategoryDefinition> Categories { get; private set; }
+
+        /// <summary>
+        /// 読み込んだ設定定義ファイルの内容。ファイルから読み込んでいなければ null。
+        /// 編集している間に、ほかで変えられたかどうかを、読み込み直さずに確かめるために使います。
+        /// </summary>
+        internal string SourceJson { get; private set; }
 
         /// <summary>キーに対応する定義を返します。なければ null を返します。</summary>
         public SettingDefinition Find(string key)
@@ -105,6 +115,20 @@ namespace ConfigCraft.Definitions
             return _categoryByKey.TryGetValue(key, out category) ? category : null;
         }
 
+        /// <summary>名称に対応するカテゴリを返します。なければ null を返します。</summary>
+        public CategoryDefinition FindCategoryByName(string name)
+        {
+            CategoryDefinition category;
+            return _categoryByName.TryGetValue(name, out category) ? category : null;
+        }
+
+        /// <summary>カテゴリに直接紐づく設定を、ファイル内の順序で返します。</summary>
+        /// <param name="category">カテゴリ。null ならカテゴリのない設定を返します。</param>
+        public IEnumerable<SettingDefinition> GetSettings(CategoryDefinition category)
+        {
+            return _settingsByCategory[category];
+        }
+
         /// <summary>カテゴリ自身と、そのすべての上位カテゴリを、下位から順に返します。</summary>
         /// <param name="category"><see cref="Categories"/> に含まれるカテゴリ。</param>
         public IEnumerable<CategoryDefinition> GetSelfAndAncestors(CategoryDefinition category)
@@ -130,7 +154,10 @@ namespace ConfigCraft.Definitions
         /// <exception cref="SettingDefinitionException">定義に誤りがあります。</exception>
         public static SettingDefinitions Load(string path)
         {
-            return Parse(Utf8File.ReadAllText(path));
+            string json = Utf8File.ReadAllText(path);
+            SettingDefinitions definitions = Parse(json);
+            definitions.SourceJson = json;
+            return definitions;
         }
 
         /// <summary>JSON の文字列を解析します。</summary>
@@ -151,7 +178,7 @@ namespace ConfigCraft.Definitions
                     : new object[0];
                 reader.RejectUnread();
                 return Create(
-                    settings.Select(ParseItem).ToList(),
+                    LargeList.Convert(settings, ParseItem),
                     categories.Select(ParseCategory).ToList());
             }
             catch (ArgumentException ex)
@@ -313,11 +340,13 @@ namespace ConfigCraft.Definitions
                 throw new ArgumentException(string.Format(
                     "設定「{0}」のカテゴリ「{1}」は定義されていません。", unknown.Definition.Key, unknown.CategoryName));
             }
+            ILookup<string, string> keysByCategory = settings
+                .Where(s => s.CategoryName != null).ToLookup(s => s.CategoryName, s => s.Definition.Key);
             return new SettingDefinitions(
                 settings.Select(s => s.Definition),
                 categories.Select(c => new CategoryDefinition(
                     c.Name,
-                    settings.Where(s => s.CategoryName == c.Name).Select(s => s.Definition.Key),
+                    keysByCategory[c.Name],
                     c.IsCheckedInitially,
                     c.ParentName)));
         }

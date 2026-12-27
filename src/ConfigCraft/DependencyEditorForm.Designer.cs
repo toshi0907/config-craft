@@ -29,7 +29,7 @@
         private void InitializeComponent()
         {
             this._splitContainer = new System.Windows.Forms.SplitContainer();
-            this._treeView = new System.Windows.Forms.TreeView();
+            this._treeView = new ConfigCraft.Controls.LargeTreeView();
             this._treeButtonPanel = new System.Windows.Forms.FlowLayoutPanel();
             this._dialogButtonPanel = new System.Windows.Forms.FlowLayoutPanel();
             this._rulePanel = new System.Windows.Forms.TableLayoutPanel();
@@ -40,7 +40,7 @@
             this._moveUpButton = new System.Windows.Forms.Button();
             this._moveDownButton = new System.Windows.Forms.Button();
             this._targetLabel = new System.Windows.Forms.Label();
-            this._targetComboBox = new System.Windows.Forms.ComboBox();
+            this._targetComboBox = new ConfigCraft.Controls.LargeComboBox();
             this._combinationLabel = new System.Windows.Forms.Label();
             this._combinationComboBox = new System.Windows.Forms.ComboBox();
             this._disablesCheckBox = new System.Windows.Forms.CheckBox();
@@ -56,7 +56,7 @@
             this._kindLabel = new System.Windows.Forms.Label();
             this._kindComboBox = new System.Windows.Forms.ComboBox();
             this._sourceLabel = new System.Windows.Forms.Label();
-            this._sourceComboBox = new System.Windows.Forms.ComboBox();
+            this._sourceComboBox = new ConfigCraft.Controls.LargeComboBox();
             this._comparisonLabel = new System.Windows.Forms.Label();
             this._comparisonComboBox = new System.Windows.Forms.ComboBox();
             this._valueLabel = new System.Windows.Forms.Label();
@@ -99,12 +99,10 @@
             // _treeView
             // 
             this._treeView.Dock = System.Windows.Forms.DockStyle.Fill;
-            this._treeView.HideSelection = false;
             this._treeView.Location = new System.Drawing.Point(0, 0);
             this._treeView.Name = "_treeView";
             this._treeView.Size = new System.Drawing.Size(330, 459);
             this._treeView.TabIndex = 0;
-            this._treeView.AfterSelect += new System.Windows.Forms.TreeViewEventHandler(this.OnTreeViewAfterSelect);
             // 
             // _treeButtonPanel
             // 
@@ -484,7 +482,7 @@
         #endregion
 
         private System.Windows.Forms.SplitContainer _splitContainer;
-        private System.Windows.Forms.TreeView _treeView;
+        private ConfigCraft.Controls.LargeTreeView _treeView;
         private System.Windows.Forms.FlowLayoutPanel _treeButtonPanel;
         private System.Windows.Forms.FlowLayoutPanel _dialogButtonPanel;
         private System.Windows.Forms.TableLayoutPanel _rulePanel;
@@ -495,7 +493,7 @@
         private System.Windows.Forms.Button _moveUpButton;
         private System.Windows.Forms.Button _moveDownButton;
         private System.Windows.Forms.Label _targetLabel;
-        private System.Windows.Forms.ComboBox _targetComboBox;
+        private ConfigCraft.Controls.LargeComboBox _targetComboBox;
         private System.Windows.Forms.Label _combinationLabel;
         private System.Windows.Forms.ComboBox _combinationComboBox;
         private System.Windows.Forms.CheckBox _disablesCheckBox;
@@ -511,7 +509,7 @@
         private System.Windows.Forms.Label _kindLabel;
         private System.Windows.Forms.ComboBox _kindComboBox;
         private System.Windows.Forms.Label _sourceLabel;
-        private System.Windows.Forms.ComboBox _sourceComboBox;
+        private ConfigCraft.Controls.LargeComboBox _sourceComboBox;
         private System.Windows.Forms.Label _comparisonLabel;
         private System.Windows.Forms.ComboBox _comparisonComboBox;
         private System.Windows.Forms.Label _valueLabel;

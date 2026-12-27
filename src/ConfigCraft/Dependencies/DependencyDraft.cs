@@ -41,10 +41,19 @@ namespace ConfigCraft.Dependencies
         /// <exception cref="DependencyException">依存関係に誤りがあります。</exception>
         public static DependencyDraft Parse(string json, SettingDefinitions definitions)
         {
+            if (json == null)
+            {
+                throw new ArgumentNullException("json");
+            }
+            if (definitions == null)
+            {
+                throw new ArgumentNullException("definitions");
+            }
             // 誤りがないことを先に確かめるため、以後は型や必須の項目の誤りは起こらない。
-            DependencyFile.Parse(json, definitions);
+            object root = null;
+            DependencyFile.Read(() => root = PropertyReader.ParseObject(json), definitions);
             var draft = new DependencyDraft(definitions) { SourceJson = json };
-            draft._rules.AddRange(PropertyReader.Parse(json).RequiredArray("dependencies").Select(ReadRule));
+            draft._rules.AddRange(new PropertyReader(root).RequiredArray("dependencies").Select(ReadRule));
             return draft;
         }
 
@@ -99,17 +108,24 @@ namespace ConfigCraft.Dependencies
         /// <exception cref="DefinitionDraftException">内容に誤りがあります。</exception>
         public string ToJson()
         {
-            List<Dictionary<string, object>> items = _rules.Select(CreateRuleProperties).ToList();
+            DependencyRuleSet ruleSet;
+            return ToJson(out ruleSet);
+        }
+
+        /// <param name="ruleSet">作成した JSON の文字列と同じ内容の依存関係。</param>
+        internal string ToJson(out DependencyRuleSet ruleSet)
+        {
+            List<KeyValuePair<Dictionary<string, object>, DependencyRule>> items =
+                LargeList.Convert(_rules, CreateRule);
             try
             {
-                new DependencyRuleSet(
-                    Definitions, items.Select(i => DependencyFile.ParseRule(new PropertyReader(i), Definitions)));
+                ruleSet = new DependencyRuleSet(Definitions, items.Select(i => i.Value));
             }
             catch (DependencyRuleException ex)
             {
                 throw new DefinitionDraftException(_rules[ex.RuleIndex], ex.Message, ex);
             }
-            return JsonText.WriteFile(new Dictionary<string, object> { { "dependencies", items } });
+            return JsonText.WriteFile(new Dictionary<string, object> { { "dependencies", items.Select(i => i.Key) } });
         }
 
         private static bool Move<T>(List<T> items, T item, bool forward)
@@ -200,8 +216,11 @@ namespace ConfigCraft.Dependencies
             }
         }
 
-        /// <summary>1つの依存関係を、JSON に書く形にします。ほかの依存関係との関係は検査しません。</summary>
-        private Dictionary<string, object> CreateRuleProperties(DependencyRuleDraft rule, int index)
+        /// <summary>
+        /// 1つの依存関係を、JSON に書く形にします。ほかの依存関係との関係は検査しません。
+        /// 読み込んだ時と同じ依存関係も作成し、一緒に返します。
+        /// </summary>
+        private KeyValuePair<Dictionary<string, object>, DependencyRule> CreateRule(DependencyRuleDraft rule, int index)
         {
             try
             {
@@ -238,8 +257,8 @@ namespace ConfigCraft.Dependencies
                 {
                     properties.Add("value", CreateValue(target, rule.AssignedValue));
                 }
-                DependencyFile.ParseRule(new PropertyReader(properties), Definitions);
-                return properties;
+                return new KeyValuePair<Dictionary<string, object>, DependencyRule>(
+                    properties, DependencyFile.ParseRule(new PropertyReader(properties), Definitions));
             }
             catch (DefinitionDraftException ex)
             {

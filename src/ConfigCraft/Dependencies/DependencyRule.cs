@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Linq;
 using ConfigCraft.Config;
 using ConfigCraft.Definitions;
 
@@ -33,9 +32,13 @@ namespace ConfigCraft.Dependencies
             {
                 throw new ArgumentNullException("condition");
             }
-            if (condition.ReferencedDefinitions.Any(d => d.Key == target.Key))
+            foreach (SettingDefinition source in condition.ReferencedDefinitions)
             {
-                throw new ArgumentException(string.Format("「{0}」の条件に、その設定自身は使えません。", target.Key));
+                if (source.Key == target.Key)
+                {
+                    throw new ArgumentException(
+                        string.Format("「{0}」の条件に、その設定自身は使えません。", target.Key));
+                }
             }
             if (definition != null
                 && (definition.Key != target.Key || definition.GetType() != target.GetType()))

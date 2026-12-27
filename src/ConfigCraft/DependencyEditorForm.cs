@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
+using ConfigCraft.Controls;
 using ConfigCraft.Definitions;
 using ConfigCraft.Dependencies;
 
@@ -38,6 +39,10 @@ namespace ConfigCraft
         private readonly DependencyDraft _draft;
         private readonly IFileDialogs _dialogs;
 
+        // 「対象」と条件の「設定」の選択肢と、キーごとの選択肢。
+        private readonly SettingChoice[] _settingChoices;
+        private readonly Dictionary<string, SettingChoice> _settingChoicesByKey;
+
         // 選んだ項目の内容を入力欄に表示している間は true。
         private bool _showingItem;
 
@@ -65,11 +70,15 @@ namespace ConfigCraft
             _draft = draft;
             _dialogs = dialogs;
             InitializeComponent();
-            _targetComboBox.Items.AddRange(SettingChoice.CreateAll(_draft.Definitions));
-            _sourceComboBox.Items.AddRange(SettingChoice.CreateAll(_draft.Definitions));
+            _settingChoices = SettingChoice.CreateAll(_draft.Definitions);
+            _settingChoicesByKey = _settingChoices.ToDictionary(c => c.Key);
+            _targetComboBox.SetChoices(_settingChoices, null);
+            _sourceComboBox.SetChoices(_settingChoices, null);
             _combinationComboBox.Items.AddRange(CombinationNames);
             _kindComboBox.Items.AddRange(KindNames);
             _comparisonComboBox.Items.AddRange(ComparisonNames);
+            _treeView.TextSelector = GetNodeText;
+            _treeView.AfterSelect += (sender, e) => ShowSelectedItem();
             BindInputs();
             RebuildTree(_draft.Rules.FirstOrDefault());
             // 一覧から操作を始められるようにする。
@@ -89,7 +98,7 @@ namespace ConfigCraft
             }
             catch (DefinitionDraftException ex)
             {
-                _treeView.SelectedNode = GetNodes(_treeView.Nodes).First(n => n.Tag == ex.Item);
+                _treeView.SelectedNode = _treeView.GetAllNodes().First(n => n.Tag == ex.Item);
                 _dialogs.ShowError(this, ex.Message);
                 return false;
             }
@@ -133,7 +142,7 @@ namespace ConfigCraft
         {
             get
             {
-                TreeNode node = _treeView.SelectedNode;
+                LargeTreeNode node = _treeView.SelectedNode;
                 while (node != null && node.Parent != null)
                 {
                     node = node.Parent;
@@ -206,7 +215,7 @@ namespace ConfigCraft
             }
             edit(item);
             _isModified = true;
-            _treeView.SelectedNode.Text = GetNodeText(item);
+            _treeView.Invalidate();
         }
 
         private void ShowSelectedItem()
@@ -300,9 +309,14 @@ namespace ConfigCraft
             comboBox.Text = value;
         }
 
-        private static void SelectKey(ComboBox comboBox, string key)
+        private void SelectKey(LargeComboBox comboBox, string key)
         {
-            comboBox.SelectedItem = comboBox.Items.Cast<SettingChoice>().FirstOrDefault(c => c.Key == key);
+            SettingChoice choice = null;
+            if (key != null)
+            {
+                _settingChoicesByKey.TryGetValue(key, out choice);
+            }
+            comboBox.SelectChoice(choice);
         }
 
         private static string GetSelectedKey(ComboBox comboBox)
@@ -318,7 +332,7 @@ namespace ConfigCraft
 
         private void UpdateButtons()
         {
-            TreeNode node = _treeView.SelectedNode;
+            LargeTreeNode node = _treeView.SelectedNode;
             _addConditionButton.Enabled = node != null;
             _removeButton.Enabled = node != null;
             _moveUpButton.Enabled = node != null && node.PrevNode != null;
@@ -328,59 +342,53 @@ namespace ConfigCraft
         /// <summary>一覧を作り直し、指定した項目を選びます。折りたたみの状態は残します。</summary>
         private void RebuildTree(object selected)
         {
-            var collapsed = new HashSet<object>(GetNodes(_treeView.Nodes)
+            var collapsed = new HashSet<object>(_treeView.GetAllNodes()
                 .Where(n => n.Nodes.Count > 0 && !n.IsExpanded).Select(n => n.Tag));
             _treeView.BeginUpdate();
-            // 途中の選択の変化では、入力欄を表示し直さない。
-            _treeView.AfterSelect -= OnTreeViewAfterSelect;
-            _treeView.Nodes.Clear();
+            _treeView.Clear();
             foreach (DependencyRuleDraft rule in _draft.Rules)
             {
-                TreeNode node = _treeView.Nodes.Add(GetNodeText(rule));
-                node.Tag = rule;
-                AddConditionNodes(node.Nodes, rule.Condition);
+                AddConditionNodes(_treeView.Add(rule), rule.Condition);
             }
-            _treeView.ExpandAll();
-            foreach (TreeNode node in GetNodes(_treeView.Nodes).Where(n => collapsed.Contains(n.Tag)).ToList())
+            LargeTreeNode selectedNode = null;
+            foreach (LargeTreeNode node in _treeView.GetAllNodes())
             {
-                node.Collapse(true);
+                node.IsExpanded = !collapsed.Contains(node.Tag);
+                selectedNode = node.Tag == selected ? node : selectedNode;
             }
-            _treeView.SelectedNode = GetNodes(_treeView.Nodes).FirstOrDefault(n => n.Tag == selected);
-            _treeView.AfterSelect += OnTreeViewAfterSelect;
             _treeView.EndUpdate();
-            if (_treeView.SelectedNode != null)
+            _treeView.SelectedNode = selectedNode;
+            if (selectedNode == null)
             {
-                _treeView.SelectedNode.EnsureVisible();
+                ShowSelectedItem();
             }
-            ShowSelectedItem();
         }
 
-        private void AddConditionNodes(TreeNodeCollection nodes, ConditionDraft parent)
+        private static void AddConditionNodes(LargeTreeNode parentNode, ConditionDraft parent)
         {
             foreach (ConditionDraft condition in parent.Children)
             {
-                TreeNode node = nodes.Add(GetNodeText(condition));
-                node.Tag = condition;
+                LargeTreeNode node = parentNode.Add(condition);
                 if (condition.Kind != ConditionKind.Comparison)
                 {
-                    AddConditionNodes(node.Nodes, condition);
+                    AddConditionNodes(node, condition);
                 }
             }
         }
 
-        private string GetNodeText(object item)
+        private string GetNodeText(LargeTreeNode node)
         {
-            var rule = item as DependencyRuleDraft;
+            var rule = node.Tag as DependencyRuleDraft;
             if (rule != null)
             {
                 // エラーの表示の「1番目の依存関係」などと見比べられるように、番号を付ける。
                 return string.Format(
                     "{0}. {1}：{2}",
-                    _draft.Rules.IndexOf(rule) + 1,
+                    node.Index + 1,
                     GetSettingName(rule.TargetKey),
                     string.Join("、", GetEffectNames(rule).DefaultIfEmpty("（未指定）")));
             }
-            var condition = (ConditionDraft)item;
+            var condition = (ConditionDraft)node.Tag;
             if (condition.Kind != ConditionKind.Comparison)
             {
                 return condition.Kind == ConditionKind.All ? "【すべて満たす】" : "【いずれかを満たす】";
@@ -424,16 +432,6 @@ namespace ConfigCraft
             }
         }
 
-        private static IEnumerable<TreeNode> GetNodes(TreeNodeCollection nodes)
-        {
-            return nodes.Cast<TreeNode>().SelectMany(n => new[] { n }.Concat(GetNodes(n.Nodes)));
-        }
-
-        private void OnTreeViewAfterSelect(object sender, TreeViewEventArgs e)
-        {
-            ShowSelectedItem();
-        }
-
         private void OnAddRuleButtonClick(object sender, EventArgs e)
         {
             ShowChangedItem(_draft.AddRule(SelectedRule));
@@ -456,12 +454,12 @@ namespace ConfigCraft
 
         private void OnRemoveButtonClick(object sender, EventArgs e)
         {
-            TreeNode node = _treeView.SelectedNode;
+            LargeTreeNode node = _treeView.SelectedNode;
             if (node == null)
             {
                 return;
             }
-            TreeNode next = node.NextNode ?? node.PrevNode ?? node.Parent;
+            LargeTreeNode next = node.NextNode ?? node.PrevNode ?? node.Parent;
             var condition = node.Tag as ConditionDraft;
             if (condition != null)
             {

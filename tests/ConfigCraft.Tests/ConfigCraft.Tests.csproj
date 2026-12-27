@@ -52,8 +52,9 @@
     <Compile Include="DependencyEvaluatorTests.cs" />
     <Compile Include="DependencyFileTests.cs" />
     <Compile Include="FixedSettingTests.cs" />
+    <Compile Include="LargeControlTests.cs" />
     <Compile Include="MainFormTests.cs" />
-    <Compile Include="PreviewTextBoxTests.cs" />
+    <Compile Include="PreviewPanelTests.cs" />
     <Compile Include="RedefinitionTests.cs" />
     <Compile Include="SamplesTests.cs" />
     <Compile Include="SecurityTests.cs" />

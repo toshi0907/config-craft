@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using ConfigCraft.Config;
 using ConfigCraft.Definitions;
 using ConfigCraft.Dependencies;
@@ -35,10 +36,13 @@ namespace ConfigCraft
                 throw new ArgumentNullException("folder");
             }
 
+            // 内容が多い時に待つ時間を減らすため、設定定義ファイルを読み込んでいる間に解析を始める。
+            Func<object> dependencies = Start(
+                () => PropertyReader.ParseObject(Utf8File.ReadAllText(Path.Combine(folder, DependenciesFileName))));
             SettingDefinitions definitions = LoadSettings(folder);
             try
             {
-                return Read(folder, DependenciesFileName, path => DependencyFile.Load(path, definitions));
+                return Read(folder, DependenciesFileName, path => DependencyFile.Read(dependencies, definitions));
             }
             catch (DefinitionFileException ex)
             {
@@ -92,6 +96,12 @@ namespace ConfigCraft
                 throw new ArgumentNullException("keyChanges");
             }
 
+            string originalJson = null;
+            Func<object> dependencies = Start(() =>
+            {
+                originalJson = ReadDependenciesText(folder);
+                return originalJson == null ? null : PropertyReader.ParseObject(originalJson);
+            });
             string settingsJson = after.ToJson();
             SettingDefinitions definitions;
             try
@@ -104,28 +114,29 @@ namespace ConfigCraft
                 throw DefinitionFileException.CreateForSaving(SettingsFileName, ex.Message, ex);
             }
 
-            string originalJson = ReadDependenciesText(folder);
-            if (originalJson == null)
-            {
-                return new DefinitionUpdate(
-                    folder,
-                    settingsJson,
-                    null,
-                    null,
-                    new DependencyRuleSet(definitions, Enumerable.Empty<DependencyRule>()),
-                    Enumerable.Empty<string>());
-            }
-
             var removed = new List<string>();
             try
             {
-                string json = DependencyFileRewriter.Rewrite(originalJson, before, definitions, keyChanges, removed);
+                object root = dependencies();
+                if (originalJson == null)
+                {
+                    return new DefinitionUpdate(
+                        folder,
+                        settingsJson,
+                        null,
+                        null,
+                        new DependencyRuleSet(definitions, Enumerable.Empty<DependencyRule>()),
+                        Enumerable.Empty<string>());
+                }
+                string json = DependencyFileRewriter.Rewrite(
+                    originalJson, root, before, definitions, keyChanges, removed);
+                PropertyReader.ThrowIfTooLong(json);
                 return new DefinitionUpdate(
                     folder,
                     settingsJson,
                     originalJson,
                     json == originalJson ? null : json,
-                    DependencyFile.Parse(json, definitions),
+                    DependencyFile.Read(() => root, definitions),
                     removed);
             }
             catch (DependencyException ex)
@@ -185,14 +196,14 @@ namespace ConfigCraft
             {
                 throw new ArgumentNullException("draft");
             }
-            string json = draft.ToJson();
             DependencyRuleSet ruleSet;
+            string json = draft.ToJson(out ruleSet);
             try
             {
-                // 大きすぎるなど、ファイルとして読み込めなくなる誤りも、保存する前に見つける。
-                ruleSet = DependencyFile.Parse(json, draft.Definitions);
+                // ファイルとして読み込めなくなることも、保存する前に見つける。
+                PropertyReader.ThrowIfTooLong(json);
             }
-            catch (DependencyException ex)
+            catch (ArgumentException ex)
             {
                 throw DefinitionFileException.CreateForSaving(DependenciesFileName, ex.Message, ex);
             }
@@ -209,7 +220,7 @@ namespace ConfigCraft
         private static void ThrowIfChangedElsewhere(string folder, DependencyDraft draft)
         {
             string changed =
-                LoadSettings(folder).ToJson() != draft.Definitions.ToJson() ? SettingsFileName
+                IsChanged(folder, draft.Definitions) ? SettingsFileName
                 : ReadDependenciesText(folder) != draft.SourceJson ? DependenciesFileName
                 : null;
             if (changed != null)
@@ -219,6 +230,15 @@ namespace ConfigCraft
                     string.Format("編集している間に「{0}」がほかで変えられたためです。編集する画面を開き直してください。", changed),
                     null);
             }
+        }
+
+        /// <summary>設定定義ファイルが、読み込んだ定義と違うかどうかを返します。書き方だけの違いは無視します。</summary>
+        private static bool IsChanged(string folder, SettingDefinitions definitions)
+        {
+            // 多くの場合は変わっていないため、解析せずに済ませる。
+            return (definitions.SourceJson == null
+                    || Read(folder, SettingsFileName, Utf8File.ReadAllText) != definitions.SourceJson)
+                && LoadSettings(folder).ToJson() != definitions.ToJson();
         }
 
         /// <summary>依存関係ファイルの内容を返します。ファイルがなければ null を返します。</summary>
@@ -236,6 +256,13 @@ namespace ConfigCraft
                 }
                 throw;
             }
+        }
+
+        /// <summary>別のスレッドで処理を始め、終わるのを待って結果を返す関数を返します。例外は、その関数を呼び出した時に出します。</summary>
+        private static Func<object> Start(Func<object> action)
+        {
+            Task<object> task = Task.Factory.StartNew(action);
+            return () => task.GetAwaiter().GetResult();
         }
 
         private static DefinitionFileException CreateMismatchException(Exception ex)

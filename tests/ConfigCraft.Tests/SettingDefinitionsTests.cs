@@ -12,6 +12,43 @@ namespace ConfigCraft.Tests
     public class SettingDefinitionsTests
     {
         [TestMethod]
+        public void 書き方が違うだけのJSONは同じ定義になる()
+        {
+            // 速い解析が扱わない書き方（「\/」、「'」）でも、結果は変わらない。
+            string[] settings =
+            {
+                @"{""key"":""a"",""type"":""choice"",""options"":[""x/y"",""\u3042\""\\\t""],""label"":""名前""}",
+                @"{ ""key"" : ""a"" , ""type"" : ""choice"" , ""options"" : [ ""x\/y"" , ""あ\""\\\t"" ] , ""label"" : ""名前"" }",
+                @"{'key':'a','type':'choice','options':['x/y','あ""\\\t'],'label':'名前'}"
+            };
+            foreach (string setting in settings)
+            {
+                var item = (ChoiceDefinition)SettingDefinitions.Parse("{\"settings\":[" + setting + "]}").Items.Single();
+                Assert.AreEqual("名前", item.Label);
+                CollectionAssert.AreEqual(new[] { "x/y", "あ\"\\" }, item.Options);
+            }
+        }
+
+        [TestMethod]
+        public void 設定が多くても最初の誤りを通知する()
+        {
+            string[] items = Enumerable.Range(0, 5000)
+                .Select(i => "{\"key\":\"k" + i + "\",\"type\":\"flag\"}").ToArray();
+            Assert.AreEqual(5000, SettingDefinitions.Parse("{\"settings\":[" + string.Join(",", items) + "]}").Items.Count);
+            items[4000] = items[1234] = "{\"key\":\"x\"}";
+            try
+            {
+                SettingDefinitions.Parse("{\"settings\":[" + string.Join(",", items) + "]}");
+            }
+            catch (SettingDefinitionException ex)
+            {
+                StringAssert.StartsWith(ex.Message, "1235番目の設定: ");
+                return;
+            }
+            Assert.Fail("SettingDefinitionException が発生しませんでした。");
+        }
+
+        [TestMethod]
         public void すべての種類の定義を読み込める()
         {
             var definitions = SettingDefinitions.Parse(@"{ ""settings"": [
