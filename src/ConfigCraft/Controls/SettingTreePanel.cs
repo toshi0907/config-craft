@@ -5,45 +5,62 @@ using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 using ConfigCraft.Definitions;
-using ConfigCraft.Dependencies;
 
 namespace ConfigCraft.Controls
 {
     /// <summary>
-    /// 最上位のカテゴリの CheckBox をルートとして、属する設定の表示名と入力欄、下位のカテゴリの順に、
-    /// その下に字下げして並べます。下位のカテゴリの下にも、同じように並べます。
-    /// カテゴリのない設定は、すべてのカテゴリの下にカテゴリと同じ階層で並べます。
-    /// 並びきらない場合はスクロールできます。
+    /// 左にチェックの付いたカテゴリの一覧、右に、選んだカテゴリの設定の入力欄を並べます。
+    /// カテゴリのない設定は、一覧の最後の「カテゴリなし」を選ぶと並べます。
     /// </summary>
     public sealed class SettingTreePanel : Panel
     {
-        private const int Spacing = 6;
-        private const int Indent = 20;
+        private readonly SplitContainer _splitContainer = new SplitContainer
+        {
+            Dock = DockStyle.Fill,
+            FixedPanel = FixedPanel.Panel1,
+            Size = new Size(640, 400),
+            Panel1MinSize = 80,
+            Panel2MinSize = 120,
+            SplitterDistance = 200,
+            TabStop = false
+        };
 
-        // エラーのアイコンを表示するために、入力欄の右に空ける幅。
-        private const int ErrorIconSpace = 20;
+        private readonly LargeTreeView _categoryTree = new LargeTreeView
+        {
+            AccessibleName = "カテゴリ", Dock = DockStyle.Fill, Name = "_categoryTree", TabIndex = 0
+        };
 
-        private readonly ToolTip _toolTip = new ToolTip { AutoPopDelay = 30000 };
-        private readonly List<Row> _rows = new List<Row>();
+        private readonly SettingListPanel _settingList = new SettingListPanel
+        {
+            Dock = DockStyle.Fill, Name = "_settingList", TabIndex = 0
+        };
+
+        // 項目ごとの、下位のカテゴリも含めた、値に問題がある設定の数。0 なら含めない。
+        private readonly Dictionary<LargeTreeNode, int> _errorCounts = new Dictionary<LargeTreeNode, int>();
+
+        // カテゴリの一覧のすべての項目。上位が必ず先になるように並ぶ。
+        private List<LargeTreeNode> _nodes = new List<LargeTreeNode>();
+
         private SettingInputGroup _source;
-
-        // すべての Control を並べる領域。設定がなければ null。
-        private Panel _content;
-
-        // 入力欄の左端の位置。
-        private int _inputLeft;
-
-        // 最後に並べた時の _content の幅。
-        private int _arrangedWidth;
 
         public SettingTreePanel()
         {
-            AutoScroll = true;
+            _categoryTree.TextSelector = GetText;
+            _categoryTree.ColorSelector = n => _errorCounts.ContainsKey(n) ? Color.Red : _categoryTree.ForeColor;
+            _categoryTree.AfterSelect += (sender, e) => ShowSelectedCategory();
+            _categoryTree.CheckBoxClick += (sender, e) =>
+            {
+                string name = GetCategory(e.Node).Name;
+                _source.SetCategoryChecked(name, !_source.IsCategoryChecked(name));
+            };
+            _splitContainer.Panel1.Controls.Add(_categoryTree);
+            _splitContainer.Panel2.Controls.Add(_settingList);
+            Controls.Add(_splitContainer);
         }
 
         /// <summary>
-        /// 並べる設定。null なら何も並べません。
-        /// 別のものを代入すると並べ直し、それまで並べていた Control を破棄します。
+        /// 並べる設定。null なら何も並べません。別のものを代入すると、それまで並べていた Control を破棄して並べ直します。
+        /// 同じ名称のカテゴリがあれば、選択と開閉の状態を引き継ぎます。
         /// </summary>
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -56,300 +73,212 @@ namespace ConfigCraft.Controls
                 {
                     return;
                 }
-                SuspendLayout();
-                try
+                string selectedName = GetCategoryName(_categoryTree.SelectedNode);
+                var collapsedNames = new HashSet<string>(
+                    _nodes.Where(n => !n.IsExpanded).Select(GetCategoryName));
+                if (_source != null)
                 {
-                    Clear();
-                    _source = value;
-                    if (_source != null)
-                    {
-                        AddContent();
-                        ShowStates();
-                        _source.PreviewOutdated += OnPreviewOutdated;
-                    }
+                    // 前の設定の Control は、前の設定があるうちに破棄する。
+                    _settingList.ShowCategory(null, null);
+                    _source.PreviewOutdated -= OnPreviewOutdated;
                 }
-                finally
+                _source = value;
+                _categoryTree.BeginUpdate();
+                _categoryTree.Clear();
+                _errorCounts.Clear();
+                if (_source != null)
                 {
-                    ResumeLayout(true);
+                    AddNodes(collapsedNames);
+                }
+                _nodes = _categoryTree.GetAllNodes().ToList();
+                if (_source != null)
+                {
+                    _source.PreviewOutdated += OnPreviewOutdated;
+                    UpdateNodes();
+                }
+                _categoryTree.EndUpdate();
+                LargeTreeNode selected = selectedName == null
+                    ? null
+                    : _nodes.FirstOrDefault(n => GetCategoryName(n) == selectedName && IsShown(n));
+                _categoryTree.SelectedNode = selected ?? _nodes.FirstOrDefault();
+                if (_categoryTree.SelectedNode == null)
+                {
+                    ShowSelectedCategory();
                 }
             }
         }
 
-        // 並べた Control の大きさは文字の大きさから決めているため、画面の拡大縮小を重ねて適用しない。
-        protected override bool ScaleChildren
+        /// <summary>設定が属するカテゴリを選び、その設定の入力欄を選びます。表示していない設定なら何もしません。</summary>
+        public void SelectSetting(string key)
         {
-            get { return false; }
+            if (_source == null || !_source.GetState(key).IsVisible)
+            {
+                return;
+            }
+            CategoryDefinition category = _source.Definitions.FindCategory(key);
+            _categoryTree.SelectedNode = _nodes.First(n => GetCategory(n) == category);
+            _settingList.SelectSetting(key);
+        }
+
+        /// <summary>選んでいるカテゴリの、操作できる最初の入力欄を選びます。なければカテゴリの一覧を選びます。</summary>
+        public void SelectFirstInput()
+        {
+            if (!_settingList.SelectFirstInput())
+            {
+                _categoryTree.Select();
+            }
         }
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing)
+            if (disposing && _source != null)
             {
-                Clear();
-                _toolTip.Dispose();
+                _settingList.ShowCategory(null, null);
+                _source.PreviewOutdated -= OnPreviewOutdated;
+                _source = null;
             }
             base.Dispose(disposing);
         }
 
-        private void Clear()
+        /// <summary>項目が表すカテゴリを返します。「カテゴリなし」なら null を返します。</summary>
+        private static CategoryDefinition GetCategory(LargeTreeNode node)
         {
-            if (_source != null)
-            {
-                _source.PreviewOutdated -= OnPreviewOutdated;
-                _source = null;
-            }
-            _rows.Clear();
-            _toolTip.RemoveAll();
-            if (_content != null)
-            {
-                // 次に並べる内容を先頭から見せる。
-                AutoScrollPosition = Point.Empty;
-                Panel content = _content;
-                _content = null;
-                // 並べた Control も一緒に破棄される。
-                content.Dispose();
-            }
+            return node.Tag as CategoryDefinition;
         }
 
-        private void AddContent()
+        /// <summary>項目が表すカテゴリの名称を返します。「カテゴリなし」なら空、項目がなければ null を返します。</summary>
+        private static string GetCategoryName(LargeTreeNode node)
         {
-            _content = new Panel { Dock = DockStyle.Top };
-            _content.SuspendLayout();
-            SettingDefinitions definitions = _source.Definitions;
-            AddCategories(definitions);
-            AddSettings(definitions.Items.Where(d => definitions.FindCategory(d.Key) == null), 0);
-            _content.ResumeLayout(false);
+            return node == null ? null
+                : GetCategory(node) == null ? string.Empty
+                : GetCategory(node).Name;
+        }
 
-            // カテゴリを切り替えても入力欄の位置が左右に動かないように、非表示の設定も幅に含める。
-            _inputLeft = Spacing * 2 + _rows
-                .Select(r => r.Name == null ? 0 : r.Indent + r.Name.Width + r.RequiredMarkWidth).DefaultIfEmpty().Max();
-            // 幅が足りない時は、入力欄をつぶさずに横にスクロールさせる。
-            int minimumWidth = _rows.Where(r => r.Name == null)
-                .Select(r => r.Indent + r.Input.PreferredSize.Width + Spacing * 2)
-                .Concat(new[] { _inputLeft + Font.Height * 8 + ErrorIconSpace })
-                .Max();
-            AutoScrollMinSize = new Size(minimumWidth, 0);
+        private static bool IsShown(LargeTreeNode node)
+        {
+            for (LargeTreeNode parent = node.Parent; parent != null; parent = parent.Parent)
+            {
+                if (parent.HidesNodes)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
 
-            _content.SizeChanged += OnContentSizeChanged;
-            Controls.Add(_content);
+        private string GetText(LargeTreeNode node)
+        {
+            CategoryDefinition category = GetCategory(node);
+            string name = category == null ? "（カテゴリなし）" : category.Name;
+            int errorCount;
+            return _errorCounts.TryGetValue(node, out errorCount)
+                ? string.Format("{0}（エラー {1} 件）", name, errorCount)
+                : name;
         }
 
         // 階層の数に上限がないため、再帰呼び出しは使わない。
-        private void AddCategories(SettingDefinitions definitions)
+        private void AddNodes(HashSet<string> collapsedNames)
         {
-            Dictionary<CategoryDefinition, CheckBox> checkBoxes = definitions.Categories
-                .Zip(_source.CategoryCheckBoxes, (category, checkBox) => new { category, checkBox })
-                .ToDictionary(p => p.category, p => p.checkBox);
-            // 次に並べるカテゴリと、その字下げの幅。先に並べるものほど上に積む。
-            var remaining = new Stack<KeyValuePair<CategoryDefinition, int>>();
-            PushCategories(remaining, definitions.GetChildCategories(null), 0);
+            SettingDefinitions definitions = _source.Definitions;
+            var remaining = new Queue<LargeTreeNode>(
+                definitions.GetChildCategories(null).Select(c => _categoryTree.Add(c)));
             while (remaining.Count > 0)
             {
-                KeyValuePair<CategoryDefinition, int> next = remaining.Pop();
-                CategoryDefinition category = next.Key;
-                CheckBox checkBox = checkBoxes[category];
-                _content.Controls.Add(checkBox);
-                AddRow(new Row { CategoryName = category.Name, Indent = next.Value, Input = checkBox });
-
-                int childIndent = next.Value + Indent;
-                AddSettings(definitions.Items.Where(d => definitions.FindCategory(d.Key) == category), childIndent);
-                PushCategories(remaining, definitions.GetChildCategories(category), childIndent);
-            }
-        }
-
-        private static void PushCategories(
-            Stack<KeyValuePair<CategoryDefinition, int>> remaining,
-            IEnumerable<CategoryDefinition> categories,
-            int indent)
-        {
-            foreach (CategoryDefinition category in categories.Reverse())
-            {
-                remaining.Push(new KeyValuePair<CategoryDefinition, int>(category, indent));
-            }
-        }
-
-        private void AddSettings(IEnumerable<SettingDefinition> definitions, int indent)
-        {
-            foreach (SettingDefinition definition in definitions)
-            {
-                AddSetting(definition, indent);
-            }
-        }
-
-        private void AddSetting(SettingDefinition definition, int indent)
-        {
-            var name = new Label
-            {
-                Name = definition.Key + ".Label",
-                Text = definition.Label,
-                // 表示名の「&」をアクセスキーの指定にせず、そのまま表示する。
-                UseMnemonic = false
-            };
-            // 長い表示名は折り返し、入力欄の幅を残す。
-            name.Size = name.GetPreferredSize(new Size(Font.Height * 16, 0));
-            var requiredMark = new Label
-            {
-                AutoSize = true,
-                ForeColor = Color.Red,
-                Name = definition.Key + ".RequiredMark",
-                Text = "*"
-            };
-            Control input = _source.Find(definition.Key).Control;
-            input.AccessibleName = definition.Label;
-            var comboBox = input as ComboBox;
-            if (comboBox != null)
-            {
-                comboBox.MouseWheel += OnComboBoxMouseWheel;
-            }
-            _content.Controls.AddRange(new[] { name, requiredMark, input });
-
-            AddRow(new Row
-            {
-                Key = definition.Key,
-                Indent = indent,
-                Name = name,
-                RequiredMark = requiredMark,
-                RequiredMarkWidth = requiredMark.PreferredSize.Width,
-                Input = input
-            });
-
-            if (definition.Description != null)
-            {
-                SetToolTip(name, definition.Description);
-                SetToolTip(requiredMark, definition.Description);
-                SetToolTip(input, definition.Description);
-            }
-        }
-
-        private void AddRow(Row row)
-        {
-            _rows.Add(row);
-            // 画面に表示した時などに、文字に合わせて高さが変わることがある。
-            row.Input.SizeChanged += (sender, e) =>
-            {
-                if (!row.IsHidden && row.Input.Height != row.InputHeight)
+                LargeTreeNode node = remaining.Dequeue();
+                node.IsExpanded = !collapsedNames.Contains(GetCategoryName(node));
+                foreach (CategoryDefinition child in definitions.GetChildCategories(GetCategory(node)))
                 {
-                    Arrange();
+                    remaining.Enqueue(node.Add(child));
                 }
-            };
-        }
-
-        // NumericUpDown などは、内側の Control がマウスの操作を受け取る。
-        private void SetToolTip(Control control, string text)
-        {
-            _toolTip.SetToolTip(control, text);
-            foreach (Control child in control.Controls)
+            }
+            if (definitions.GetSettings(null).Any())
             {
-                SetToolTip(child, text);
+                _categoryTree.Add(null);
             }
         }
 
-        // ComboBox はホイールで選択が変わるため、一覧をスクロールするつもりの操作で
-        // 値を変えてしまわないように、代わりに一覧をスクロールする。
-        private void OnComboBoxMouseWheel(object sender, MouseEventArgs e)
+        /// <summary>カテゴリのチェックと、エラーの数を一覧に反映します。</summary>
+        /// <returns>チェックが変わっていれば true。</returns>
+        private bool UpdateNodes()
         {
-            // 開いている選択肢のスクロールは妨げない。
-            var handled = e as HandledMouseEventArgs;
-            if (handled != null && !((ComboBox)sender).DroppedDown)
+            bool changed = false;
+            _errorCounts.Clear();
+            // 下位の数を上位に加えられるように、後ろから数える。
+            for (int i = _nodes.Count - 1; i >= 0; i--)
             {
-                OnMouseWheel(e);
-                handled.Handled = true;
+                LargeTreeNode node = _nodes[i];
+                CategoryDefinition category = GetCategory(node);
+                int errorCount;
+                _errorCounts.TryGetValue(node, out errorCount);
+                errorCount += _source.GetErrorCount(category == null ? null : category.Name);
+                if (errorCount > 0)
+                {
+                    _errorCounts[node] = errorCount;
+                    if (node.Parent != null)
+                    {
+                        int parentCount;
+                        _errorCounts.TryGetValue(node.Parent, out parentCount);
+                        _errorCounts[node.Parent] = parentCount + errorCount;
+                    }
+                }
+                if (category != null)
+                {
+                    bool isChecked = _source.IsCategoryChecked(category.Name);
+                    changed |= node.IsChecked != isChecked;
+                    node.IsChecked = isChecked;
+                    node.HidesNodes = !isChecked;
+                }
             }
+            _categoryTree.Invalidate();
+            return changed;
         }
 
         private void OnPreviewOutdated(object sender, EventArgs e)
         {
             // プレビューの内容と設定の状態は、同じきっかけで変わる。
-            ShowStates();
-        }
-
-        private void OnContentSizeChanged(object sender, EventArgs e)
-        {
-            if (_content != null && _content.Width != _arrangedWidth)
+            bool changed;
+            _categoryTree.BeginUpdate();
+            try
             {
-                Arrange();
+                changed = UpdateNodes();
             }
-        }
-
-        // 入力欄とカテゴリの CheckBox の表示は SettingInputGroup が切り替えるため、表示名を合わせる。
-        private void ShowStates()
-        {
-            foreach (Row row in _rows)
+            finally
             {
-                if (row.CategoryName != null)
+                _categoryTree.EndUpdate();
+            }
+            _categoryTree.RefreshTexts();
+            if (changed)
+            {
+                LargeTreeNode selected = _categoryTree.SelectedNode;
+                while (selected != null && !IsShown(selected))
                 {
-                    row.IsHidden = !_source.IsCategoryVisible(row.CategoryName);
-                    continue;
+                    selected = selected.Parent;
                 }
-                SettingState state = _source.GetState(row.Key);
-                row.IsHidden = !state.IsVisible;
-                row.Name.Visible = state.IsVisible;
-                // 無効な設定は未入力でもエラーにならないため、必須として見せない。
-                row.RequiredMark.Visible = state.IsVisible && state.IsEnabled && state.IsRequired;
+                if (selected != _categoryTree.SelectedNode)
+                {
+                    // 上位のチェックが外れて隠れたカテゴリの代わりに、見えている上位のカテゴリを選ぶ。
+                    _categoryTree.SelectedNode = selected;
+                    return;
+                }
             }
-            Arrange();
+            UpdateEmptyText();
+            _settingList.UpdateRows();
         }
 
-        /// <summary>
-        /// 表示する行を上から並べます。設定が多くても遅くならないように、
-        /// TableLayoutPanel などは使わず、変更がすべて終わってからまとめて位置を決めます。
-        /// </summary>
-        private void Arrange()
+        private void ShowSelectedCategory()
         {
-            if (_content == null)
-            {
-                return;
-            }
-            _arrangedWidth = _content.Width;
-
-            int inputWidth = Math.Max(1, _arrangedWidth - _inputLeft - ErrorIconSpace);
-            int top = Spacing;
-            foreach (Row row in _rows.Where(r => !r.IsHidden))
-            {
-                row.InputHeight = row.Input.Height;
-                int height = Math.Max(row.Name == null ? 0 : row.Name.Height, row.InputHeight);
-                int inputTop = top + (height - row.InputHeight) / 2;
-                if (row.Name == null)
-                {
-                    row.Input.Location = new Point(Spacing + row.Indent, inputTop);
-                }
-                else
-                {
-                    var nameLocation = new Point(Spacing + row.Indent, top + (height - row.Name.Height) / 2);
-                    row.Name.Location = nameLocation;
-                    row.RequiredMark.Location = new Point(nameLocation.X + row.Name.Width, nameLocation.Y);
-                    // CheckBox は文字がなく、幅を広げると余白のクリックでも切り替わるため、広げない。
-                    row.Input.SetBounds(
-                        _inputLeft, inputTop, row.Input is CheckBox ? row.Input.Width : inputWidth, row.InputHeight);
-                }
-                top += height + Spacing;
-            }
-            // スクロールバーの表示が変わって幅が変わると、OnContentSizeChanged で並べ直すため、最後に代入する。
-            _content.Height = top;
+            LargeTreeNode node = _categoryTree.SelectedNode;
+            UpdateEmptyText();
+            _settingList.ShowCategory(node == null ? null : _source, node == null ? null : GetCategory(node));
         }
 
-        /// <summary>カテゴリか設定の1行。カテゴリの行は、CheckBox を Input とし、Key と Name などは null。</summary>
-        private sealed class Row
+        private void UpdateEmptyText()
         {
-            /// <summary>カテゴリの名称。設定の行では null。</summary>
-            public string CategoryName { get; set; }
-
-            public string Key { get; set; }
-
-            public int Indent { get; set; }
-
-            public Label Name { get; set; }
-
-            public Label RequiredMark { get; set; }
-
-            public int RequiredMarkWidth { get; set; }
-
-            public Control Input { get; set; }
-
-            /// <summary>最後に並べた時の Input の高さ。</summary>
-            public int InputHeight { get; set; }
-
-            public bool IsHidden { get; set; }
+            LargeTreeNode node = _categoryTree.SelectedNode;
+            _settingList.EmptyText = _source == null ? string.Empty
+                : node == null ? "設定がありません。"
+                : node.IsChecked == false ? "カテゴリのチェックが外れているため、設定を表示していません。"
+                : "このカテゴリに設定はありません。";
         }
     }
 }

@@ -6,16 +6,18 @@ namespace ConfigCraft
     /// <summary>設定を選ぶ入力欄の項目。</summary>
     internal sealed class SettingChoice
     {
-        private readonly string _text;
+        private readonly SettingDefinition _definition;
 
         private SettingChoice(SettingDefinition definition)
         {
-            Key = definition.Key;
-            _text = MainForm.GetDisplayName(definition);
+            _definition = definition;
         }
 
         /// <summary>選んだ設定の <see cref="SettingDefinition.Key"/>。</summary>
-        public string Key { get; private set; }
+        public string Key
+        {
+            get { return _definition.Key; }
+        }
 
         public static SettingChoice[] CreateAll(SettingDefinitions definitions)
         {
@@ -24,7 +26,8 @@ namespace ConfigCraft
 
         public override string ToString()
         {
-            return _text;
+            // 選択肢が多くても遅くならないように、表示する時に作成する。
+            return MainForm.GetDisplayName(_definition);
         }
     }
 }

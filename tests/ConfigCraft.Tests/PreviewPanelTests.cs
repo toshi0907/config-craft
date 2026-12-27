@@ -1,4 +1,7 @@
-﻿using System.Linq;
+﻿using System;
+using System.Drawing;
+using System.Linq;
+using System.Reflection;
 using System.Windows.Forms;
 using ConfigCraft.Config;
 using ConfigCraft.Controls;
@@ -9,17 +12,17 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace ConfigCraft.Tests
 {
     [TestClass]
-    public class PreviewTextBoxTests
+    public class PreviewPanelTests
     {
         private const string Config = "# 接続先\nhost=a,\n\ntls=0,\nlevel=2,\nother=z,";
 
         private SettingInputGroup _group;
-        private PreviewTextBox _preview;
+        private PreviewPanel _preview;
 
         [TestInitialize]
         public void Initialize()
         {
-            _preview = new PreviewTextBox();
+            _preview = new PreviewPanel();
         }
 
         [TestCleanup]
@@ -35,8 +38,9 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void 複数行を表示する読み取り専用の欄になる()
         {
-            Assert.IsTrue(_preview.Multiline);
-            Assert.IsTrue(_preview.ReadOnly);
+            TextBox textBox = _preview.Controls.OfType<TextBox>().Single();
+            Assert.IsTrue(textBox.Multiline);
+            Assert.IsTrue(textBox.ReadOnly);
             Assert.AreEqual("", _preview.Text);
         }
 
@@ -47,6 +51,65 @@ namespace ConfigCraft.Tests
 
             Assert.AreEqual("# 接続先\r\nhost=a,\r\n\r\ntls=0,\r\nlevel=2,\r\nother=z,\r\n", _preview.Text);
             Assert.AreEqual(_group.CreateDocument().ToText(), _preview.Text);
+            Assert.AreEqual(_preview.Text, _preview.Controls.OfType<TextBox>().Single().Text);
+        }
+
+        [TestMethod]
+        public void 内容が多い時は値が変わらなくなってから更新する()
+        {
+            var definitions = new SettingDefinitions(
+                Enumerable.Range(0, 3000).Select(i => new TextDefinition("k" + i)));
+            _group = new SettingInputGroup(
+                new DependencyRuleSet(definitions, new DependencyRule[0]), new ConfigDocument());
+            _preview.Source = _group;
+            LargeTextView view = _preview.Controls.OfType<LargeTextView>().Single();
+            view.SelectAll();
+            Assert.AreEqual(_group.CreateDocument().ToText(), view.SelectedText);
+            Assert.AreEqual(string.Empty, _preview.Controls.OfType<TextBox>().Single().Text);
+            int count = 0;
+            _preview.TextChanged += (sender, e) => count++;
+
+            string before = _preview.Text;
+            _group.Find("k0").Value = "a";
+            _group.Find("k0").Value = "ab";
+            Assert.IsTrue(_preview.IsUpdatePending);
+            Assert.AreEqual(before, _preview.Text);
+
+            DateTime limit = DateTime.Now.AddSeconds(10);
+            while (_preview.IsUpdatePending && DateTime.Now < limit)
+            {
+                Application.DoEvents();
+            }
+            StringAssert.StartsWith(_preview.Text, "k0=ab,\r\nk1=,\r\n");
+            Assert.AreEqual(1, count);
+        }
+
+        [TestMethod]
+        public void 内容が多くても選んだ文字を取り出せる()
+        {
+            using (var view = new LargeTextView { Size = new Size(300, 200) })
+            {
+                view.SetText(string.Concat(Enumerable.Range(0, 100000).Select(i => i + "\r\n")), false);
+                Press(view, Keys.Down);
+                Press(view, Keys.Right);
+                Press(view, Keys.Right);
+                Press(view, Keys.Down | Keys.Shift);
+                Press(view, Keys.End | Keys.Shift);
+                // 1 の行の次の行の先頭から、その次の行の終わりまで。
+                Assert.AreEqual("2\r\n3", view.SelectedText);
+
+                Press(view, Keys.End | Keys.Control);
+                Assert.AreEqual(string.Empty, view.SelectedText);
+                Assert.IsTrue(view.TopLine > 99900);
+                Press(view, Keys.Up | Keys.Shift);
+                Assert.AreEqual("99999\r\n", view.SelectedText);
+
+                // 見ていた行を保って置き換えても、行が減れば最後の行までに収める。
+                view.SetText("a\r\nb", true);
+                Assert.AreEqual(0, view.TopLine);
+                view.SelectAll();
+                Assert.AreEqual("a\r\nb", view.SelectedText);
+            }
         }
 
         [TestMethod]
@@ -99,13 +162,12 @@ namespace ConfigCraft.Tests
             string before = _preview.Text;
             int count = 0;
             _preview.TextChanged += (sender, e) => count++;
-            CheckBox category = _group.CategoryCheckBoxes.Single();
 
-            category.CheckState = CheckState.Unchecked;
+            _group.SetCategoryChecked("分類", false);
             Assert.AreEqual("# 接続先\r\n\r\nlevel=4,\r\nother=z,\r\n", _preview.Text);
             Assert.AreEqual(1, count);
 
-            category.CheckState = CheckState.Checked;
+            _group.SetCategoryChecked("分類", true);
             Assert.AreEqual(before.Replace("level=2", "level=4"), _preview.Text);
             Assert.AreEqual(2, count);
         }
@@ -116,7 +178,7 @@ namespace ConfigCraft.Tests
             Create(@"{""target"":""level"",""min"":3,""when"":{""key"":""tls"",""equals"":0}}", "level");
             StringAssert.StartsWith(_preview.Text, "次の設定を直すまで");
 
-            _group.CategoryCheckBoxes.Single().CheckState = CheckState.Unchecked;
+            _group.SetCategoryChecked("分類", false);
 
             Assert.AreEqual("# 接続先\r\nhost=a,\r\n\r\ntls=0,\r\nother=z,\r\n", _preview.Text);
         }
@@ -202,6 +264,12 @@ namespace ConfigCraft.Tests
             _group.Find("host").Value = "b";
 
             Assert.IsNull(_preview.Source);
+        }
+
+        private static void Press(Control control, Keys key)
+        {
+            typeof(Control).GetMethod("OnKeyDown", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(control, new object[] { new KeyEventArgs(key) });
         }
 
         private void CheckTls(bool isChecked)

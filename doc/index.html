@@ -56,25 +56,25 @@
 <p>起動すると、すべての設定が初期値の、新しい設定ファイルが表示されます。</p>
 <figure>
   <div class="marked">
-    <img src="images/main.png" alt="起動した直後の画面。左に入力欄、右にプレビューがある">
-    <span class="mark" style="left:19%;top:3.5%" aria-hidden="true">1</span>
-    <span class="mark" style="left:27%;top:10%" aria-hidden="true">2</span>
-    <span class="mark" style="left:11.5%;top:16%" aria-hidden="true">3</span>
-    <span class="mark" style="left:50%;top:27.5%" aria-hidden="true">4</span>
-    <span class="mark" style="left:55%;top:16%" aria-hidden="true">5</span>
-    <span class="mark" style="left:82%;top:45%" aria-hidden="true">6</span>
+    <img src="images/main.png" alt="起動した直後の画面。左にカテゴリの一覧、中央に入力欄、右にプレビューがある">
+    <span class="mark" style="left:58%;top:3%" aria-hidden="true">1</span>
+    <span class="mark" style="left:23%;top:9%" aria-hidden="true">2</span>
+    <span class="mark" style="left:10%;top:40%" aria-hidden="true">3</span>
+    <span class="mark" style="left:45%;top:28%" aria-hidden="true">4</span>
+    <span class="mark" style="left:67%;top:22%" aria-hidden="true">5</span>
+    <span class="mark" style="left:86%;top:50%" aria-hidden="true">6</span>
   </div>
   <figcaption>起動した直後の画面</figcaption>
 </figure>
 <ol class="legend">
   <li><strong>タイトル</strong>：開いているファイルの名前です。まだファイルがなければ「無題」、未保存の変更があれば名前に「*」が付きます。</li>
   <li><strong>メニュー</strong>：「ファイル」でファイルを開いたり保存したりし、「ツール」で設定項目と連動の規則を編集します。</li>
-  <li><strong>カテゴリ</strong>：チェックで、まとまった設定の表示を切り替えます。</li>
-  <li><strong>入力欄</strong>：設定の値を入力します。</li>
-  <li><strong>必須とエラーの印</strong>：赤い「*」は必須の設定です。入力欄の右の赤いアイコンは、未入力などの問題を示します。</li>
+  <li><strong>カテゴリの一覧</strong>：選んだカテゴリの設定が、中央に表示されます。チェックを外すと、そのカテゴリの設定を使わない状態になります。カテゴリに属さない設定は、最後の「（カテゴリなし）」を選ぶと表示されます。</li>
+  <li><strong>入力欄</strong>：選んだカテゴリの設定の値を入力します。下位のカテゴリの設定も、続けて字下げして表示されます。</li>
+  <li><strong>必須とエラーの印</strong>：赤い「*」は必須の設定です。入力欄の右の赤いアイコンは、未入力などの問題を示します。問題のある設定があるカテゴリは、一覧で赤くなり、その数が付きます。</li>
   <li><strong>プレビュー</strong>：保存されるファイルの内容です。入力に合わせて変わります。直接は編集できません。</li>
 </ol>
-<p>入力欄とプレビューの境界は、ドラッグして動かせます。</p>
+<p>カテゴリの一覧、入力欄、プレビューの境界は、ドラッグして動かせます。設定がとても多い時は、プレビューは入力が止まってから少し遅れて変わります。</p>
 
 <h3>設定の説明を見る</h3>
 <p>設定の名前か入力欄にマウスを重ねると、説明が表示されます（説明がある設定だけ）。</p>
@@ -99,7 +99,7 @@
 <h2>3. 設定ファイルを作る</h2>
 <ol class="steps">
   <li>メニュー「ファイル」の「新規作成」を選びます。起動した直後なら不要です。</li>
-  <li>入力欄に値を入力します。</li>
+  <li>左の一覧でカテゴリを選び、入力欄に値を入力します。これを、必要なカテゴリの分だけ繰り返します。</li>
   <li>右のプレビューで内容を確かめます。</li>
   <li>「ファイル」の「名前を付けて保存」を選び、保存先とファイル名を決めます。ファイル名は、<code>app.txt</code> のように拡張子まで入力します。</li>
 </ol>
@@ -116,14 +116,14 @@
     <tr><td>名前を付けて保存</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></td><td>別のファイルに保存する。以後はそのファイルを編集する</td></tr>
   </tbody>
 </table>
-<p class="note">必須の設定が未入力でも、エラーの印が出るだけで保存はできます。保存する前に、赤いアイコンが残っていないか確かめてください。</p>
+<p class="note">必須の設定が未入力でも、エラーの印が出るだけで保存はできます。保存する前に、カテゴリの一覧に赤いカテゴリが残っていないか確かめてください。</p>
 </section>
 
 <section id="open">
 <h2>4. 設定ファイルを開いて直す</h2>
 <ol class="steps">
   <li>「ファイル」の「開く」で設定ファイルを選びます。</li>
-  <li>値が入力欄に入ります。直したい設定の値を変えます。</li>
+  <li>値が入力欄に入ります。左の一覧でカテゴリを選び、直したい設定の値を変えます。</li>
   <li>「ファイル」の「上書き保存」を選びます。</li>
 </ol>
 <figure>
@@ -151,13 +151,14 @@
 
 <section id="category">
 <h2>5. カテゴリで表示を切り替える</h2>
-<p>使わない設定は、カテゴリのチェックを外すとまとめて隠せます。チェックを付けると、また表示されます。</p>
+<p>左の一覧でカテゴリを選ぶと、そのカテゴリと、下位のカテゴリの設定が表示されます。</p>
+<p>使わない設定は、カテゴリのチェックを外すとまとめて隠せます。チェックを付けると、また表示されます。下位のカテゴリのチェックは、左の一覧と中央のどちらでも切り替えられます。</p>
 <figure>
   <img src="images/category-on.png" alt="「暗号化」にチェックを付け、証明書ファイルと TLS のバージョンが現れた画面">
   <figcaption>「暗号化」にチェックを付けると、2つの設定が現れる</figcaption>
 </figure>
 <figure>
-  <img src="images/category-off.png" alt="「通信」のチェックを外し、通信の設定がすべて消えた画面">
+  <img src="images/category-off.png" alt="「通信」のチェックを外し、通信の設定がすべて消え、左の一覧からも「暗号化」が消えた画面">
   <figcaption>「通信」のチェックを外すと、下位の「暗号化」も含めて隠れる</figcaption>
 </figure>
 <div class="warn">
@@ -208,7 +209,7 @@
 </figure>
 <figure>
   <img src="images/registered.png" alt="登録した設定の入力欄が加わったメインの画面">
-  <figcaption>登録した後の画面。入力欄が加わる</figcaption>
+  <figcaption>登録した後の画面。選んだカテゴリに入力欄が加わる。カテゴリを選ばなかった <code>theme</code> は「（カテゴリなし）」に加わる</figcaption>
 </figure>
 <p class="note">「登録しない」を選んでも、その設定は設定ファイルにそのまま残ります。次に開いた時に、もう一度この画面が表示されます。</p>
 <p>同じキーで値が違う行は、値ごとに分かれて表示され、種類は <code>fixed</code>（固定値）になります。登録すると、<a href="#editor">行ごとに切り替えられます</a>。</p>
@@ -352,9 +353,9 @@
 <h2>10. 困った時は</h2>
 
 <h3>「次の設定を直すまで保存できません。」と表示される</h3>
-<p>選択肢にない値や、最大文字数を超える値があります。右のプレビューに、直す設定と理由が表示されます。すべて直すと保存できます。</p>
+<p>選択肢にない値や、最大文字数を超える値があります。右のプレビューに、直す設定と理由が表示されます。左の一覧では、その設定があるカテゴリが赤くなります。保存しようとすると、直す設定の入力欄が選ばれます。すべて直すと保存できます。</p>
 <figure>
-  <img src="images/invalid.png" alt="合わない値の横に赤いアイコン、プレビューに理由の一覧が表示された画面">
+  <img src="images/invalid.png" alt="合わない値の横に赤いアイコン、カテゴリの一覧にエラーの数、プレビューに理由の一覧が表示された画面">
   <figcaption><code>app-invalid.txt</code> を開いた画面。選択肢にない値は、空欄で表示される</figcaption>
 </figure>
 <figure>
@@ -389,7 +390,7 @@ port=8080,</code></pre>
 </figure>
 
 <h3>設定がファイルに保存されない</h3>
-<p>カテゴリのチェックが外れて隠れているか、連動して灰色になっている設定は、保存されません。<a href="#category">カテゴリ</a>と<a href="#linked">連動</a>を確かめてください。</p>
+<p>カテゴリのチェックが外れているか、連動して灰色になっている設定は、保存されません。<a href="#category">カテゴリ</a>と<a href="#linked">連動</a>を確かめてください。</p>
 </section>
 
 <section id="security">
@@ -403,7 +404,7 @@ port=8080,</code></pre>
 </section>
 
 <footer>
-  <p>画面の画像は説明用の例です。ConfigCraft を Windows 互換環境（Wine）で動かして撮影したため、文字や枠の見た目は、実際の Windows と少し異なります。</p>
+  <p>画面の画像は説明用の例です。Windows ではなく、Windows 互換の環境（Mono と Wine）で動かして撮影したため、文字や枠の見た目は、実際の Windows と異なります。</p>
 </footer>
 </main>
 </div>

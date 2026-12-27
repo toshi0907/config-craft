@@ -45,15 +45,28 @@ namespace ConfigCraft.Dependencies
                 throw new ArgumentNullException("definitions");
             }
 
+            return Read(() => PropertyReader.ParseObject(json), definitions);
+        }
+
+        /// <summary>解析した JSON から依存関係を読み取ります。解析した内容は変えません。</summary>
+        /// <param name="parse">JSON を解析し、一番外側のオブジェクトを返す関数。</param>
+        /// <param name="definitions">依存関係の対象と条件に使う設定の定義。</param>
+        /// <exception cref="DependencyException">依存関係に誤りがあります。</exception>
+        internal static DependencyRuleSet Read(Func<object> parse, SettingDefinitions definitions)
+        {
             try
             {
-                PropertyReader reader = PropertyReader.Parse(json);
+                var reader = new PropertyReader(parse());
                 object[] items = reader.RequiredArray("dependencies");
                 reader.RejectUnread();
-                List<DependencyRule> rules = items
-                    .Select((item, index) => ParseItem(item, index, definitions))
-                    .ToList();
+                List<DependencyRule> rules = LargeList.Convert(
+                    items, (item, index) => ParseItem(item, index, definitions));
                 return new DependencyRuleSet(definitions, rules);
+            }
+            catch (DecoderFallbackException)
+            {
+                // ファイルの読み込みも兼ねて解析する時の、文字コードの誤り。ArgumentException の一種だが、内容の誤りとは分ける。
+                throw;
             }
             catch (ArgumentException ex)
             {
@@ -145,10 +158,15 @@ namespace ConfigCraft.Dependencies
         private static DependencyCondition ParseComparison(PropertyReader reader, SettingDefinitions definitions)
         {
             SettingDefinition source = FindDefinition(reader.RequiredString("key"), definitions);
-            List<DependencyCondition> conditions = ComparisonNames
-                .Where(c => reader.Contains(c.Value))
-                .Select(c => new ComparisonCondition(source, c.Key, reader.OptionalValue(c.Value)))
-                .ToList<DependencyCondition>();
+            var conditions = new List<DependencyCondition>(1);
+            foreach (KeyValuePair<ComparisonOperator, string> comparison in ComparisonNames)
+            {
+                if (reader.Contains(comparison.Value))
+                {
+                    conditions.Add(new ComparisonCondition(
+                        source, comparison.Key, reader.OptionalValue(comparison.Value)));
+                }
+            }
             if (conditions.Count == 0)
             {
                 throw new ArgumentException(string.Format("「{0}」と比べる値が指定されていません。", source.Key));

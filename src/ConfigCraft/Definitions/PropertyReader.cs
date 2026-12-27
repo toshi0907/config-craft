@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 
 namespace ConfigCraft.Definitions
@@ -12,20 +11,21 @@ namespace ConfigCraft.Definitions
     /// </summary>
     internal sealed class PropertyReader
     {
-        // 文字列の中の数字を拾わないように、文字列にも一致させる。
-        private static readonly Regex StringOrNumber = new Regex(
-            @"""(?:\\.|[^""\\])*""|'(?:\\.|[^'\\])*'|(?<number>-?[0-9]+(?:\.[0-9]+)?)", RegexOptions.Singleline);
+        // 読み込む JSON の最大の文字数。10万件の設定や依存関係を読み込めて、メモリを使い切らない大きさにする。
+        private const int MaxJsonLength = 50000000;
 
-        private readonly Dictionary<string, object> _unread;
+        private readonly IDictionary<string, object> _properties;
+
+        // 読み取った項目の名前。項目は数個しかないため、一覧のまま調べる。
+        private readonly List<string> _read = new List<string>();
 
         public PropertyReader(object json)
         {
-            var properties = json as IDictionary<string, object>;
-            if (properties == null)
+            _properties = json as IDictionary<string, object>;
+            if (_properties == null)
             {
                 throw new ArgumentException("JSON のオブジェクトではありません。");
             }
-            _unread = new Dictionary<string, object>(properties);
         }
 
         /// <summary>JSON の文字列を解析し、一番外側のオブジェクトを読み取る PropertyReader を返します。</summary>
@@ -40,12 +40,13 @@ namespace ConfigCraft.Definitions
         /// </summary>
         public static object ParseObject(string json)
         {
-            var serializer = new JavaScriptSerializer();
-            if (json.Length > serializer.MaxJsonLength)
+            ThrowIfTooLong(json);
+            object value;
+            if (FastJsonParser.TryParse(json, out value))
             {
-                throw new ArgumentException(
-                    string.Format("内容が大きすぎます。{0} 文字以内にしてください。", serializer.MaxJsonLength));
+                return value;
             }
+            var serializer = new JavaScriptSerializer { MaxJsonLength = MaxJsonLength };
             object root;
             try
             {
@@ -68,9 +69,19 @@ namespace ConfigCraft.Definitions
             return root;
         }
 
+        /// <summary>読み込めない大きさの JSON を例外にします。保存する前に確かめる時にも使います。</summary>
+        public static void ThrowIfTooLong(string json)
+        {
+            if (json.Length > MaxJsonLength)
+            {
+                throw new ArgumentException(
+                    string.Format("内容が大きすぎます。{0} 文字以内にしてください。", MaxJsonLength));
+            }
+        }
+
         public bool Contains(string name)
         {
-            return _unread.ContainsKey(name);
+            return !_read.Contains(name) && _properties.ContainsKey(name);
         }
 
         public string RequiredString(string name)
@@ -86,7 +97,7 @@ namespace ConfigCraft.Definitions
         /// <summary>文字列を読み取ります。なければ null を返します。</summary>
         public string OptionalString(string name)
         {
-            return _unread.ContainsKey(name) ? RequiredString(name) : null;
+            return Contains(name) ? RequiredString(name) : null;
         }
 
         public object[] RequiredArray(string name)
@@ -113,7 +124,7 @@ namespace ConfigCraft.Definitions
         public string OptionalValue(string name)
         {
             object value;
-            if (!_unread.TryGetValue(name, out value))
+            if (_read.Contains(name) || !_properties.TryGetValue(name, out value))
             {
                 return null;
             }
@@ -128,7 +139,7 @@ namespace ConfigCraft.Definitions
         /// <summary>真偽値を読み取ります。なければ defaultValue を返します。</summary>
         public bool OptionalBoolean(string name, bool defaultValue = false)
         {
-            if (!_unread.ContainsKey(name))
+            if (!Contains(name))
             {
                 return defaultValue;
             }
@@ -143,7 +154,7 @@ namespace ConfigCraft.Definitions
         /// <summary>オブジェクトを読み取ります。</summary>
         public PropertyReader RequiredObject(string name)
         {
-            if (!_unread.ContainsKey(name))
+            if (!Contains(name))
             {
                 throw new ArgumentException(string.Format("「{0}」を指定してください。", name));
             }
@@ -152,7 +163,7 @@ namespace ConfigCraft.Definitions
 
         public decimal? OptionalNumber(string name)
         {
-            if (!_unread.ContainsKey(name))
+            if (!Contains(name))
             {
                 return null;
             }
@@ -187,10 +198,10 @@ namespace ConfigCraft.Definitions
         /// <summary>書き間違いに気付けるように、使わなかった項目を誤りとして扱います。</summary>
         public void RejectUnread()
         {
-            if (_unread.Count > 0)
+            if (_read.Count != _properties.Count)
             {
                 throw new ArgumentException(
-                    string.Format("「{0}」は指定できません。", string.Join("」「", _unread.Keys)));
+                    string.Format("「{0}」は指定できません。", string.Join("」「", _properties.Keys.Except(_read))));
             }
         }
 
@@ -233,23 +244,70 @@ namespace ConfigCraft.Definitions
         // JavaScriptSerializer は桁数の多すぎる小数を黙って丸めるため、元の文字列で確かめる。
         private static void RejectRoundedNumbers(string json)
         {
-            foreach (Match match in StringOrNumber.Matches(json))
+            int index = 0;
+            while (index < json.Length)
             {
-                Group number = match.Groups["number"];
+                int start = index;
+                char c = json[index];
+                if (c == '"' || c == '\'')
+                {
+                    // 文字列の中の数字は拾わない。
+                    index = SkipString(json, index);
+                    continue;
+                }
+                if (!IsDigit(json, c == '-' ? index + 1 : index))
+                {
+                    index++;
+                    continue;
+                }
+                index = SkipDigits(json, index + 1);
+                if (index < json.Length && json[index] == '.' && IsDigit(json, index + 1))
+                {
+                    index = SkipDigits(json, index + 1);
+                }
                 decimal parsed;
-                if (number.Success && !NumberDefinition.TryParse(number.Value, out parsed))
+                if (index - start > NumberDefinition.MaxExactLength
+                    && !NumberDefinition.TryParse(json.Substring(start, index - start), out parsed))
                 {
                     throw new ArgumentException(string.Format(
-                        "{0}行目の数値は桁数が多すぎます。", GetLineNumber(json, number.Index)));
+                        "{0}行目の数値は桁数が多すぎます。", GetLineNumber(json, start)));
                 }
             }
+        }
+
+        /// <summary>引用符で囲まれた文字列の、次の位置を返します。</summary>
+        private static int SkipString(string json, int start)
+        {
+            int index = start + 1;
+            while (index < json.Length && json[index] != json[start])
+            {
+                index += json[index] == '\\' ? 2 : 1;
+            }
+            return index + 1;
+        }
+
+        private static int SkipDigits(string json, int index)
+        {
+            while (IsDigit(json, index))
+            {
+                index++;
+            }
+            return index;
+        }
+
+        private static bool IsDigit(string json, int index)
+        {
+            return index < json.Length && json[index] >= '0' && json[index] <= '9';
         }
 
         private object Take(string name)
         {
             object value;
-            _unread.TryGetValue(name, out value);
-            _unread.Remove(name);
+            if (_read.Contains(name) || !_properties.TryGetValue(name, out value))
+            {
+                return null;
+            }
+            _read.Add(name);
             return value;
         }
     }

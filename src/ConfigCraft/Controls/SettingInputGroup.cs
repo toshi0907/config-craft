@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Linq;
 using System.Runtime.ExceptionServices;
 using System.Windows.Forms;
@@ -11,8 +10,10 @@ using ConfigCraft.Dependencies;
 namespace ConfigCraft.Controls
 {
     /// <summary>
-    /// 定義されたすべての設定の入力用 Control と、カテゴリの CheckBox をまとめます。
-    /// 値やチェックが変わるたびに、依存関係と表示の切り替えを各 Control に反映します。
+    /// 定義されたすべての設定の値とカテゴリのチェックを持ち、必要な設定の入力用 Control を作成します。
+    /// 設定が多くても使えるように、Control は <see cref="Find"/> で求められた設定の分だけを作成し、
+    /// いらなくなったら <see cref="Release"/> で破棄します。値は Control がなくても保持します。
+    /// 値やチェックが変わるたびに、依存関係と表示の切り替えを、作成した Control に反映します。
     /// 値の問題点は、Control の横にエラーのアイコンで表示します。
     /// </summary>
     public sealed class SettingInputGroup : IDisposable
@@ -20,10 +21,21 @@ namespace ConfigCraft.Controls
         // 反映中の代入を取り込んで反映し直す回数と、プレビューの更新中の変更を通知し直す回数の上限。
         private const int MaxReflections = 100;
 
+        // 定義された設定と、開いたファイルの行の合計がこの数以上なら、プレビューの作成に時間がかかるものとして扱う。
+        private const int LargePreviewCount = 2000;
+
         private readonly DependencyEvaluator _evaluator;
-        private readonly Dictionary<string, SettingInput> _byKey;
-        private readonly Dictionary<CheckBox, string> _categoryNames;
-        private readonly ErrorProvider _errorProvider = new ErrorProvider();
+
+        // 作成した Control。_inputs は作成した順に並べる。
+        private readonly List<SettingInput> _inputs = new List<SettingInput>();
+        private readonly Dictionary<string, SettingInput> _byKey = new Dictionary<string, SettingInput>();
+
+        // エラーを表示している Control ごとの ErrorProvider。Control と一緒に破棄できるように、共有しない。
+        private readonly Dictionary<SettingInput, ErrorProvider> _errorProviders =
+            new Dictionary<SettingInput, ErrorProvider>();
+
+        // 切り替えたが、まだ評価できていないカテゴリのチェック。
+        private readonly Dictionary<string, bool> _requestedChecks = new Dictionary<string, bool>();
 
         // 定義か値の表示が例外で終わり、表示し直す必要がある Control。
         private readonly HashSet<SettingInput> _incompleteInputs = new HashSet<SettingInput>();
@@ -64,22 +76,6 @@ namespace ConfigCraft.Controls
         {
             _evaluator = evaluator;
             Definitions = ruleSet.Definitions;
-            Inputs = ruleSet.Definitions.Items.Select(SettingInput.Create).ToList().AsReadOnly();
-            _byKey = Inputs.ToDictionary(i => i.Key);
-            CategoryCheckBoxes = ruleSet.Definitions.Categories
-                .Select(c => CreateCategoryCheckBox(c.Name)).ToList().AsReadOnly();
-            // Name や Text は配置した画面が変えられるため、対応するカテゴリは別に覚えておく。
-            _categoryNames = CategoryCheckBoxes.ToDictionary(c => c, c => c.Name);
-
-            Reflect();
-            foreach (SettingInput input in Inputs)
-            {
-                input.ValueChanged += OnValueChanged;
-            }
-            foreach (CheckBox checkBox in CategoryCheckBoxes)
-            {
-                checkBox.CheckedChanged += OnCategoryCheckedChanged;
-            }
         }
 
         /// <summary>
@@ -91,16 +87,6 @@ namespace ConfigCraft.Controls
 
         /// <summary>すべての設定とカテゴリの定義。依存関係による変更は含みません。</summary>
         public SettingDefinitions Definitions { get; private set; }
-
-        /// <summary>すべての入力用 Control。定義の順序で並びます。</summary>
-        public ReadOnlyCollection<SettingInput> Inputs { get; private set; }
-
-        /// <summary>
-        /// カテゴリを表す CheckBox。定義の順序で並び、Name と Text の初期値はカテゴリの名称です。
-        /// チェックを外すと、紐づく設定の Control と、下位のカテゴリの CheckBox、その設定の Control を非表示にします。
-        /// 下位のカテゴリのチェックは変えないため、チェックを戻すと元の表示に戻ります。
-        /// </summary>
-        public ReadOnlyCollection<CheckBox> CategoryCheckBoxes { get; private set; }
 
         /// <summary>保存できるかどうか。選択肢や範囲から外れた値などがあると保存できません。</summary>
         public bool CanSave
@@ -123,11 +109,81 @@ namespace ConfigCraft.Controls
             get { return _reflectionError != null || _evaluator.IsModified; }
         }
 
-        /// <summary>キーに対応する入力用 Control を返します。なければ null を返します。</summary>
+        /// <summary>
+        /// キーに対応する入力用 Control を返します。なければ作成します。定義されていないキーなら null を返します。
+        /// </summary>
         public SettingInput Find(string key)
         {
             SettingInput input;
-            return _byKey.TryGetValue(key, out input) ? input : null;
+            if (_byKey.TryGetValue(key, out input))
+            {
+                return input;
+            }
+            SettingDefinition definition = Definitions.Find(key);
+            if (definition == null)
+            {
+                return null;
+            }
+            input = SettingInput.Create(definition);
+            input.Definition = _evaluator.GetState(key).Definition;
+            input.Value = _evaluator.GetValue(key);
+            _inputs.Add(input);
+            _byKey.Add(key, input);
+            ShowAppearance(input, _evaluator.GetState(key), false);
+            input.ValueChanged += OnValueChanged;
+            return input;
+        }
+
+        /// <summary>
+        /// 入力用 Control を破棄します。値は残り、次に <see cref="Find"/> を呼び出すと作り直します。
+        /// 入力途中の内容は破棄するため、先に <see cref="CommitPendingInput"/> で確定してください。
+        /// </summary>
+        public void Release(SettingInput input)
+        {
+            if (!_inputs.Remove(input))
+            {
+                return;
+            }
+            _byKey.Remove(input.Key);
+            _incompleteInputs.Remove(input);
+            input.ValueChanged -= OnValueChanged;
+            HideError(input);
+            input.Control.Dispose();
+        }
+
+        /// <summary>カテゴリがチェックされているかどうかを返します。上位のカテゴリのチェックは含めません。</summary>
+        public bool IsCategoryChecked(string name)
+        {
+            bool isChecked;
+            return _requestedChecks.TryGetValue(name, out isChecked) ? isChecked : _evaluator.IsCategoryChecked(name);
+        }
+
+        /// <summary>
+        /// カテゴリのチェックを切り替えます。外すと、紐づく設定と、下位のカテゴリの設定を非表示にします。
+        /// 下位のカテゴリのチェックは変えないため、チェックを戻すと元の表示に戻ります。
+        /// </summary>
+        public void SetCategoryChecked(string name, bool isChecked)
+        {
+            if (IsCategoryChecked(name) != isChecked)
+            {
+                _requestedChecks[name] = isChecked;
+                Update(null);
+            }
+        }
+
+        /// <summary>
+        /// カテゴリに直接紐づく設定のうち、値に問題があるものの数を返します。未入力の必須の設定も含めます。
+        /// </summary>
+        /// <param name="name">カテゴリの名称。null ならカテゴリのない設定を数えます。</param>
+        public int GetErrorCount(string name)
+        {
+            return _evaluator.GetErrorCount(name);
+        }
+
+        /// <summary>保存を妨げる値がある設定のうち、定義の順で最初のもののキーを返します。なければ null を返します。</summary>
+        public string FindFirstBlockingKey()
+        {
+            return _evaluator.FindFirstBlockingKey();
         }
 
         /// <summary>設定の現在の状態を返します。表示や必須の印など、入力用 Control の周りの表示に使います。</summary>
@@ -137,11 +193,17 @@ namespace ConfigCraft.Controls
         }
 
         /// <summary>
-        /// カテゴリの CheckBox を表示するかどうかを返します。上位のカテゴリのチェックが外れていれば表示しません。
+        /// カテゴリを表示するかどうかを返します。上位のカテゴリのチェックが外れていれば表示しません。
         /// </summary>
         public bool IsCategoryVisible(string name)
         {
             return _evaluator.IsCategoryVisible(name);
+        }
+
+        /// <summary>設定の確定済みの値を返します。入力途中の数字は含めません。</summary>
+        public string GetValue(string key)
+        {
+            return _evaluator.GetValue(key);
         }
 
         /// <summary>設定の現在の問題点を返します。なければ null を返します。</summary>
@@ -153,7 +215,17 @@ namespace ConfigCraft.Controls
         /// <summary>入力途中で、まだ値に反映していない内容があれば確定し、依存関係を反映します。</summary>
         public void CommitPendingInputs()
         {
-            foreach (SettingInput input in Inputs)
+            foreach (SettingInput input in _inputs.ToArray())
+            {
+                CommitPendingInput(input);
+            }
+        }
+
+        /// <summary>1つの Control の、入力途中の内容を確定し、依存関係を反映します。</summary>
+        public void CommitPendingInput(SettingInput input)
+        {
+            // ほかの Control の確定を受け取った側が、破棄していることがある。
+            if (IsLive(input))
             {
                 // Value を読むと、入力途中の内容が確定する。
                 string committed = input.Value;
@@ -176,6 +248,12 @@ namespace ConfigCraft.Controls
         public void MarkAsSaved()
         {
             _evaluator.MarkAsSaved();
+        }
+
+        /// <summary>内容が多く、プレビューの作成に時間がかかるかどうか。</summary>
+        internal bool HasLargePreview
+        {
+            get { return Definitions.Items.Count + _evaluator.SourceLineCount >= LargePreviewCount; }
         }
 
         /// <summary><see cref="CreatePreviewText"/> が、表示できない理由ではなく保存する内容を返すかどうか。</summary>
@@ -212,10 +290,13 @@ namespace ConfigCraft.Controls
             return new SettingInputGroup(ruleSet, _evaluator.Redefine(ruleSet, keyChanges, categoryNameChanges));
         }
 
-        /// <summary>エラーの表示を破棄します。入力用 Control とカテゴリの CheckBox は、配置した画面が破棄します。</summary>
+        /// <summary>作成したすべての入力用 Control と、エラーの表示を破棄します。</summary>
         public void Dispose()
         {
-            _errorProvider.Dispose();
+            foreach (SettingInput input in _inputs.ToArray())
+            {
+                Release(input);
+            }
         }
 
         private void OnValueChanged(object sender, EventArgs e)
@@ -236,33 +317,20 @@ namespace ConfigCraft.Controls
             }
         }
 
-        private CheckBox CreateCategoryCheckBox(string name)
+        private bool IsLive(SettingInput input)
         {
-            return new CheckBox
-            {
-                AutoSize = true,
-                Checked = _evaluator.IsCategoryChecked(name),
-                Name = name,
-                Text = name,
-                // 名称の「&」をアクセスキーの指定にせず、そのまま表示する。
-                UseMnemonic = false
-            };
-        }
-
-        private void OnCategoryCheckedChanged(object sender, EventArgs e)
-        {
-            Update(null);
+            SettingInput live;
+            return _byKey.TryGetValue(input.Key, out live) && live == input;
         }
 
         private void AcceptCategoryChecks()
         {
-            foreach (CheckBox checkBox in CategoryCheckBoxes)
+            foreach (KeyValuePair<string, bool> request in _requestedChecks.ToArray())
             {
-                string name = _categoryNames[checkBox];
-                if (checkBox.Checked != _evaluator.IsCategoryChecked(name))
+                if (request.Value != _evaluator.IsCategoryChecked(request.Key))
                 {
                     _previewOutdated = true;
-                    Evaluate(() => _evaluator.SetCategoryChecked(name, checkBox.Checked));
+                    Evaluate(() => _evaluator.SetCategoryChecked(request.Key, request.Value));
                     _changedWhileReflecting = true;
                 }
             }
@@ -293,7 +361,7 @@ namespace ConfigCraft.Controls
 
                 // 自動設定した値を古い表示で上書きしないように、評価する前に変更をすべて集める。
                 // 最後の操作を優先するため、きっかけになった Control は最後に評価する。
-                List<KeyValuePair<string, string>> edits = Inputs
+                List<KeyValuePair<string, string>> edits = _inputs
                     .OrderBy(i => i == _trigger)
                     .Select(i => new KeyValuePair<string, string>(i.Key, i.Value))
                     .Where(e => e.Value != _evaluator.GetValue(e.Key))
@@ -308,6 +376,7 @@ namespace ConfigCraft.Controls
                     }
                     AcceptCategoryChecks();
                 }));
+                _requestedChecks.Clear();
                 Reflect();
             }
             finally
@@ -414,7 +483,7 @@ namespace ConfigCraft.Controls
                         "依存関係による自動設定と、ValueChanged の中での代入が、互いに値を変え続けています。"));
                     // 古い値が残った Control を次の評価で入力と見なさないように、最後に決まった値にそろえる。
                     // 再び値を変えられないように、ValueChanged は発生させない。
-                    foreach (SettingInput input in Inputs)
+                    foreach (SettingInput input in _inputs.ToArray())
                     {
                         Show(() => input.ReplaceValue(_evaluator.GetValue(input.Key)));
                     }
@@ -434,13 +503,9 @@ namespace ConfigCraft.Controls
 
         private void ShowStates()
         {
-            foreach (SettingInput input in Inputs)
+            foreach (SettingInput input in _inputs.ToArray())
             {
                 ShowState(input);
-            }
-            foreach (CheckBox checkBox in CategoryCheckBoxes)
-            {
-                Show(() => checkBox.Visible = _evaluator.IsCategoryVisible(_categoryNames[checkBox]));
             }
         }
 
@@ -466,9 +531,46 @@ namespace ConfigCraft.Controls
             {
                 _incompleteInputs.Remove(input);
             }
+            ShowAppearance(input, state, true);
+        }
+
+        /// <param name="input">入力用 Control。</param>
+        /// <param name="state">設定の状態。</param>
+        /// <param name="blinks">新しいエラーに気付けるように、アイコンを点滅させるかどうか。</param>
+        private void ShowAppearance(SettingInput input, SettingState state, bool blinks)
+        {
             Show(() => input.Control.Enabled = state.IsEnabled);
             Show(() => input.Control.Visible = state.IsVisible);
-            Show(() => _errorProvider.SetError(input.Control, state.Error ?? string.Empty));
+            Show(() => ShowError(input, state.Error, blinks));
+        }
+
+        private void ShowError(SettingInput input, string error, bool blinks)
+        {
+            if (error == null)
+            {
+                HideError(input);
+                return;
+            }
+            ErrorProvider errorProvider;
+            if (!_errorProviders.TryGetValue(input, out errorProvider))
+            {
+                errorProvider = new ErrorProvider();
+                _errorProviders.Add(input, errorProvider);
+            }
+            errorProvider.BlinkStyle = blinks ? ErrorBlinkStyle.BlinkIfDifferentError : ErrorBlinkStyle.NeverBlink;
+            errorProvider.SetError(input.Control, error);
+        }
+
+        private void HideError(SettingInput input)
+        {
+            ErrorProvider errorProvider;
+            if (_errorProviders.TryGetValue(input, out errorProvider))
+            {
+                _errorProviders.Remove(input);
+                // 表示したアイコンを、破棄する前に消す。
+                errorProvider.SetError(input.Control, string.Empty);
+                errorProvider.Dispose();
+            }
         }
 
         private void ShowValue(SettingInput input)

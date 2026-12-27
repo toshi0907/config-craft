@@ -13,24 +13,30 @@ namespace ConfigCraft.Dependencies
         /// <summary>
         /// 変わったキーを書き換え、削除された設定を対象か条件に使う依存関係を取り除きます。
         /// 書き換える所がなければ、<paramref name="json"/> をそのまま返します。
-        /// 内容の誤りは検査しないため、戻り値を <see cref="DependencyFile.Parse"/> で確かめてください。
+        /// 内容の誤りは検査しないため、<paramref name="root"/> を <see cref="DependencyFile.Read"/> で確かめてください。
         /// </summary>
         /// <param name="json">依存関係ファイルの内容。</param>
+        /// <param name="root"><paramref name="json"/> を解析した内容。戻り値と同じ内容に書き換えます。</param>
         /// <param name="before">変更前の定義。</param>
         /// <param name="after">変更後の定義。</param>
         /// <param name="keyChanges">キーの変更。</param>
         /// <param name="removed">取り除いた依存関係の説明を加える一覧。</param>
-        /// <exception cref="ArgumentException">JSON の形式が正しくありません。</exception>
         public static string Rewrite(
             string json,
+            object root,
             SettingDefinitions before,
             SettingDefinitions after,
             NameChanges keyChanges,
             ICollection<string> removed)
         {
-            var root = PropertyReader.ParseObject(json) as IDictionary<string, object>;
+            // 変える所がないことが多いため、依存関係を1つずつ調べる前に確かめる。
+            if (before.Items.All(d => keyChanges.GetCurrentName(d.Key) == d.Key && after.Find(d.Key) != null))
+            {
+                return json;
+            }
+            var properties = root as IDictionary<string, object>;
             object value;
-            object[] rules = root != null && root.TryGetValue("dependencies", out value) ? value as object[] : null;
+            object[] rules = properties != null && properties.TryGetValue("dependencies", out value) ? value as object[] : null;
             if (rules == null)
             {
                 return json;
@@ -70,8 +76,8 @@ namespace ConfigCraft.Dependencies
             {
                 return json;
             }
-            root["dependencies"] = remaining;
-            return JsonText.WriteFile(root);
+            properties["dependencies"] = remaining.ToArray();
+            return JsonText.WriteFile(properties);
         }
 
         private static IEnumerable<Reference> FindReferences(object item)

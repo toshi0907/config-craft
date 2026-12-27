@@ -63,29 +63,27 @@ namespace ConfigCraft.Definitions
             {
                 throw new ArgumentNullException("registered");
             }
-            var added = new Dictionary<object, UnregisteredSetting>();
+            List<UnregisteredSetting> settings = registered.ToList();
+            List<SettingDraft> drafts = settings.Select(s =>
+            {
+                var draft = new SettingDraft(s.Key);
+                s.ApplyTo(draft);
+                return draft;
+            }).ToList();
+            _draft.AddSettings(drafts);
             try
             {
-                foreach (UnregisteredSetting setting in registered)
-                {
-                    SettingDraft draft = _draft.AddSetting(null, null);
-                    added.Add(draft, setting);
-                    setting.ApplyTo(draft);
-                }
                 return _draft.CreateDefinitions();
             }
             catch (DefinitionDraftException ex)
             {
                 // 登録先の定義は読み込めているため、誤りがあるのは加えた設定だけ。
-                throw new DefinitionDraftException(added[ex.Item], ex.Message, ex);
+                throw new DefinitionDraftException(settings[drafts.IndexOf((SettingDraft)ex.Item)], ex.Message, ex);
             }
             finally
             {
                 // 選び直して、もう一度作成できるようにする。
-                foreach (SettingDraft draft in added.Keys)
-                {
-                    _draft.Remove(draft);
-                }
+                _draft.RemoveSettings(drafts);
             }
         }
     }

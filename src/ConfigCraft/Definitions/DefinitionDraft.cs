@@ -91,6 +91,19 @@ namespace ConfigCraft.Definitions
             return setting;
         }
 
+        /// <summary>設定をまとめて末尾に追加します。キーがほかの設定と重ならないかどうかは、定義を作成する時に確かめます。</summary>
+        internal void AddSettings(IEnumerable<SettingDraft> settings)
+        {
+            _settings.AddRange(settings);
+        }
+
+        /// <summary>設定をまとめて削除します。</summary>
+        internal void RemoveSettings(ICollection<SettingDraft> settings)
+        {
+            var removed = new HashSet<SettingDraft>(settings);
+            _settings.RemoveAll(removed.Contains);
+        }
+
         /// <summary>カテゴリを削除し、下位のカテゴリと属する設定を、削除したカテゴリの上位カテゴリへ移します。</summary>
         public void Remove(CategoryDraft category)
         {
@@ -132,7 +145,20 @@ namespace ConfigCraft.Definitions
         /// <summary>上位カテゴリに指定できるカテゴリを返します。循環しないように、自身とすべての下位を除きます。</summary>
         public IEnumerable<CategoryDraft> GetPossibleParents(CategoryDraft category)
         {
-            return _categories.Where(c => !GetSelfAndAncestors(c).Contains(category));
+            ILookup<CategoryDraft, CategoryDraft> children = _categories.ToLookup(c => c.Parent);
+            var excluded = new HashSet<CategoryDraft>();
+            var remaining = new Stack<CategoryDraft>();
+            remaining.Push(category);
+            while (remaining.Count > 0)
+            {
+                CategoryDraft current = remaining.Pop();
+                excluded.Add(current);
+                foreach (CategoryDraft child in children[current])
+                {
+                    remaining.Push(child);
+                }
+            }
+            return _categories.Where(c => !excluded.Contains(c));
         }
 
         /// <summary>カテゴリ自身と、そのすべての上位カテゴリを、下位から順に返します。</summary>
@@ -164,15 +190,16 @@ namespace ConfigCraft.Definitions
 
             var items = new List<SettingDefinition>();
             var keys = new SettingDefinitions.UsedKeys();
-            foreach (SettingDraft setting in _settings)
+            // 前から順に最初の誤りを知らせるため、作成できない設定があっても、すべて作成してから調べる。
+            List<KeyValuePair<SettingDefinition, ArgumentException>> results =
+                LargeList.Convert(_settings, (setting, index) => TryCreateDefinition(setting));
+            for (int i = 0; i < results.Count; i++)
             {
-                SettingDefinition item;
-                try
+                SettingDraft setting = _settings[i];
+                SettingDefinition item = results[i].Key;
+                if (item == null)
                 {
-                    item = setting.CreateDefinition();
-                }
-                catch (ArgumentException ex)
-                {
+                    ArgumentException ex = results[i].Value;
                     throw new DefinitionDraftException(
                         setting, string.Format("設定「{0}」: {1}", setting.Key.Trim(), ex.Message), ex);
                 }
@@ -184,13 +211,27 @@ namespace ConfigCraft.Definitions
                 items.Add(item);
             }
 
+            ILookup<CategoryDraft, string> keysByCategory = _settings.ToLookup(s => s.Category, s => s.CurrentKey);
             return new SettingDefinitions(
                 items,
                 _categories.Select(c => new CategoryDefinition(
                     c.Name,
-                    _settings.Where(s => s.Category == c).Select(s => s.CurrentKey),
+                    keysByCategory[c],
                     c.IsCheckedInitially,
                     c.Parent == null ? null : c.Parent.Name)));
+        }
+
+        /// <returns>作成した定義。作成できなければ、代わりにその理由の例外。</returns>
+        private static KeyValuePair<SettingDefinition, ArgumentException> TryCreateDefinition(SettingDraft setting)
+        {
+            try
+            {
+                return new KeyValuePair<SettingDefinition, ArgumentException>(setting.CreateDefinition(), null);
+            }
+            catch (ArgumentException ex)
+            {
+                return new KeyValuePair<SettingDefinition, ArgumentException>(null, ex);
+            }
         }
 
         private static bool Move<T>(List<T> items, T item, Func<T, bool> isSibling, bool forward)

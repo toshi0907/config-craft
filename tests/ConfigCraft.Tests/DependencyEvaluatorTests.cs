@@ -10,6 +10,56 @@ namespace ConfigCraft.Tests
     [TestClass]
     public class DependencyEvaluatorTests
     {
+        [TestMethod]
+        public void 無効にする依存関係が長く連なっていても評価できる()
+        {
+            // k0 が 1 なら k1 は無効、k1 が無効（空）なら k2 は有効、というように、後の設定まで交互に変わる。
+            FlagDefinition[] flags = Enumerable.Range(0, 20001)
+                .Select(i => new FlagDefinition("k" + i, null, null, "1")).ToArray();
+            var rules = Enumerable.Range(1, 20000).Select(i => new DependencyRule(
+                flags[i], new ComparisonCondition(flags[i - 1], ComparisonOperator.Equal, "1"), true));
+            var evaluator = new DependencyEvaluator(
+                new DependencyRuleSet(new SettingDefinitions(flags), rules), new ConfigDocument());
+            Assert.IsFalse(evaluator.GetState("k1").IsEnabled);
+            Assert.IsTrue(evaluator.GetState("k20000").IsEnabled);
+
+            evaluator.SetValue("k0", "0");
+            Assert.IsTrue(evaluator.GetState("k1").IsEnabled);
+            Assert.IsFalse(evaluator.GetState("k20000").IsEnabled);
+            Assert.IsTrue(evaluator.IsModified);
+
+            evaluator.SetValue("k0", "1");
+            Assert.IsTrue(evaluator.GetState("k20000").IsEnabled);
+            Assert.IsFalse(evaluator.IsModified);
+        }
+
+        [TestMethod]
+        public void 値に問題がある設定をカテゴリごとに数える()
+        {
+            var definitions = new SettingDefinitions(
+                new SettingDefinition[]
+                {
+                    new NumberDefinition("a", 0, 9), new TextDefinition("b", isRequired: true), new NumberDefinition("c", 0, 9)
+                },
+                new[] { new CategoryDefinition("分類", new[] { "a", "b" }) });
+            var evaluator = new DependencyEvaluator(
+                new DependencyRuleSet(definitions, new DependencyRule[0]), new ConfigDocument());
+            Assert.AreEqual(1, evaluator.GetErrorCount("分類"));
+            Assert.AreEqual(0, evaluator.GetErrorCount(null));
+            Assert.IsNull(evaluator.FindFirstBlockingKey());
+
+            evaluator.SetValue("c", "10");
+            evaluator.SetValue("a", "10");
+            Assert.AreEqual(2, evaluator.GetErrorCount("分類"));
+            Assert.AreEqual(1, evaluator.GetErrorCount(null));
+            Assert.AreEqual("a", evaluator.FindFirstBlockingKey());
+
+            // 非表示の設定は検査しない。
+            evaluator.SetCategoryChecked("分類", false);
+            Assert.AreEqual(0, evaluator.GetErrorCount("分類"));
+            Assert.AreEqual("c", evaluator.FindFirstBlockingKey());
+        }
+
         private static readonly SettingDefinitions Definitions = new SettingDefinitions(new SettingDefinition[]
         {
             new TextDefinition("a"), new TextDefinition("b"), new TextDefinition("c"),

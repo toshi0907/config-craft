@@ -214,7 +214,7 @@ namespace ConfigCraft.Tests
         {
             CreateUnsettled();
 
-            using (var preview = new PreviewTextBox { Source = _group })
+            using (var preview = new PreviewPanel { Source = _group })
             {
                 try
                 {
@@ -235,8 +235,8 @@ namespace ConfigCraft.Tests
         {
             CreateUnsettled();
 
-            using (var preview = new PreviewTextBox { Source = _group })
-            using (var otherPreview = new PreviewTextBox { Source = _group })
+            using (var preview = new PreviewPanel { Source = _group })
+            using (var otherPreview = new PreviewPanel { Source = _group })
             {
                 bool notified = false;
                 preview.TextChanged += (sender, e) =>
@@ -263,7 +263,7 @@ namespace ConfigCraft.Tests
         {
             CreateUnsettled();
 
-            using (var preview = new PreviewTextBox { Source = _group })
+            using (var preview = new PreviewPanel { Source = _group })
             {
                 bool edited = false;
                 preview.TextChanged += (sender, e) =>
@@ -305,8 +305,8 @@ namespace ConfigCraft.Tests
                 }
             };
 
-            using (var throwingPreview = new PreviewTextBox { Source = _group })
-            using (var preview = new PreviewTextBox { Source = _group })
+            using (var throwingPreview = new PreviewPanel { Source = _group })
+            using (var preview = new PreviewPanel { Source = _group })
             {
                 throwingPreview.TextChanged += (sender, e) => { throw new NotSupportedException(); };
                 string before = preview.Text;
@@ -330,8 +330,8 @@ namespace ConfigCraft.Tests
         {
             CreateUnsettled();
 
-            using (var throwingPreview = new PreviewTextBox { Source = _group })
-            using (var preview = new PreviewTextBox { Source = _group })
+            using (var throwingPreview = new PreviewPanel { Source = _group })
+            using (var preview = new PreviewPanel { Source = _group })
             {
                 throwingPreview.TextChanged += (sender, e) => { throw new NotSupportedException(); };
                 try
@@ -464,29 +464,28 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
-        public void 条件の評価で例外が出ても残りのControlに反映する()
+        public void 反映の途中で例外が出ても残りのControlに反映する()
         {
-            FailingCondition failing = CreateWithFailingCondition();
-            _group.Find("host").Control.EnabledChanged += (sender, e) =>
-            {
-                failing.FailsNext = true;
-                throw new NotSupportedException();
-            };
+            CreateWithFailingCondition();
+            // mode は host より後に反映する。
+            _group.Find("host").Control.EnabledChanged += (sender, e) => { throw new NotSupportedException(); };
+            Assert.IsTrue(_group.Find("mode").Control.Enabled);
 
             AssertCheckTlsFails();
 
-            Assert.IsFalse(failing.FailsNext);
             Assert.IsFalse(_group.Find("mode").Control.Enabled);
         }
 
         [TestMethod]
-        public void 状態の取得で例外が出ても自動設定した値を失わない()
+        public void 反映の途中で条件が評価できなくなっても自動設定した値を失わない()
         {
             FailingCondition failing = CreateWithFailingCondition();
             _group.Find("host").Control.EnabledChanged += (sender, e) => failing.FailsNext = true;
 
-            AssertThrowsArgumentException(() => CheckTls(true));
+            // 条件は反映する前にすべて評価しているため、反映は影響を受けない。
+            CheckTls(true);
 
+            Assert.IsTrue(failing.FailsNext);
             Assert.AreEqual("4", _group.CreateDocument().Entries.Single(e => e.Key == "size").Value);
         }
 
@@ -505,7 +504,7 @@ namespace ConfigCraft.Tests
                 failing.FailsNext = true;
                 try
                 {
-                    _group.CategoryCheckBoxes.Single().CheckState = CheckState.Unchecked;
+                    _group.SetCategoryChecked("分類", false);
                 }
                 catch (ArgumentException)
                 {
@@ -644,7 +643,7 @@ namespace ConfigCraft.Tests
                 }
             };
 
-            using (var preview = new PreviewTextBox { Source = _group })
+            using (var preview = new PreviewPanel { Source = _group })
             {
                 try
                 {
