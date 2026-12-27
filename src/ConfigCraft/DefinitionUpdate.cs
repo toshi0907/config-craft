@@ -18,18 +18,23 @@ namespace ConfigCraft
         private readonly string _folder;
         private readonly string _settingsJson;
 
+        // 準備した時の依存関係ファイルの内容。ファイルがなければ null。
+        private readonly string _originalDependenciesJson;
+
         // 書き換えなければ null。
         private readonly string _dependenciesJson;
 
         internal DefinitionUpdate(
             string folder,
             string settingsJson,
+            string originalDependenciesJson,
             string dependenciesJson,
             DependencyRuleSet ruleSet,
             IEnumerable<string> removedDependencies)
         {
             _folder = folder;
             _settingsJson = settingsJson;
+            _originalDependenciesJson = originalDependenciesJson;
             _dependenciesJson = dependenciesJson;
             RuleSet = ruleSet;
             RemovedDependencies = removedDependencies.ToList().AsReadOnly();
@@ -42,12 +47,25 @@ namespace ConfigCraft
         public ReadOnlyCollection<string> RemovedDependencies { get; private set; }
 
         /// <summary>設定定義ファイルを保存し、変更があれば依存関係ファイルも保存します。</summary>
+        /// <remarks>
+        /// 保存できた後は、もう一度呼び出さないでください。続けて保存する時は、<see cref="DefinitionFiles.PrepareUpdate"/> からやり直します。
+        /// </remarks>
         /// <exception cref="DefinitionFileException">
-        /// 保存できません。どちらのファイルも元の内容のままです。
+        /// 保存できないか、準備した後に依存関係ファイルがほかで変えられました。どちらのファイルも元の内容のままです。
         /// 依存関係ファイルを保存できず、設定定義ファイルも元に戻せなかった場合は、両方の理由を Message に含みます。
         /// </exception>
         public void Save()
         {
+            // 準備した後の確認に時間がかかることもある。その間に保存された依存関係を失わず、新しい定義に合わないまま残さない。
+            if (DefinitionFiles.ReadDependenciesText(_folder) != _originalDependenciesJson)
+            {
+                throw DefinitionFileException.CreateForSaving(
+                    DefinitionFiles.SettingsFileName,
+                    string.Format(
+                        "保存する準備をした後に「{0}」がほかで変えられたためです。もう一度保存してください。",
+                        DefinitionFiles.DependenciesFileName),
+                    null);
+            }
             string settingsPath = Path.Combine(_folder, DefinitionFiles.SettingsFileName);
             byte[] original = null;
             Write(DefinitionFiles.SettingsFileName, () =>
@@ -92,7 +110,8 @@ namespace ConfigCraft
             }
         }
 
-        private static void Write(string fileName, Action write)
+        /// <summary>ファイルに書き込む処理を行い、失敗を <see cref="DefinitionFileException"/> で通知します。</summary>
+        internal static void Write(string fileName, Action write)
         {
             try
             {

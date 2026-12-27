@@ -47,6 +47,7 @@
     <Compile Include="DefinitionDraftTests.cs" />
     <Compile Include="DefinitionFilesTests.cs" />
     <Compile Include="DefinitionUpdateTests.cs" />
+    <Compile Include="DependencyDraftTests.cs" />
     <Compile Include="DependencyEvaluatorTests.cs" />
     <Compile Include="DependencyFileTests.cs" />
     <Compile Include="FixedSettingTests.cs" />

@@ -104,23 +104,16 @@ namespace ConfigCraft
                 throw DefinitionFileException.CreateForSaving(SettingsFileName, ex.Message, ex);
             }
 
-            string originalJson;
-            try
+            string originalJson = ReadDependenciesText(folder);
+            if (originalJson == null)
             {
-                originalJson = Read(folder, DependenciesFileName, Utf8File.ReadAllText);
-            }
-            catch (DefinitionFileException ex)
-            {
-                if (ex.InnerException is FileNotFoundException)
-                {
-                    return new DefinitionUpdate(
-                        folder,
-                        settingsJson,
-                        null,
-                        new DependencyRuleSet(definitions, Enumerable.Empty<DependencyRule>()),
-                        Enumerable.Empty<string>());
-                }
-                throw;
+                return new DefinitionUpdate(
+                    folder,
+                    settingsJson,
+                    null,
+                    null,
+                    new DependencyRuleSet(definitions, Enumerable.Empty<DependencyRule>()),
+                    Enumerable.Empty<string>());
             }
 
             var removed = new List<string>();
@@ -130,6 +123,7 @@ namespace ConfigCraft
                 return new DefinitionUpdate(
                     folder,
                     settingsJson,
+                    originalJson,
                     json == originalJson ? null : json,
                     DependencyFile.Parse(json, definitions),
                     removed);
@@ -141,6 +135,106 @@ namespace ConfigCraft
             catch (ArgumentException ex)
             {
                 throw CreateMismatchException(ex);
+            }
+        }
+
+        /// <summary>依存関係ファイルを、編集するために読み込みます。ファイルがない場合は、依存関係なしとして扱います。</summary>
+        /// <param name="folder">依存関係ファイルを置いたフォルダー。</param>
+        /// <param name="definitions">同じフォルダーから読み込んだ定義。</param>
+        /// <exception cref="DefinitionFileException">ファイルを読み込めないか、内容に誤りがあります。</exception>
+        public static DependencyDraft LoadDependencyDraft(string folder, SettingDefinitions definitions)
+        {
+            if (folder == null)
+            {
+                throw new ArgumentNullException("folder");
+            }
+            if (definitions == null)
+            {
+                throw new ArgumentNullException("definitions");
+            }
+            try
+            {
+                return Read(
+                    folder,
+                    DependenciesFileName,
+                    path => DependencyDraft.Parse(Utf8File.ReadAllText(path), definitions));
+            }
+            catch (DefinitionFileException ex)
+            {
+                if (ex.InnerException is FileNotFoundException)
+                {
+                    return new DependencyDraft(definitions);
+                }
+                throw;
+            }
+        }
+
+        /// <summary>編集した依存関係を、依存関係ファイルに保存します。設定定義ファイルは変えません。</summary>
+        /// <returns>保存した依存関係。</returns>
+        /// <exception cref="DefinitionDraftException">内容に誤りがあります。ファイルは変わりません。</exception>
+        /// <exception cref="DefinitionFileException">
+        /// 保存できないか、編集している間に、どちらかの定義ファイルがほかで変えられました。ファイルは元の内容のままです。
+        /// </exception>
+        public static DependencyRuleSet SaveDependencies(string folder, DependencyDraft draft)
+        {
+            if (folder == null)
+            {
+                throw new ArgumentNullException("folder");
+            }
+            if (draft == null)
+            {
+                throw new ArgumentNullException("draft");
+            }
+            string json = draft.ToJson();
+            DependencyRuleSet ruleSet;
+            try
+            {
+                // 大きすぎるなど、ファイルとして読み込めなくなる誤りも、保存する前に見つける。
+                ruleSet = DependencyFile.Parse(json, draft.Definitions);
+            }
+            catch (DependencyException ex)
+            {
+                throw DefinitionFileException.CreateForSaving(DependenciesFileName, ex.Message, ex);
+            }
+            ThrowIfChangedElsewhere(folder, draft);
+            DefinitionUpdate.Write(
+                DependenciesFileName, () => Utf8File.WriteAllText(Path.Combine(folder, DependenciesFileName), json));
+            draft.SourceJson = json;
+            return ruleSet;
+        }
+
+        /// <summary>
+        /// ほかで保存された依存関係を失ったり、今の設定の定義に合わない依存関係を保存して起動できなくなったりすることを防ぎます。
+        /// </summary>
+        private static void ThrowIfChangedElsewhere(string folder, DependencyDraft draft)
+        {
+            string changed =
+                LoadSettings(folder).ToJson() != draft.Definitions.ToJson() ? SettingsFileName
+                : ReadDependenciesText(folder) != draft.SourceJson ? DependenciesFileName
+                : null;
+            if (changed != null)
+            {
+                throw DefinitionFileException.CreateForSaving(
+                    DependenciesFileName,
+                    string.Format("編集している間に「{0}」がほかで変えられたためです。編集する画面を開き直してください。", changed),
+                    null);
+            }
+        }
+
+        /// <summary>依存関係ファイルの内容を返します。ファイルがなければ null を返します。</summary>
+        internal static string ReadDependenciesText(string folder)
+        {
+            try
+            {
+                return Read(folder, DependenciesFileName, Utf8File.ReadAllText);
+            }
+            catch (DefinitionFileException ex)
+            {
+                if (ex.InnerException is FileNotFoundException)
+                {
+                    return null;
+                }
+                throw;
             }
         }
 

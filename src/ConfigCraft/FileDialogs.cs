@@ -60,6 +60,11 @@ namespace ConfigCraft
             editor.ShowDialog(owner);
         }
 
+        public void ShowDependencyEditor(IWin32Window owner, DependencyEditorForm editor)
+        {
+            editor.ShowDialog(owner);
+        }
+
         public void ShowRegistration(IWin32Window owner, RegistrationForm form)
         {
             form.ShowDialog(owner);

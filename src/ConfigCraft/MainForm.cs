@@ -144,6 +144,40 @@ namespace ConfigCraft
         }
 
         /// <summary>
+        /// 依存関係ファイルを編集する画面を表示し、保存されたら、編集中の値を残したまま入力欄に反映します。
+        /// </summary>
+        public void EditDependencies()
+        {
+            SettingDefinitions definitions = LoadDefinitions();
+            if (definitions == null)
+            {
+                return;
+            }
+            if (!ConfirmLosingRemovedSettings(definitions))
+            {
+                return;
+            }
+            DependencyDraft draft;
+            try
+            {
+                draft = DefinitionFiles.LoadDependencyDraft(_definitionFolder, definitions);
+            }
+            catch (DefinitionFileException ex)
+            {
+                _dialogs.ShowError(this, ex.Message);
+                return;
+            }
+            using (var editor = new DependencyEditorForm(_definitionFolder, draft, _dialogs))
+            {
+                _dialogs.ShowDependencyEditor(this, editor);
+                if (editor.SavedRuleSet != null)
+                {
+                    Redefine(editor.SavedRuleSet, NameChanges.None, NameChanges.None);
+                }
+            }
+        }
+
+        /// <summary>
         /// 未保存の変更があれば、閉じる前に保存するかどうかを尋ねます。Windows の終了で閉じる場合も同じです。
         /// </summary>
         protected override void OnFormClosing(FormClosingEventArgs e)
@@ -206,6 +240,33 @@ namespace ConfigCraft
                 _dialogs.ShowError(this, ex.Message);
                 return null;
             }
+        }
+
+        /// <summary>
+        /// 編集中の設定が、ほかで設定定義ファイルから取り除かれたか、キーが変えられていれば、続けてよいかを尋ねます。
+        /// 変更後のキーが分からず、保存していない入力を引き継げないためです。
+        /// </summary>
+        /// <returns>続けてよければ true。</returns>
+        private bool ConfirmLosingRemovedSettings(SettingDefinitions definitions)
+        {
+            _inputGroup.CommitPendingInputs();
+            List<string> removed = _ruleSet.Definitions.Items
+                .Where(d => definitions.Find(d.Key) == null).Select(GetDisplayName).ToList();
+            if (removed.Count == 0 || !_inputGroup.IsModified)
+            {
+                return true;
+            }
+            string message = string.Format(
+                "起動した後に、次の設定が「{0}」からなくなりました。続けて依存関係を保存すると、"
+                    + "これらの設定に入力した、保存していない値を失うことがあります。続けますか？{1}{1}{2}",
+                DefinitionFiles.SettingsFileName,
+                Environment.NewLine,
+                string.Join(Environment.NewLine, removed.Take(MaxShownErrors)));
+            if (removed.Count > MaxShownErrors)
+            {
+                message += Environment.NewLine + string.Format("ほか {0} 件", removed.Count - MaxShownErrors);
+            }
+            return _dialogs.Confirm(this, message);
         }
 
         /// <summary>保存した新しい定義を、編集中の値を残したまま入力欄に反映します。</summary>
@@ -291,7 +352,7 @@ namespace ConfigCraft
         }
 
         // 入力欄には表示名、プレビューにはキーを表示しているため、どちらからも探せるようにする。
-        private static string GetDisplayName(SettingDefinition definition)
+        internal static string GetDisplayName(SettingDefinition definition)
         {
             return definition.Label == definition.Key
                 ? definition.Key
@@ -342,6 +403,11 @@ namespace ConfigCraft
         private void OnEditDefinitionsMenuItemClick(object sender, EventArgs e)
         {
             EditDefinitions();
+        }
+
+        private void OnEditDependenciesMenuItemClick(object sender, EventArgs e)
+        {
+            EditDependencies();
         }
 
         /// <summary>

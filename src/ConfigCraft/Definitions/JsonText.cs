@@ -27,6 +27,18 @@ namespace ConfigCraft.Definitions
             return "{\r\n" + string.Join(",\r\n", properties) + "\r\n}\r\n";
         }
 
+        /// <summary>
+        /// 数値で書いても変わらない値なら数値に、「007」や「+1」のように変わってしまう値なら文字列のままにします。
+        /// </summary>
+        public static object ToNumberIfSame(string value)
+        {
+            decimal number;
+            return NumberDefinition.TryParse(value, out number)
+                && number.ToString(CultureInfo.InvariantCulture) == value
+                ? (object)number
+                : value;
+        }
+
         private static string Write(object value)
         {
             var text = value as string;

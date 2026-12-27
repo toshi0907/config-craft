@@ -136,21 +136,53 @@ namespace ConfigCraft.Tests
         public void 依存関係ファイルを保存できなければ設定定義ファイルも元に戻す()
         {
             DefinitionUpdate update = Prepare(d => d.Settings[0].Key = "x");
-            // 同じ名前のフォルダーがあると、ファイルを保存できない。
-            File.Delete(Path.Combine(_folder, "dependencies.json"));
-            Directory.CreateDirectory(Path.Combine(_folder, "dependencies.json"));
-            try
+            // 読み込みだけを許して開いている間は、置き換えられない。
+            using (new FileStream(
+                Path.Combine(_folder, "dependencies.json"), FileMode.Open, FileAccess.Read, FileShare.Read))
             {
-                update.Save();
-                Assert.Fail("例外が発生しませんでした。");
-            }
-            catch (DefinitionFileException ex)
-            {
-                Assert.AreEqual("dependencies.json", ex.FileName);
+                try
+                {
+                    update.Save();
+                    Assert.Fail("例外が発生しませんでした。");
+                }
+                catch (DefinitionFileException ex)
+                {
+                    Assert.AreEqual("dependencies.json", ex.FileName);
+                }
             }
             Assert.AreEqual(_before.ToJson(), Read("settings.json"));
+            Assert.AreEqual(Dependencies, Read("dependencies.json"));
             // 書きかけのファイルを残さない。
-            Assert.AreEqual(1, Directory.GetFiles(_folder).Length);
+            Assert.AreEqual(0, Directory.GetFiles(_folder, "ConfigCraft-*").Length);
+        }
+
+        [TestMethod]
+        public void 準備した後に変えられた依存関係ファイルを上書きしない()
+        {
+            const string Changed = @"{ ""dependencies"": [] }";
+            // 依存関係ファイルを書き換える変更と、書き換えない変更。
+            foreach (string key in new[] { "x", "a" })
+            {
+                Write("dependencies.json", Dependencies);
+                DefinitionUpdate update = Prepare(d =>
+                {
+                    d.Settings[0].Key = key;
+                    d.AddSetting(null, null);
+                });
+                Write("dependencies.json", Changed);
+                try
+                {
+                    update.Save();
+                    Assert.Fail("例外が発生しませんでした。");
+                }
+                catch (DefinitionFileException ex)
+                {
+                    StringAssert.StartsWith(ex.Message, "「settings.json」を保存できません。");
+                    StringAssert.Contains(ex.Message, "「dependencies.json」がほかで変えられた");
+                }
+                Assert.AreEqual(Changed, Read("dependencies.json"));
+                Assert.AreEqual(_before.ToJson(), Read("settings.json"));
+            }
         }
 
         private DefinitionUpdate Prepare(Action<DefinitionDraft> edit)

@@ -74,14 +74,24 @@
     <Compile Include="Definitions\SettingDraft.cs" />
     <Compile Include="Definitions\UnregisteredSetting.cs" />
     <Compile Include="Definitions\UnregisteredSettings.cs" />
+    <Compile Include="Dependencies\ConditionDraft.cs" />
     <Compile Include="Dependencies\DependencyCondition.cs" />
+    <Compile Include="Dependencies\DependencyDraft.cs" />
     <Compile Include="Dependencies\DependencyEvaluator.cs" />
     <Compile Include="Dependencies\DependencyException.cs" />
     <Compile Include="Dependencies\DependencyFile.cs" />
     <Compile Include="Dependencies\DependencyFileRewriter.cs" />
     <Compile Include="Dependencies\DependencyRule.cs" />
+    <Compile Include="Dependencies\DependencyRuleDraft.cs" />
+    <Compile Include="Dependencies\DependencyRuleException.cs" />
     <Compile Include="Dependencies\DependencyRuleSet.cs" />
     <Compile Include="Dependencies\SettingState.cs" />
+    <Compile Include="DependencyEditorForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="DependencyEditorForm.Designer.cs">
+      <DependentUpon>DependencyEditorForm.cs</DependentUpon>
+    </Compile>
     <Compile Include="FileDialogs.cs" />
     <Compile Include="IFileDialogs.cs" />
     <Compile Include="MainForm.cs">
@@ -110,6 +120,7 @@
     <Compile Include="SettingsEditorForm.Designer.cs">
       <DependentUpon>SettingsEditorForm.cs</DependentUpon>
     </Compile>
+    <Compile Include="SettingChoice.cs" />
     <Compile Include="UnexpectedErrors.cs" />
   </ItemGroup>
   <ItemGroup>

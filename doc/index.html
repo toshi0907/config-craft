@@ -24,7 +24,7 @@
     <li><a href="#linked">連動して変わる設定</a></li>
     <li><a href="#register">定義にない設定を登録する</a></li>
     <li><a href="#editor">設定項目を編集する</a></li>
-    <li><a href="#dependencies">連動の規則を書く</a></li>
+    <li><a href="#dependencies">連動の規則を編集する</a></li>
     <li><a href="#trouble">困った時は</a></li>
     <li><a href="#security">機密情報の扱い</a></li>
   </ol>
@@ -68,7 +68,7 @@
 </figure>
 <ol class="legend">
   <li><strong>タイトル</strong>：開いているファイルの名前です。まだファイルがなければ「無題」、未保存の変更があれば名前に「*」が付きます。</li>
-  <li><strong>メニュー</strong>：「ファイル」でファイルを開いたり保存したりし、「ツール」で設定項目を編集します。</li>
+  <li><strong>メニュー</strong>：「ファイル」でファイルを開いたり保存したりし、「ツール」で設定項目と連動の規則を編集します。</li>
   <li><strong>カテゴリ</strong>：チェックで、まとまった設定の表示を切り替えます。</li>
   <li><strong>入力欄</strong>：設定の値を入力します。</li>
   <li><strong>必須とエラーの印</strong>：赤い「*」は必須の設定です。入力欄の右の赤いアイコンは、未入力などの問題を示します。</li>
@@ -285,8 +285,34 @@
 </section>
 
 <section id="dependencies">
-<h2>9. 連動の規則を書く</h2>
-<p>設定どうしの連動は、<code>ConfigCraft.exe</code> と同じフォルダーの <code>dependencies.json</code> に書きます。アプリの画面では編集できないため、メモ帳などで編集し、UTF-8 で保存して、アプリを起動し直します。</p>
+<h2>9. 連動の規則を編集する</h2>
+<p>設定どうしの連動は、メニュー「ツール」の「dependencies.json の編集」で変えられます。左の一覧には、連動の規則（依存関係）と、その下に条件が並びます。項目を選ぶと、右に内容が表示されます。</p>
+<figure>
+  <img src="images/dependency-rule.png" alt="「ログの詳しさ」の選択肢を変える規則を選び、右に内容が表示された編集の画面">
+  <figcaption>規則では、変える設定（対象）と変え方を決める</figcaption>
+</figure>
+<figure>
+  <img src="images/dependency-condition.png" alt="条件「プロキシを使う ＝ 0」を選んだ画面">
+  <figcaption>条件では、どの設定の値と比べるかを決める</figcaption>
+</figure>
+
+<h3>規則を追加する</h3>
+<ol class="steps">
+  <li>「依存関係を追加」を押し、「対象」で変えたい設定を選びます。</li>
+  <li>「無効にする」「必須にする」などから、変え方を選びます。いくつでも同時に選べます。</li>
+  <li>一覧で、規則の下の条件を選び、「設定」「比べ方」「値」を決めます。</li>
+  <li>「保存」を押します。入力した値を残したまま、メインの画面に反映されます。</li>
+</ol>
+<ul>
+  <li>条件を増やすには、「条件を追加」を押します。すべて満たした時に変えるか、どれかを満たした時に変えるかは、規則の「いつ変えるか」で選びます。</li>
+  <li>「すべて」と「どれか」を組み合わせるには、条件の「種類」を「中の条件をすべて満たす」か「中の条件のいずれかを満たす」にして、その中に条件を追加します。</li>
+  <li>同じ設定の同じ変わり方が重なった時は、上にある規則が優先されます。「上へ」「下へ」で並べ替えられます。</li>
+  <li>「値を1度だけ設定する」は、条件を満たした時に値を入れます。その後は変更できます。保存した直後や、ファイルを開いた時には入れません。</li>
+</ul>
+<p class="note">変更は <code>dependencies.json</code> に保存されるため、同じフォルダーの <code>ConfigCraft.exe</code> を使うほかの人にも影響します。</p>
+
+<h3>ファイルに直接書く</h3>
+<p>規則は、<code>ConfigCraft.exe</code> と同じフォルダーの <code>dependencies.json</code> に書かれています。メモ帳などで編集することもできます。UTF-8 で保存して、アプリを起動し直してください。</p>
 <p>次は、このガイドの例で使っている規則です。<code>when</code> の条件を満たす間、<code>target</code> の設定が変わります。</p>
 <pre><code>{
   "dependencies": [
