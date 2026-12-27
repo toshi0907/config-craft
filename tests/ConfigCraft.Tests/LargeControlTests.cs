@@ -85,6 +85,29 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 右へスクロールした後で文字が短くなっても見える()
+        {
+            using (var tree = new LargeTreeView { Size = new Size(200, 200) })
+            {
+                string text = new string('a', 200);
+                tree.TextSelector = n => text;
+                tree.Add("item");
+                tree.CreateControl();
+                tree.RefreshTexts();
+                HScrollBar scrollBar = tree.Controls.OfType<HScrollBar>().Single();
+                Assert.IsTrue(scrollBar.Visible);
+                scrollBar.Value = scrollBar.Maximum - scrollBar.LargeChange + 1;
+                Assert.IsTrue(scrollBar.Value > 200);
+
+                text = "a";
+                tree.RefreshTexts();
+                Assert.IsFalse(scrollBar.Visible);
+                Rectangle glyph = (Rectangle)Invoke(tree, "GetGlyphBounds", tree.Nodes[0]);
+                Assert.AreEqual(0, glyph.Left);
+            }
+        }
+
+        [TestMethod]
         public void 選択肢が多い時は操作するまで選んだものだけを加える()
         {
             using (var comboBox = new LargeComboBox { DropDownStyle = ComboBoxStyle.DropDownList })

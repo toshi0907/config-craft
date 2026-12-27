@@ -200,8 +200,8 @@ namespace ConfigCraft
             string json = draft.ToJson(out ruleSet);
             try
             {
-                // ファイルとして読み込めなくなることも、保存する前に見つける。
-                PropertyReader.ThrowIfTooLong(json);
+                // 大きすぎる、条件の入れ子が深すぎるなど、ファイルとして読み込めなくなる誤りも、保存する前に見つける。
+                PropertyReader.ParseObject(json);
             }
             catch (ArgumentException ex)
             {

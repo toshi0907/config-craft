@@ -440,7 +440,9 @@ namespace ConfigCraft.Controls
         {
             int height = GetHeight(row);
             int left = Spacing + row.Level * Indent;
-            int inputTop = top + (height - row.Input.Height) / 2;
+            // 表示名が画面に収まらないほど高い行では、入力欄が隠れないように、中央ではなく上にそろえる。
+            bool isOversized = height > _content.Height - Spacing * 2;
+            int inputTop = isOversized ? top : top + (height - row.Input.Height) / 2;
             row.Input.TabIndex = Math.Max(0, row.Index - _topRow);
             if (row.Name == null)
             {

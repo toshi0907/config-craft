@@ -399,6 +399,23 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 表示名が画面より高くても入力欄が見える()
+        {
+            var definitions = new SettingDefinitions(new[]
+            {
+                new TextDefinition("tall", null, string.Join("\n", Enumerable.Repeat("行", 100)))
+            });
+            _group = new SettingInputGroup(
+                new DependencyRuleSet(definitions, new DependencyRule[0]), new ConfigDocument());
+            _panel.Source = _group;
+            _panel.CreateControl();
+
+            Control input = _group.Find("tall").Control;
+            Assert.IsTrue(Name("tall").Height > input.Parent.Height * 2);
+            Assert.IsTrue(input.Top >= 0 && input.Bottom <= input.Parent.Height);
+        }
+
+        [TestMethod]
         public void 高さが足りない時だけ縦にスクロールする()
         {
             Show("tls=1,\nlevel=1,");

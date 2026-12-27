@@ -215,7 +215,7 @@ namespace ConfigCraft
             }
             edit(item);
             _isModified = true;
-            _treeView.Invalidate();
+            _treeView.RefreshTexts();
         }
 
         private void ShowSelectedItem()

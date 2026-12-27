@@ -226,6 +226,20 @@ namespace ConfigCraft.Controls
             }
         }
 
+        /// <summary>項目の文字が変わった時に、横に動かせる範囲を求め直して、表示を更新します。</summary>
+        public void RefreshTexts()
+        {
+            EnsureRows();
+            // 短くなった時に、右へスクロールしたままで見えなくならないように、見えている行だけで測り直す。
+            _contentWidth = 0;
+            for (int row = TopRow; row < _rows.Count && row <= TopRow + VisibleRowCount; row++)
+            {
+                _contentWidth = Math.Max(
+                    _contentWidth, GetRowWidth(_rows[row], MeasureText(_rows[row].Text).Width));
+            }
+            UpdateScrollBars();
+        }
+
         /// <summary>並ぶ行が変わったことを記録し、表示を更新します。</summary>
         internal void InvalidateRows()
         {
@@ -283,7 +297,6 @@ namespace ConfigCraft.Controls
             Size view = ViewSize;
             int rowHeight = RowHeight;
             int contentWidth = _contentWidth;
-            int offset = _horizontalScrollBar.Visible ? _horizontalScrollBar.Value : 0;
             for (int row = TopRow; row < _rows.Count; row++)
             {
                 var bounds = new Rectangle(0, (row - TopRow) * rowHeight, view.Width, rowHeight);
@@ -291,7 +304,7 @@ namespace ConfigCraft.Controls
                 {
                     break;
                 }
-                contentWidth = Math.Max(contentWidth, DrawRow(e.Graphics, _rows[row], bounds, offset));
+                contentWidth = Math.Max(contentWidth, DrawRow(e.Graphics, _rows[row], bounds));
             }
             if (contentWidth > _contentWidth)
             {
@@ -506,10 +519,10 @@ namespace ConfigCraft.Controls
         }
 
         /// <returns>横にスクロールしていない時の、行の右端の位置。</returns>
-        private int DrawRow(Graphics graphics, LargeTreeNode node, Rectangle bounds, int offset)
+        private int DrawRow(Graphics graphics, LargeTreeNode node, Rectangle bounds)
         {
             string text = node.Text;
-            Size textSize = TextRenderer.MeasureText(graphics, text, Font, Size.Empty, GetTextFlags());
+            Size textSize = MeasureText(text);
             int textLeft = GetTextLeft(node);
             var textBounds = new Rectangle(textLeft, bounds.Top, textSize.Width + TextMargin * 2, bounds.Height);
             Color color = ColorSelector(node);
@@ -532,7 +545,19 @@ namespace ConfigCraft.Controls
             }
             textBounds.X += TextMargin;
             TextRenderer.DrawText(graphics, text, Font, textBounds, color, GetTextFlags());
-            return textBounds.Right + offset;
+            return GetRowWidth(node, textSize.Width);
+        }
+
+        private Size MeasureText(string text)
+        {
+            return TextRenderer.MeasureText(text, Font, Size.Empty, GetTextFlags());
+        }
+
+        /// <summary>横にスクロールしていない時の、行の右端の位置を返します。</summary>
+        private int GetRowWidth(LargeTreeNode node, int textWidth)
+        {
+            int offset = _horizontalScrollBar.Visible ? _horizontalScrollBar.Value : 0;
+            return GetTextLeft(node) + offset + textWidth + TextMargin * 3;
         }
 
         private static TextFormatFlags GetTextFlags()

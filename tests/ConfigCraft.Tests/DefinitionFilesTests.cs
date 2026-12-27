@@ -78,6 +78,45 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 読み込めなくなるほど条件の入れ子が深ければ保存しない()
+        {
+            const string Settings = @"{""settings"":[{""key"":""a"",""type"":""flag""},{""key"":""b"",""type"":""flag""}]}";
+            File.WriteAllText(Path.Combine(_folder, "settings.json"), Settings);
+            foreach (int depth in new[] { 30, 200 })
+            {
+                var draft = new DependencyDraft(DefinitionFiles.LoadSettings(_folder));
+                DependencyRuleDraft rule = draft.AddRule(null);
+                rule.TargetKey = "a";
+                rule.Disables = true;
+                ConditionDraft condition = rule.Condition.Children[0];
+                for (int i = 0; i < depth; i++)
+                {
+                    condition.Kind = ConditionKind.All;
+                    condition = draft.AddCondition(condition, null);
+                }
+                condition.Key = "b";
+                condition.Value = "1";
+                string path = Path.Combine(_folder, "dependencies.json");
+                if (depth == 30)
+                {
+                    DefinitionFiles.SaveDependencies(_folder, draft);
+                    Assert.AreEqual(1, DefinitionFiles.Load(_folder).Rules.Count);
+                    File.Delete(path);
+                    continue;
+                }
+                try
+                {
+                    DefinitionFiles.SaveDependencies(_folder, draft);
+                    Assert.Fail("DefinitionFileException が発生しませんでした。");
+                }
+                catch (DefinitionFileException)
+                {
+                    Assert.IsFalse(File.Exists(path));
+                }
+            }
+        }
+
+        [TestMethod]
         public void UTF8でないファイルを通知する()
         {
             // Shift_JIS の「あ」。

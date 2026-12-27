@@ -246,6 +246,7 @@ namespace ConfigCraft.Controls
             {
                 _categoryTree.EndUpdate();
             }
+            _categoryTree.RefreshTexts();
             if (changed)
             {
                 LargeTreeNode selected = _categoryTree.SelectedNode;
