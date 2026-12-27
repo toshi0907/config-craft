@@ -122,7 +122,9 @@ namespace ConfigCraft
 
         private IEnumerable<ListViewItem> Rows
         {
-            get { return _listView.Items.Cast<ListViewItem>(); }
+            // 画面を表示する時、一覧は行を1行ずつ追加し、その途中で ItemChecked を発生させる。
+            // この時、まだ追加していない行は null になる。
+            get { return _listView.Items.Cast<ListViewItem>().Where(r => r != null); }
         }
 
         private IEnumerable<ListViewItem> GetCheckedRows()
