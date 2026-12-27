@@ -950,9 +950,14 @@ namespace ConfigCraft.Tests
                 Assert.AreEqual(100, list.CheckedItems.Count);
                 GetInput<Button>(form, "_selectAllButton").PerformClick();
                 Assert.AreEqual(100, list.SelectedItems.Count);
-                // 0 と 1 は flag、2 は number と推測するため、共通の種類はない。
-                Assert.AreEqual(-1, GetInput<ComboBox>(form, "_typeComboBox").SelectedIndex);
-                GetInput<ComboBox>(form, "_typeComboBox").SelectedIndex = (int)SettingType.Number;
+                ComboBox type = GetInput<ComboBox>(form, "_typeComboBox");
+                Assert.AreEqual((int)SettingType.Text, type.SelectedIndex);
+                // 1 行だけ種類を変えると、共通の種類はなくなる。
+                SelectRows(form, "k1");
+                type.SelectedIndex = (int)SettingType.Flag;
+                GetInput<Button>(form, "_selectAllButton").PerformClick();
+                Assert.AreEqual(-1, type.SelectedIndex);
+                type.SelectedIndex = (int)SettingType.Number;
                 GetInput<ComboBox>(form, "_categoryComboBox").SelectedIndex = 2;
                 Assert.IsTrue(form.Register());
             };

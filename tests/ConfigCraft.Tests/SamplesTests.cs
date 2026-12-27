@@ -162,15 +162,15 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
-        public void 未登録の設定のサンプルは値から種類を推測する()
+        public void 未登録の設定のサンプルは種類の初期値がtextかfixedになる()
         {
             var settings = new UnregisteredSettings(
                 _ruleSet.Definitions, ConfigFile.Load(GetPath("unregistered.txt")));
             CollectionAssert.AreEqual(
                 new[]
                 {
-                    "new_flag:Flag", "new_number:Number", "new_decimal:Number", "new_text:Text", "new_zip_code:Text",
-                    "new_empty:Text", "new_level_1:Flag", "new_level_2:Flag", "new_level_3:Number",
+                    "new_flag:Text", "new_number:Text", "new_decimal:Text", "new_text:Text", "new_zip_code:Text",
+                    "new_empty:Text", "new_level_1:Text", "new_level_2:Text", "new_level_3:Text",
                     "new_option:Fixed", "new_option:Fixed"
                 },
                 settings.Items.Select(s => s.Key + ":" + s.Type).ToArray());

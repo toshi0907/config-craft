@@ -13,7 +13,7 @@ namespace ConfigCraft.Definitions
         {
             Key = key;
             Value = value;
-            Type = isFixed ? SettingType.Fixed : GuessType(value);
+            Type = isFixed ? SettingType.Fixed : SettingType.Text;
         }
 
         public string Key { get; private set; }
@@ -21,7 +21,7 @@ namespace ConfigCraft.Definitions
         /// <summary>設定ファイルに書かれている値。</summary>
         public string Value { get; private set; }
 
-        /// <summary>登録する種類。最初は、値と、同じキーのほかの値から推測したものです。</summary>
+        /// <summary>登録する種類。最初は、固定値の設定と見なすものは fixed、それ以外は値にかかわらず text です。</summary>
         public SettingType Type { get; set; }
 
         /// <summary>登録するカテゴリ。なければ null。</summary>
@@ -59,20 +59,6 @@ namespace ConfigCraft.Definitions
             {
                 draft.FixedValue = Value;
             }
-        }
-
-        private static SettingType GuessType(string value)
-        {
-            if (value == FlagDefinition.Off || value == FlagDefinition.On)
-            {
-                return SettingType.Flag;
-            }
-            // 「007」や「+1」のように、数字として書き直すと変わる値は、番号などの文字と見なす。
-            decimal number;
-            return NumberDefinition.TryParse(value, out number)
-                && number.ToString(CultureInfo.InvariantCulture) == value
-                ? SettingType.Number
-                : SettingType.Text;
         }
 
         /// <summary>値に書かれている小数の桁数を返します。数字でなければ 0 を返します。</summary>
