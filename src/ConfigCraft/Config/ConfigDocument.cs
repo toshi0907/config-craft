@@ -14,6 +14,25 @@ namespace ConfigCraft.Config
     {
         private readonly List<ConfigLine> _lines = new List<ConfigLine>();
 
+        /// <summary>UTF-8 で保存する、空の設定ファイルを作成します。</summary>
+        public ConfigDocument()
+            : this(ConfigEncoding.Utf8)
+        {
+        }
+
+        /// <param name="encoding">保存する時の文字コード。</param>
+        public ConfigDocument(ConfigEncoding encoding)
+        {
+            if (encoding == null)
+            {
+                throw new ArgumentNullException("encoding");
+            }
+            Encoding = encoding;
+        }
+
+        /// <summary>保存する時の文字コード。ファイルから読み込んだ場合は、そのファイルの文字コードです。</summary>
+        public ConfigEncoding Encoding { get; private set; }
+
         /// <summary>コメントと空行を含むすべての行。</summary>
         public IList<ConfigLine> Lines
         {
@@ -26,16 +45,21 @@ namespace ConfigCraft.Config
             get { return _lines.OfType<EntryLine>(); }
         }
 
-        /// <summary>文字列を解析します。</summary>
+        /// <summary>文字列を解析します。保存する時の文字コードは UTF-8 です。</summary>
         /// <exception cref="ConfigFormatException">形式の誤った行があります。</exception>
         public static ConfigDocument Parse(string text)
+        {
+            return Parse(text, ConfigEncoding.Utf8);
+        }
+
+        private static ConfigDocument Parse(string text, ConfigEncoding encoding)
         {
             if (text == null)
             {
                 throw new ArgumentNullException("text");
             }
 
-            var document = new ConfigDocument();
+            var document = new ConfigDocument(encoding);
             using (var reader = new StringReader(text))
             {
                 string line;
@@ -49,19 +73,26 @@ namespace ConfigCraft.Config
             return document;
         }
 
-        /// <summary>UTF-8 のファイルを読み込みます。BOM の有無は問いません。</summary>
-        /// <exception cref="DecoderFallbackException">UTF-8 として読み込めません。</exception>
+        /// <summary>
+        /// UTF-8、Shift-JIS、EUC-JP のファイルを、文字コードを判定して読み込みます。UTF-8 の BOM の有無は問いません。
+        /// </summary>
+        /// <exception cref="DecoderFallbackException">どの文字コードとしても読み込めません。</exception>
         /// <exception cref="ConfigFormatException">形式の誤った行があります。</exception>
         public static ConfigDocument Load(string path)
         {
-            return Parse(Utf8File.ReadAllText(path));
+            ConfigEncoding encoding;
+            string text = ConfigEncoding.Decode(File.ReadAllBytes(path), out encoding);
+            return Parse(text, encoding);
         }
 
-        /// <summary>BOM なしの UTF-8 でファイルに保存します。保存できなかった場合、元のファイルは変更しません。</summary>
-        /// <exception cref="EncoderFallbackException">UTF-8 で表せない文字があります。</exception>
+        /// <summary>
+        /// <see cref="Encoding"/> の文字コードでファイルに保存します。UTF-8 には BOM を付けません。
+        /// 保存できなかった場合、元のファイルは変更しません。
+        /// </summary>
+        /// <exception cref="EncoderFallbackException">文字コードで表せない文字があります。</exception>
         public void Save(string path)
         {
-            Utf8File.WriteAllText(path, ToText());
+            SafeFile.WriteAllBytes(path, Encoding.Encode(ToText()));
         }
 
         /// <summary>ファイルに書き出す文字列を返します。改行は CRLF です。</summary>
