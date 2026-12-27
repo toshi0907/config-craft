@@ -160,6 +160,56 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 行内コメントを引き継ぐ()
+        {
+            Open("host=a, # h\r\nother=1,# o\r\nname=x, # n\r\n");
+            _evaluator.SetValue("host", "b");
+            _evaluator.SetValue("name", "y");
+            Redefine(d =>
+            {
+                d.Settings[0].Key = "server";
+                d.Remove(d.Settings[2]);
+            });
+            AssertText("server=b, # h\r\nother=1,# o\r\nname=y, # n\r\n");
+        }
+
+        [TestMethod]
+        public void ファイルに書けない値を入力中でも定義を変えられる()
+        {
+            Open("host=a, # h\r\nname=x,\r\n");
+            _evaluator.SetValue("host", "b,c");
+            Redefine(d => d.Settings[0].Key = "server");
+            Assert.AreEqual("b,c", _evaluator.GetValue("server"));
+            Assert.IsFalse(_evaluator.CanSave);
+            _evaluator.SetValue("server", "b");
+            AssertText("server=b, # h\r\nname=x,\r\n");
+
+            // 削除すると直せなくなるため、最後に保存した値を残す。
+            Open("host=a, # h\r\nname=x,\r\n");
+            _evaluator.SetValue("host", "b");
+            _evaluator.MarkAsSaved();
+            _evaluator.SetValue("host", "#");
+            Redefine(d => d.Remove(d.Settings[0]));
+            AssertText("host=b, # h\r\nname=x,\r\n");
+
+            // 開いた後の保存で加わり、元の行がない場合。
+            Open("host=a,\r\n");
+            _evaluator.MarkAsSaved();
+            _evaluator.SetValue("name", "b,c");
+            Redefine(d => d.Remove(d.Settings[2]));
+            AssertText("host=a,\r\nname=n,\r\n");
+
+            // 非表示で保存の対象ではなく、元の行だけがある場合。
+            Open("host=a,\r\nname=x,\r\n");
+            _evaluator.SetCategoryChecked("通信", false);
+            _evaluator.MarkAsSaved();
+            _evaluator.SetValue("host", "b,c");
+            _evaluator.SetCategoryChecked("通信", true);
+            Redefine(d => d.Remove(d.Settings[0]));
+            AssertText("host=a,\r\nname=x,\r\n");
+        }
+
+        [TestMethod]
         public void カテゴリのチェックを引き継ぐ()
         {
             Open("host=a,\r\nname=x,\r\n");

@@ -73,6 +73,7 @@ namespace ConfigCraft.Tests
                 "\"target\":\"host\",\"disable\":true,\"when\":{\"key\":\"port\",\"equals\":\"" + Secret + "\"}",
                 "\"target\":\"host\",\"disable\":true,\"when\":{\"key\":\"tls\",\"equals\":\"" + Secret + "\"}",
                 "\"target\":\"mode\",\"value\":\"" + Secret + "\",\"when\":{\"key\":\"tls\",\"equals\":1}",
+                "\"target\":\"host\",\"value\":\"" + Secret + ",\",\"when\":{\"key\":\"tls\",\"equals\":1}",
                 "\"target\":\"host\",\"value\":\"" + Secret
             })
             {
@@ -162,7 +163,7 @@ namespace ConfigCraft.Tests
         public void 設定ファイルのキーと値で定義ファイルの構造を変えられない()
         {
             string[] keys = { "a\", \"type\": \"flag\" }, {\"key\": \"b", "\\", "\\\"", "\u0001\t]}", "\\/Date(1)\\/", "__type" };
-            const string value = "x\"], \"default\": \"y";
+            const string value = "x\"]} \"default\": \"y";
             var settings = new UnregisteredSettings(
                 new SettingDefinitions(new SettingDefinition[0]),
                 ConfigDocument.Parse(string.Concat(

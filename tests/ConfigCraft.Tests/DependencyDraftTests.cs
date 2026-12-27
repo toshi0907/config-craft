@@ -122,6 +122,36 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 設定ファイルに書けない文字を含む値を通知する()
+        {
+            foreach (string value in new[] { "a,b", "#" })
+            {
+                AssertRuleError(
+                    "自動設定する値に「,」と「#」は使えません。",
+                    r =>
+                    {
+                        r.HasAssignedValue = true;
+                        r.AssignedValue = value;
+                    });
+                AssertRuleError(
+                    "選択肢に「,」と「#」は使えません。",
+                    r =>
+                    {
+                        r.TargetKey = "mode";
+                        r.HasOptions = true;
+                        r.Options = "fast\r\n" + value;
+                    });
+                AssertConditionError(
+                    "比べる値に「,」と「#」は使えません。",
+                    c =>
+                    {
+                        c.Key = "mode";
+                        c.Value = value;
+                    });
+            }
+        }
+
+        [TestMethod]
         public void 条件をすべて削除した依存関係を通知する()
         {
             var draft = new DependencyDraft(Definitions);

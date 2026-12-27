@@ -225,6 +225,38 @@ namespace ConfigCraft.Tests
                 "host → tls → host");
         }
 
+        [TestMethod]
+        public void 設定ファイルに書けない文字を含む値を拒否する()
+        {
+            var definitions = new SettingDefinitions(new SettingDefinition[]
+            {
+                new TextDefinition("a"), new ChoiceDefinition("b", new[] { "x" }), new FixedDefinition("c", "1")
+            });
+            const string When = @"""when"":{""key"":""c=1"",""equals"":1}";
+            foreach (string value in new[] { "x,y", "#x" })
+            {
+                foreach (string rule in new[]
+                {
+                    @"""target"":""a"",""value"":""" + value + @"""," + When,
+                    @"""target"":""b"",""options"":[""x"",""" + value + @"""]," + When,
+                    @"""target"":""b"",""disable"":true,""when"":{""key"":""a"",""equals"":""" + value + @"""}",
+                    @"""target"":""b"",""disable"":true,""when"":{""key"":""a"",""notEquals"":""" + value + @"""}"
+                })
+                {
+                    try
+                    {
+                        DependencyFile.Parse(@"{""dependencies"":[{" + rule + "}]}", definitions);
+                    }
+                    catch (DependencyException ex)
+                    {
+                        StringAssert.Contains(ex.Message, "「,」と「#」は使えません。");
+                        continue;
+                    }
+                    Assert.Fail(rule);
+                }
+            }
+        }
+
         private static DependencyEvaluator CreateEvaluator(string config, string items)
         {
             return new DependencyEvaluator(

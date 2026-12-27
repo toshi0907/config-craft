@@ -17,7 +17,7 @@ namespace ConfigCraft.Tests
             @"{""categories"":[{""name"":""分類""}],""settings"":[
             {""key"":""opt"",""type"":""fixed"",""value"":123,""label"":""A"",""category"":""分類""},
             {""key"":""opt"",""type"":""fixed"",""value"":""234"",""default"":1},
-            {""key"":""opt"",""type"":""fixed"",""value"":""x=1,y""},
+            {""key"":""opt"",""type"":""fixed"",""value"":""x=1;y""},
             {""key"":""name"",""type"":""text""}]}";
 
         private DefinitionDraft _draft;
@@ -28,11 +28,11 @@ namespace ConfigCraft.Tests
         {
             SettingDefinitions definitions = SettingDefinitions.Parse(Settings);
             CollectionAssert.AreEqual(
-                new[] { "opt=123", "opt=234", "opt=x=1,y", "name" }, definitions.Items.Select(d => d.Key).ToArray());
+                new[] { "opt=123", "opt=234", "opt=x=1;y", "name" }, definitions.Items.Select(d => d.Key).ToArray());
             Assert.AreEqual("分類", definitions.FindCategory("opt=123").Name);
             Assert.IsNull(definitions.FindCategory("opt=234"));
             Assert.AreEqual("opt=234", definitions.Find("opt=234").Label);
-            Assert.AreEqual("opt=x=1,y", definitions.FindForEntry(new EntryLine("opt", "x=1,y")).Key);
+            Assert.AreEqual("opt=x=1;y", definitions.FindForEntry(new EntryLine("opt", "x=1;y")).Key);
             Assert.AreEqual("name", definitions.FindForEntry(new EntryLine("name", "a")).Key);
             Assert.IsNull(definitions.FindForEntry(new EntryLine("opt", "999")));
 
@@ -78,12 +78,12 @@ namespace ConfigCraft.Tests
         {
             Open("opt=123,\r\n# c\r\nopt=999,\r\nname=n,\r\n");
             _evaluator.SetValue("opt=234", "1");
-            _evaluator.SetValue("opt=x=1,y", "1");
-            AssertText("opt=123,\r\n# c\r\nopt=999,\r\nopt=234,\r\nopt=x=1,y,\r\nname=n,\r\n");
+            _evaluator.SetValue("opt=x=1;y", "1");
+            AssertText("opt=123,\r\n# c\r\nopt=999,\r\nopt=234,\r\nopt=x=1;y,\r\nname=n,\r\n");
             Assert.IsTrue(_evaluator.IsModified);
 
             _evaluator.SetValue("opt=123", "0");
-            AssertText("# c\r\nopt=999,\r\nopt=234,\r\nopt=x=1,y,\r\nname=n,\r\n");
+            AssertText("# c\r\nopt=999,\r\nopt=234,\r\nopt=x=1;y,\r\nname=n,\r\n");
             _evaluator.MarkAsSaved();
             Assert.IsFalse(_evaluator.IsModified);
 
@@ -94,9 +94,20 @@ namespace ConfigCraft.Tests
 
             _evaluator.SetValue("opt=123", "1");
             Assert.IsTrue(_evaluator.IsModified);
-            AssertText("opt=123,\r\n# c\r\nopt=999,\r\nopt=234,\r\nopt=x=1,y,\r\nname=n,\r\n");
+            AssertText("opt=123,\r\n# c\r\nopt=999,\r\nopt=234,\r\nopt=x=1;y,\r\nname=n,\r\n");
             _evaluator.SetValue("opt=123", "0");
             Assert.IsFalse(_evaluator.IsModified);
+        }
+
+        [TestMethod]
+        public void 切り替えても行内コメントを維持する()
+        {
+            Open("opt=123, # a\r\nopt=234,\r\nopt=999,# c\r\nname=n,\r\n");
+            _evaluator.SetValue("opt=123", "0");
+            AssertText("opt=234,\r\nopt=999,# c\r\nname=n,\r\n");
+            _evaluator.SetValue("opt=123", "1");
+            Redefine(d => d.Settings[0].FixedValue = "456");
+            AssertText("opt=456, # a\r\nopt=234,\r\nopt=999,# c\r\nname=n,\r\n");
         }
 
         [TestMethod]
@@ -106,14 +117,14 @@ namespace ConfigCraft.Tests
             DependencyRuleSet ruleSet = DependencyFile.Parse(
                 @"{""dependencies"":[
                 {""target"":""opt=234"",""when"":{""key"":""opt=123"",""equals"":1},""disable"":true},
-                {""target"":""opt=x=1,y"",""when"":{""key"":""name"",""equals"":""a""},""value"":1}]}",
+                {""target"":""opt=x=1;y"",""when"":{""key"":""name"",""equals"":""a""},""value"":1}]}",
                 definitions);
             _evaluator = new DependencyEvaluator(ruleSet, ConfigDocument.Parse("opt=234,\r\n"));
             // 行が1つもないカテゴリは、オフで開く。
             _evaluator.SetCategoryChecked("分類", true);
             _evaluator.SetValue("opt=123", "1");
             _evaluator.SetValue("name", "a");
-            AssertText("opt=123,\r\nopt=x=1,y,\r\nname=a,\r\n");
+            AssertText("opt=123,\r\nopt=x=1;y,\r\nname=a,\r\n");
 
             foreach (string effect in new[] { @"""require"":true", @"""options"":[""1""]", @"""min"":1", @"""value"":2" })
             {
@@ -283,7 +294,7 @@ namespace ConfigCraft.Tests
         {
             CollectionAssert.AreEqual(
                 expected,
-                new[] { "opt=123", "opt=234", "opt=x=1,y" }.Select(k => _evaluator.GetValue(k)).ToArray());
+                new[] { "opt=123", "opt=234", "opt=x=1;y" }.Select(k => _evaluator.GetValue(k)).ToArray());
         }
 
         private void AssertText(string expected)

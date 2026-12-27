@@ -48,7 +48,7 @@ namespace ConfigCraft.Dependencies
             Disables = disables;
             Requires = requires;
             Definition = definition;
-            AssignedValue = assignedValue == null ? null : EntryLine.NormalizeValue(assignedValue);
+            AssignedValue = assignedValue == null ? null : EntryLine.NormalizeValue(assignedValue, "自動設定する値");
         }
 
         /// <summary>効果を与える対象の設定の定義。</summary>

@@ -43,7 +43,7 @@
     },
     {
       "key": "text_basic", "type": "text", "category": "種類と入力の制限",
-      "label": "text（制限なし）", "description": "「=」や「,」や「#」を含む文字も入力できます。"
+      "label": "text（制限なし）", "description": "「=」を含む文字も入力できます。「,」か「#」を含む文字を入力するとエラーになり、直すまで保存できません。"
     },
     {
       "key": "text_max_length", "type": "text", "category": "種類と入力の制限",
