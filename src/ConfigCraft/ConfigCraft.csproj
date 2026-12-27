@@ -82,6 +82,7 @@
     <Compile Include="Definitions\CategoryDraft.cs" />
     <Compile Include="Definitions\DefinitionDraft.cs" />
     <Compile Include="Definitions\DefinitionDraftException.cs" />
+    <Compile Include="Definitions\DuplicateEntry.cs" />
     <Compile Include="Definitions\FastJsonParser.cs" />
     <Compile Include="Definitions\JsonText.cs" />
     <Compile Include="Definitions\NameChanges.cs" />

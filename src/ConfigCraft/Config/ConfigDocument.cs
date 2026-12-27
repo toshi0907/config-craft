@@ -52,7 +52,10 @@ namespace ConfigCraft.Config
             return Parse(text, ConfigEncoding.Utf8);
         }
 
-        private static ConfigDocument Parse(string text, ConfigEncoding encoding)
+        /// <param name="text">設定ファイルの内容。</param>
+        /// <param name="encoding">保存する時の文字コード。</param>
+        /// <exception cref="ConfigFormatException">形式の誤った行があります。</exception>
+        public static ConfigDocument Parse(string text, ConfigEncoding encoding)
         {
             if (text == null)
             {
