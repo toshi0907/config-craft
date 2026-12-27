@@ -96,6 +96,32 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 編集中の依存関係の誤りに値を含めない()
+        {
+            var draft = new DependencyDraft(new SettingDefinitions(new SettingDefinition[]
+            {
+                new NumberDefinition("port"),
+                new ChoiceDefinition("mode", new[] { "a" })
+            }));
+            DependencyRuleDraft rule = draft.AddRule(null);
+            ConditionDraft condition = rule.Condition.Children[0];
+            rule.TargetKey = "mode";
+            rule.HasAssignedValue = true;
+            rule.AssignedValue = Secret;
+            condition.Key = "port";
+            condition.Value = Secret;
+            AssertHidden(AssertError<DefinitionDraftException>(() => draft.ToJson()), Secret);
+
+            condition.Value = "1";
+            AssertHidden(AssertError<DefinitionDraftException>(() => draft.ToJson()), Secret);
+
+            rule.TargetKey = "port";
+            rule.Minimum = Secret;
+            condition.Key = "mode";
+            AssertHidden(AssertError<DefinitionDraftException>(() => draft.ToJson()), Secret);
+        }
+
+        [TestMethod]
         public void JSONの誤りの位置だけを元の理由から取り出す()
         {
             MethodInfo method = typeof(SettingDefinitions).Assembly.GetType("ConfigCraft.Definitions.PropertyReader")

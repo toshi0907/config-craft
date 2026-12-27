@@ -13,7 +13,7 @@ namespace ConfigCraft.Definitions
             Item = item;
         }
 
-        /// <summary>誤りのある <see cref="CategoryDraft"/> か <see cref="SettingDraft"/>。</summary>
+        /// <summary>誤りのある項目。編集中のカテゴリ、設定、依存関係、条件のどれかです。</summary>
         public object Item { get; private set; }
     }
 }

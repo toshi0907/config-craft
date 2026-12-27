@@ -144,6 +144,67 @@ namespace ConfigCraft
             }
         }
 
+        /// <summary>依存関係ファイルを、編集するために読み込みます。ファイルがない場合は、依存関係なしとして扱います。</summary>
+        /// <param name="folder">依存関係ファイルを置いたフォルダー。</param>
+        /// <param name="definitions">同じフォルダーから読み込んだ定義。</param>
+        /// <exception cref="DefinitionFileException">ファイルを読み込めないか、内容に誤りがあります。</exception>
+        public static DependencyDraft LoadDependencyDraft(string folder, SettingDefinitions definitions)
+        {
+            if (folder == null)
+            {
+                throw new ArgumentNullException("folder");
+            }
+            if (definitions == null)
+            {
+                throw new ArgumentNullException("definitions");
+            }
+            try
+            {
+                return Read(
+                    folder,
+                    DependenciesFileName,
+                    path => DependencyDraft.Parse(Utf8File.ReadAllText(path), definitions));
+            }
+            catch (DefinitionFileException ex)
+            {
+                if (ex.InnerException is FileNotFoundException)
+                {
+                    return new DependencyDraft(definitions);
+                }
+                throw;
+            }
+        }
+
+        /// <summary>編集した依存関係を、依存関係ファイルに保存します。設定定義ファイルは変えません。</summary>
+        /// <returns>保存した依存関係。</returns>
+        /// <exception cref="DefinitionDraftException">内容に誤りがあります。ファイルは変わりません。</exception>
+        /// <exception cref="DefinitionFileException">保存できません。ファイルは元の内容のままです。</exception>
+        public static DependencyRuleSet SaveDependencies(string folder, DependencyDraft draft)
+        {
+            if (folder == null)
+            {
+                throw new ArgumentNullException("folder");
+            }
+            if (draft == null)
+            {
+                throw new ArgumentNullException("draft");
+            }
+            string json = draft.ToJson();
+            DependencyRuleSet ruleSet;
+            try
+            {
+                // 大きすぎるなど、ファイルとして読み込めなくなる誤りも、保存する前に見つける。
+                ruleSet = DependencyFile.Parse(json, draft.Definitions);
+            }
+            catch (DependencyException ex)
+            {
+                throw DefinitionFileException.CreateForSaving(DependenciesFileName, ex.Message, ex);
+            }
+            DefinitionUpdate.Write(
+                DependenciesFileName, () => Utf8File.WriteAllText(Path.Combine(folder, DependenciesFileName), json));
+            return ruleSet;
+        }
+
         private static DefinitionFileException CreateMismatchException(Exception ex)
         {
             return DefinitionFileException.CreateForSaving(

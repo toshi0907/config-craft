@@ -70,12 +70,7 @@ namespace ConfigCraft.Definitions
             else if (choice != null)
             {
                 Type = SettingType.Choice;
-                Options = string.Join("\r\n", choice.Options);
-                if (choice.Options.Last().Length == 0)
-                {
-                    // 最後の改行は無視するため、空の選択肢で終わる場合は改行を加える。
-                    Options += "\r\n";
-                }
+                Options = JoinOptions(choice.Options);
             }
             else if (fixedDefinition != null)
             {
@@ -186,7 +181,7 @@ namespace ConfigCraft.Definitions
                     break;
                 default:
                     definition = new ChoiceDefinition(
-                        Key, SplitOptions(), label, Description, initialValue, IsRequired);
+                        Key, SplitOptions(Options), label, Description, initialValue, IsRequired);
                     break;
             }
             string error = definition.Validate(definition.InitialValue);
@@ -197,9 +192,18 @@ namespace ConfigCraft.Definitions
             return definition;
         }
 
-        private IEnumerable<string> SplitOptions()
+        /// <summary>選択肢を、1行に1つずつ並べた文字列にします。</summary>
+        internal static string JoinOptions(ICollection<string> options)
         {
-            string text = Options.Replace("\r\n", "\n");
+            string text = string.Join("\r\n", options);
+            // 最後の改行は無視するため、空の選択肢で終わる場合は改行を加える。
+            return options.Count > 0 && options.Last().Length == 0 ? text + "\r\n" : text;
+        }
+
+        /// <summary>1行に1つずつ並べた選択肢を分けます。</summary>
+        internal static IEnumerable<string> SplitOptions(string options)
+        {
+            string text = options.Replace("\r\n", "\n");
             if (text.Length == 0)
             {
                 return Enumerable.Empty<string>();
@@ -212,7 +216,9 @@ namespace ConfigCraft.Definitions
             return number.ToString(CultureInfo.InvariantCulture);
         }
 
-        private static decimal? ParseNumber(string name, string text)
+        /// <summary>入力された数字を読み取ります。空なら null を返します。</summary>
+        /// <exception cref="ArgumentException">数字ではありません。</exception>
+        internal static decimal? ParseNumber(string name, string text)
         {
             text = text.Trim();
             if (text.Length == 0)

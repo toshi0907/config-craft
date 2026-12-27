@@ -34,7 +34,7 @@ namespace ConfigCraft.Dependencies
                 string error = FindDefinitionError(Rules[i]) ?? FindAssignedValueError(Rules[i]);
                 if (error != null)
                 {
-                    throw new ArgumentException(string.Format("{0}番目の依存関係: {1}", i + 1, error));
+                    throw new DependencyRuleException(i, string.Format("{0}番目の依存関係: {1}", i + 1, error));
                 }
             }
             ThrowIfDisablingIsCircular();
@@ -87,7 +87,7 @@ namespace ConfigCraft.Dependencies
             }
         }
 
-        private static void Visit(
+        private void Visit(
             string key, Dictionary<string, List<string>> sources, List<string> path, HashSet<string> finished)
         {
             if (!sources.ContainsKey(key) || finished.Contains(key))
@@ -97,7 +97,9 @@ namespace ConfigCraft.Dependencies
             int start = path.IndexOf(key);
             if (start >= 0)
             {
-                throw new ArgumentException(
+                DependencyRule rule = Rules.First(r => r.Disables && r.Target.Key == key);
+                throw new DependencyRuleException(
+                    Rules.IndexOf(rule),
                     "無効にする依存関係が循環しています: " + string.Join(" → ", path.Skip(start).Concat(new[] { key })));
             }
             path.Add(key);

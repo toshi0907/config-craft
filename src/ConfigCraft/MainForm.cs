@@ -144,6 +144,36 @@ namespace ConfigCraft
         }
 
         /// <summary>
+        /// 依存関係ファイルを編集する画面を表示し、保存されたら、編集中の値を残したまま入力欄に反映します。
+        /// </summary>
+        public void EditDependencies()
+        {
+            SettingDefinitions definitions = LoadDefinitions();
+            if (definitions == null)
+            {
+                return;
+            }
+            DependencyDraft draft;
+            try
+            {
+                draft = DefinitionFiles.LoadDependencyDraft(_definitionFolder, definitions);
+            }
+            catch (DefinitionFileException ex)
+            {
+                _dialogs.ShowError(this, ex.Message);
+                return;
+            }
+            using (var editor = new DependencyEditorForm(_definitionFolder, draft, _dialogs))
+            {
+                _dialogs.ShowDependencyEditor(this, editor);
+                if (editor.SavedRuleSet != null)
+                {
+                    Redefine(editor.SavedRuleSet, NameChanges.None, NameChanges.None);
+                }
+            }
+        }
+
+        /// <summary>
         /// 未保存の変更があれば、閉じる前に保存するかどうかを尋ねます。Windows の終了で閉じる場合も同じです。
         /// </summary>
         protected override void OnFormClosing(FormClosingEventArgs e)
@@ -291,7 +321,7 @@ namespace ConfigCraft
         }
 
         // 入力欄には表示名、プレビューにはキーを表示しているため、どちらからも探せるようにする。
-        private static string GetDisplayName(SettingDefinition definition)
+        internal static string GetDisplayName(SettingDefinition definition)
         {
             return definition.Label == definition.Key
                 ? definition.Key
@@ -342,6 +372,11 @@ namespace ConfigCraft
         private void OnEditDefinitionsMenuItemClick(object sender, EventArgs e)
         {
             EditDefinitions();
+        }
+
+        private void OnEditDependenciesMenuItemClick(object sender, EventArgs e)
+        {
+            EditDependencies();
         }
 
         /// <summary>

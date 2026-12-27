@@ -92,7 +92,8 @@ namespace ConfigCraft
             }
         }
 
-        private static void Write(string fileName, Action write)
+        /// <summary>ファイルに書き込む処理を行い、失敗を <see cref="DefinitionFileException"/> で通知します。</summary>
+        internal static void Write(string fileName, Action write)
         {
             try
             {

@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Globalization;
 using System.Linq;
 using System.Text;
 using ConfigCraft.Config;
@@ -255,13 +254,8 @@ namespace ConfigCraft.Definitions
             }
             if (item.SpecifiedInitialValue != null)
             {
-                decimal value;
-                // 「007」や「+1」のように、数値で書くと変わってしまう値は文字列で書く。
-                bool writesNumber = text == null && choice == null
-                    && NumberDefinition.TryParse(item.SpecifiedInitialValue, out value)
-                    && value.ToString(CultureInfo.InvariantCulture) == item.SpecifiedInitialValue;
-                Add(properties, "default", writesNumber
-                    ? (object)decimal.Parse(item.SpecifiedInitialValue, CultureInfo.InvariantCulture)
+                Add(properties, "default", text == null && choice == null
+                    ? JsonText.ToNumberIfSame(item.SpecifiedInitialValue)
                     : item.SpecifiedInitialValue);
             }
             if (item.IsRequired)

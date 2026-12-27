@@ -637,6 +637,124 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 依存関係を画面で追加して入力欄に反映できる()
+        {
+            WriteSettings();
+            Open("app.txt", "host=a,\r\nname=b,\r\n");
+            _dialogs.EditDependencies = editor =>
+            {
+                editor.Show();
+                Assert.IsFalse(GetInput<Button>(editor, "_addConditionButton").Enabled);
+                GetInput<Button>(editor, "_addRuleButton").PerformClick();
+                Assert.IsFalse(editor.SaveDependencies());
+                StringAssert.Contains(_dialogs.Errors.Single(), "対象の設定を選んでください");
+                Assert.IsFalse(File.Exists(GetPath("dependencies.json")));
+                SelectSetting(editor, "_targetComboBox", "name");
+                GetInput<CheckBox>(editor, "_disablesCheckBox").Checked = true;
+                Assert.IsFalse(editor.SaveDependencies());
+
+                // 誤りのある条件を選ぶため、続けて直せる。
+                SelectSetting(editor, "_sourceComboBox", "host");
+                GetInput<ComboBox>(editor, "_valueComboBox").Text = "a";
+                TreeNode rule = GetInput<TreeView>(editor, "_treeView").Nodes[0];
+                StringAssert.EndsWith(rule.Text, "：無効");
+                StringAssert.EndsWith(rule.Nodes[0].Text, " ＝ a");
+                Assert.IsTrue(editor.SaveDependencies());
+            };
+
+            _form.EditDependencies();
+
+            StringAssert.Contains(
+                Read("dependencies.json"),
+                @"{ ""target"": ""name"", ""when"": { ""key"": ""host"", ""equals"": ""a"" }, ""disable"": true }");
+            Assert.IsFalse(_tree.Source.GetState("name").IsEnabled);
+            Assert.AreEqual("host=a,\r\n", _preview.Text);
+            Assert.AreEqual("app.txt* - ConfigCraft", _form.Text);
+        }
+
+        [TestMethod]
+        public void 依存関係の条件を画面で組み合わせて並べ替えられる()
+        {
+            WriteSettings();
+            const string Name = @"{ ""key"": ""name"", ""equals"": ""a"" }";
+            File.WriteAllText(
+                GetPath("dependencies.json"),
+                @"{""dependencies"":[{""target"":""host"",""when"":" + Name + @",""require"":true}]}");
+            _dialogs.EditDependencies = editor =>
+            {
+                editor.Show();
+                TreeView tree = GetInput<TreeView>(editor, "_treeView");
+                GetInput<ComboBox>(editor, "_combinationComboBox").SelectedIndex = 1;
+                GetInput<Button>(editor, "_addConditionButton").PerformClick();
+                GetInput<ComboBox>(editor, "_kindComboBox").SelectedIndex = (int)ConditionKind.All;
+                Assert.IsFalse(GetInput<Button>(editor, "_moveDownButton").Enabled);
+                GetInput<Button>(editor, "_moveUpButton").PerformClick();
+                Assert.AreEqual("【すべて満たす】", tree.Nodes[0].Nodes[0].Text);
+
+                // 組み合わせを選んでいればその中に、値を比べる条件を選んでいればすぐ後ろに加わる。
+                GetInput<Button>(editor, "_addConditionButton").PerformClick();
+                SelectSetting(editor, "_sourceComboBox", "name");
+                GetInput<ComboBox>(editor, "_comparisonComboBox").SelectedIndex = (int)ComparisonOperator.NotEqual;
+                GetInput<Button>(editor, "_addConditionButton").PerformClick();
+                Assert.AreEqual(2, tree.Nodes[0].Nodes[0].Nodes.Count);
+                GetInput<Button>(editor, "_removeButton").PerformClick();
+                Assert.AreSame(tree.Nodes[0].Nodes[0].Nodes[0], tree.SelectedNode);
+                Assert.IsTrue(editor.SaveDependencies());
+            };
+
+            _form.EditDependencies();
+
+            StringAssert.Contains(
+                Read("dependencies.json"),
+                @"""when"": { ""any"": [{ ""all"": [{ ""key"": ""name"", ""notEquals"": """" }] }, " + Name + "] }");
+        }
+
+        [TestMethod]
+        public void 依存関係の編集を保存せずに閉じる前に確認する()
+        {
+            WriteSettings();
+            string dependencies =
+                @"{""dependencies"":[{""target"":""host"",""when"":{""key"":""name"",""equals"":""a""},""disable"":true}]}";
+            File.WriteAllText(GetPath("dependencies.json"), dependencies);
+            _dialogs.EditDependencies = editor =>
+            {
+                editor.Show();
+                // 選んで表示しただけでは、変更したことにならない。
+                TreeView tree = GetInput<TreeView>(editor, "_treeView");
+                tree.SelectedNode = tree.Nodes[0].Nodes[0];
+                editor.Close();
+                Assert.IsFalse(editor.Visible);
+            };
+            _form.EditDependencies();
+            Assert.AreEqual(0, _dialogs.ConfirmedNames.Count);
+
+            _dialogs.EditDependencies = editor =>
+            {
+                editor.Show();
+                GetInput<CheckBox>(editor, "_requiresCheckBox").Checked = true;
+                _dialogs.Answer = DialogResult.Cancel;
+                editor.Close();
+                Assert.IsTrue(editor.Visible);
+                _dialogs.Answer = DialogResult.No;
+                editor.Close();
+                Assert.IsFalse(editor.Visible);
+            };
+            _form.EditDependencies();
+            CollectionAssert.AreEqual(
+                new[] { "dependencies.json", "dependencies.json" }, _dialogs.ConfirmedNames);
+            Assert.AreEqual(dependencies, Read("dependencies.json"));
+        }
+
+        [TestMethod]
+        public void 依存関係ファイルに誤りがあれば編集する画面を開かない()
+        {
+            WriteSettings();
+            File.WriteAllText(GetPath("dependencies.json"), "{");
+            _form.EditDependencies();
+            StringAssert.Contains(_dialogs.Errors.Single(), "「dependencies.json」を読み込めません。");
+        }
+
+        [TestMethod]
         public void 定義にない設定が100件あってもまとめて登録できる()
         {
             WriteSettings();
@@ -819,6 +937,13 @@ namespace ConfigCraft.Tests
             return input;
         }
 
+        private static void SelectSetting(DependencyEditorForm editor, string inputName, string key)
+        {
+            var input = GetInput<ComboBox>(editor, inputName);
+            input.SelectedItem = input.Items.Cast<object>()
+                .Single(i => i.ToString() == key || i.ToString().EndsWith("（" + key + "）"));
+        }
+
         private static void Select(SettingsEditorForm editor, string key)
         {
             // 表示していない画面のボタンは押せない。
@@ -913,6 +1038,9 @@ namespace ConfigCraft.Tests
             /// <summary>設定定義ファイルを編集する画面を表示した時に行う操作。</summary>
             public Action<SettingsEditorForm> EditSettings { get; set; }
 
+            /// <summary>依存関係ファイルを編集する画面を表示した時に行う操作。</summary>
+            public Action<DependencyEditorForm> EditDependencies { get; set; }
+
             /// <summary>設定定義ファイルにない設定を登録する画面を表示した時に行う操作。</summary>
             public Action<RegistrationForm> Register { get; set; }
 
@@ -957,6 +1085,11 @@ namespace ConfigCraft.Tests
             public void ShowSettingsEditor(IWin32Window owner, SettingsEditorForm editor)
             {
                 EditSettings(editor);
+            }
+
+            public void ShowDependencyEditor(IWin32Window owner, DependencyEditorForm editor)
+            {
+                EditDependencies(editor);
             }
 
             public void ShowRegistration(IWin32Window owner, RegistrationForm form)

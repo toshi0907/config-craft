@@ -12,6 +12,16 @@ namespace ConfigCraft.Dependencies
     /// </summary>
     public static class DependencyFile
     {
+        /// <summary>比べ方と、JSON の中の名前との対応。</summary>
+        internal static readonly Dictionary<ComparisonOperator, string> ComparisonNames =
+            new Dictionary<ComparisonOperator, string>
+            {
+                { ComparisonOperator.Equal, "equals" },
+                { ComparisonOperator.NotEqual, "notEquals" },
+                { ComparisonOperator.AtLeast, "min" },
+                { ComparisonOperator.AtMost, "max" }
+            };
+
         /// <summary>UTF-8 のファイルを読み込みます。BOM の有無は問いません。</summary>
         /// <exception cref="DecoderFallbackException">UTF-8 として読み込めません。</exception>
         /// <exception cref="DependencyException">依存関係に誤りがあります。</exception>
@@ -63,7 +73,9 @@ namespace ConfigCraft.Dependencies
             }
         }
 
-        private static DependencyRule ParseRule(PropertyReader reader, SettingDefinitions definitions)
+        /// <summary>1つの依存関係を読み取ります。</summary>
+        /// <exception cref="ArgumentException">依存関係に誤りがあります。</exception>
+        internal static DependencyRule ParseRule(PropertyReader reader, SettingDefinitions definitions)
         {
             SettingDefinition target = FindDefinition(reader.RequiredString("target"), definitions);
             DependencyCondition condition = ParseCondition(reader.RequiredObject("when"), definitions);
@@ -101,7 +113,9 @@ namespace ConfigCraft.Dependencies
             return null;
         }
 
-        private static DependencyCondition ParseCondition(PropertyReader reader, SettingDefinitions definitions)
+        /// <summary>条件を読み取ります。</summary>
+        /// <exception cref="ArgumentException">条件に誤りがあります。</exception>
+        internal static DependencyCondition ParseCondition(PropertyReader reader, SettingDefinitions definitions)
         {
             DependencyCondition condition;
             if (reader.Contains("all"))
@@ -131,16 +145,9 @@ namespace ConfigCraft.Dependencies
         private static DependencyCondition ParseComparison(PropertyReader reader, SettingDefinitions definitions)
         {
             SettingDefinition source = FindDefinition(reader.RequiredString("key"), definitions);
-            var comparisons = new Dictionary<string, ComparisonOperator>
-            {
-                { "equals", ComparisonOperator.Equal },
-                { "notEquals", ComparisonOperator.NotEqual },
-                { "min", ComparisonOperator.AtLeast },
-                { "max", ComparisonOperator.AtMost }
-            };
-            List<DependencyCondition> conditions = comparisons
-                .Where(c => reader.Contains(c.Key))
-                .Select(c => new ComparisonCondition(source, c.Value, reader.OptionalValue(c.Key)))
+            List<DependencyCondition> conditions = ComparisonNames
+                .Where(c => reader.Contains(c.Value))
+                .Select(c => new ComparisonCondition(source, c.Key, reader.OptionalValue(c.Value)))
                 .ToList<DependencyCondition>();
             if (conditions.Count == 0)
             {
