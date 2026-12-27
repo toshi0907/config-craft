@@ -85,6 +85,57 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 内容が多くても直接編集できる()
+        {
+            var definitions = new SettingDefinitions(
+                Enumerable.Range(0, 3000).Select(i => new TextDefinition("k" + i)));
+            _group = new SettingInputGroup(
+                new DependencyRuleSet(definitions, new DependencyRule[0]), new ConfigDocument());
+            _preview.Source = _group;
+            // まだ表示していない変更も、編集する内容に含める。
+            _group.Find("k2999").Value = "a";
+            Assert.IsTrue(_preview.IsUpdatePending);
+
+            _preview.BeginEdit();
+
+            TextBox textBox = _preview.Controls.OfType<TextBox>().Single();
+            Assert.IsTrue(_preview.IsEditing);
+            Assert.AreEqual(_group.CreateDocument().ToText(), textBox.Text);
+            Assert.AreEqual(0, textBox.MaxLength);
+            _preview.EndEdit();
+            Assert.AreEqual(string.Empty, textBox.Text);
+        }
+
+        [TestMethod]
+        public void 直接の編集を取り消すと元の表示に戻る()
+        {
+            Create("");
+            string before = _preview.Text;
+            TextBox textBox = _preview.Controls.OfType<TextBox>().Single();
+            _preview.BeginEdit();
+            Assert.IsFalse(textBox.ReadOnly);
+            Assert.IsFalse(_preview.HasEdits);
+
+            textBox.Text = "host=b,";
+            Assert.IsTrue(_preview.HasEdits);
+            Assert.AreEqual("host=b,", _preview.EditedText);
+            _preview.EndEdit();
+
+            Assert.IsFalse(_preview.IsEditing);
+            Assert.IsTrue(textBox.ReadOnly);
+            Assert.AreEqual(before, textBox.Text);
+            Assert.AreEqual(before, _group.CreatePreviewText());
+        }
+
+        [TestMethod]
+        public void 保存できない間は直接編集できない()
+        {
+            Create(@"{""target"":""level"",""min"":3,""when"":{""key"":""tls"",""equals"":0}}");
+            _preview.BeginEdit();
+            Assert.IsFalse(_preview.IsEditing);
+        }
+
+        [TestMethod]
         public void 内容が多くても選んだ文字を取り出せる()
         {
             using (var view = new LargeTextView { Size = new Size(300, 200) })

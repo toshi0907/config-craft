@@ -66,16 +66,16 @@ namespace ConfigCraft.Controls
         /// <paramref name="document"/> は保存する内容の元として使い続けるため、渡した後は変更しないでください。
         /// </summary>
         public SettingInputGroup(DependencyRuleSet ruleSet, ConfigDocument document)
-            : this(ruleSet, new DependencyEvaluator(ruleSet, document))
+            : this(new DependencyEvaluator(ruleSet, document), ruleSet.Definitions)
         {
         }
 
-        /// <param name="ruleSet">設定の定義と依存関係。</param>
         /// <param name="evaluator">Control と値が食い違わないように、ほかから変更できない専用のもの。</param>
-        private SettingInputGroup(DependencyRuleSet ruleSet, DependencyEvaluator evaluator)
+        /// <param name="definitions"><paramref name="evaluator"/> の設定の定義。</param>
+        private SettingInputGroup(DependencyEvaluator evaluator, SettingDefinitions definitions)
         {
             _evaluator = evaluator;
-            Definitions = ruleSet.Definitions;
+            Definitions = definitions;
         }
 
         /// <summary>
@@ -287,7 +287,18 @@ namespace ConfigCraft.Controls
             DependencyRuleSet ruleSet, NameChanges keyChanges, NameChanges categoryNameChanges)
         {
             CommitPendingInputs();
-            return new SettingInputGroup(ruleSet, _evaluator.Redefine(ruleSet, keyChanges, categoryNameChanges));
+            return new SettingInputGroup(
+                _evaluator.Redefine(ruleSet, keyChanges, categoryNameChanges), ruleSet.Definitions);
+        }
+
+        /// <summary>
+        /// 保存する内容を直接編集した結果に置き換えた、新しい入力用 Control を作成します。
+        /// 引き継ぎ方は <see cref="DependencyEvaluator.Edit"/> と同じです。元の Control の値は変えません。
+        /// </summary>
+        public SettingInputGroup Edit(ConfigDocument document)
+        {
+            CommitPendingInputs();
+            return new SettingInputGroup(_evaluator.Edit(document), Definitions);
         }
 
         /// <summary>作成したすべての入力用 Control と、エラーの表示を破棄します。</summary>

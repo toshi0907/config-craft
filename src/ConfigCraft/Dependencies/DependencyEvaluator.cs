@@ -220,6 +220,82 @@ namespace ConfigCraft.Dependencies
             UpdateAllStatuses();
         }
 
+        /// <summary>
+        /// 保存する内容を直接編集した結果に置き換え、編集に現れない、無効な設定の値と保存の基準を引き継いで作成します。
+        /// ファイルを開いた時と同じく、条件を満たしていても値の自動設定は行いません。
+        /// </summary>
+        private DependencyEvaluator(DependencyEvaluator previous, ConfigDocument document)
+        {
+            _definitions = previous._definitions;
+            _ruleSet = previous._ruleSet;
+            _enabled = new Dictionary<string, bool>(_definitions.Items.Count);
+            _getEffectiveValue = GetEffectiveValue;
+            _source = document;
+            _sourceHasEntries = document.Entries.Any();
+            bool isNewFile = !_sourceHasEntries;
+
+            // 編集した内容に書かれている設定の値。
+            var writtenValues = new Dictionary<string, string>();
+            foreach (EntryLine entry in document.Entries)
+            {
+                SettingDefinition definition = _definitions.FindForEntry(entry);
+                if (definition != null)
+                {
+                    writtenValues[definition.Key] = GetWrittenValue(definition, entry);
+                }
+            }
+            _values = new Dictionary<string, string>(_definitions.Items.Count);
+            foreach (SettingDefinition definition in _definitions.Items)
+            {
+                string value;
+                if (!writtenValues.TryGetValue(definition.Key, out value))
+                {
+                    // 保存の対象だった設定は、行が取り除かれている。それ以外は、編集する内容に含まれていなかった。
+                    // 設定が1つもなくなれば、隠れていた値も含めて、新しいファイルと同じ状態にする。
+                    value = isNewFile || previous.IsSaved(definition.Key)
+                        ? GetUnwrittenValue(definition, isNewFile)
+                        : previous._values[definition.Key];
+                }
+                _values.Add(definition.Key, value);
+            }
+            _writtenKeys = new HashSet<string>(previous._writtenKeys.Where(k => !previous.IsSaved(k)));
+            _writtenKeys.UnionWith(writtenValues.Keys);
+
+            // 開いた時と同じ規則で決める。ただし、編集の前から行がないカテゴリのチェックは変えない。
+            _categoryChecked = _definitions.Categories.ToDictionary(
+                c => c.Name,
+                c => isNewFile
+                    ? c.IsCheckedInitially
+                    : previous._categoryChecked[c.Name] && !c.SettingKeys.Any(previous.IsSaved));
+            CheckSelfAndAncestors(
+                _definitions.Categories.Where(c => c.SettingKeys.Any(writtenValues.ContainsKey)), _categoryChecked);
+            EvaluateAll();
+
+            _savedValues = new Dictionary<string, string>(previous._savedValues);
+            // 値の変更は保存の基準と比べて判定できるため、それ以外の、行の並びやコメントなどの変更だけを調べる。
+            // 加えても無効で保存されない設定の行は、変更に含めない。
+            _hasUnsavedLineChanges = previous._hasUnsavedLineChanges
+                || !previous.CreateDocument().Lines.Select(GetTextWithoutValue)
+                    .SequenceEqual(document.Lines.Where(IsLineSaved).Select(GetTextWithoutValue));
+            UpdateAllStatuses();
+        }
+
+        /// <summary>元の設定ファイルの行を保存するかどうか。無効な設定の行は保存しません。</summary>
+        private bool IsLineSaved(ConfigLine line)
+        {
+            var entry = line as EntryLine;
+            SettingDefinition definition = entry == null ? null : _definitions.FindForEntry(entry);
+            return definition == null || IsSaved(definition.Key);
+        }
+
+        /// <summary>行の内容を、定義のある設定の値を除いて返します。</summary>
+        private string GetTextWithoutValue(ConfigLine line)
+        {
+            var entry = line as EntryLine;
+            SettingDefinition definition = entry == null ? null : _definitions.FindForEntry(entry);
+            return definition == null ? line.ToText() : definition.Key + "=," + entry.Comment;
+        }
+
         /// <summary>保存できるかどうか。選択肢や範囲から外れた値などがあると保存できません。</summary>
         public bool CanSave
         {
@@ -266,6 +342,26 @@ namespace ConfigCraft.Dependencies
                 throw new ArgumentNullException("categoryNameChanges");
             }
             return new DependencyEvaluator(this, ruleSet, keyChanges, categoryNameChanges);
+        }
+
+        /// <summary>
+        /// 保存する内容を、<see cref="CreateDocument"/> の内容を直接編集した結果に置き換えたものを作成します。
+        /// </summary>
+        /// <remarks>
+        /// 行を取り除いた設定は、ファイルに書かれていない時の値にします。無効か非表示で、行がなかった設定の値は引き継ぎます。
+        /// ただし、すべての設定の行を取り除くと、それらの値も含めて、新しいファイルと同じ状態にします。
+        /// カテゴリのチェックは、属する設定の行を加えると付け、属する設定の行をすべて取り除くと外します。
+        /// 同じ設定の行が複数ある内容は、先に <see cref="DuplicateEntry"/> で調べて取り除いてください。
+        /// </remarks>
+        /// <param name="document">編集した結果。元として使い続けるため、渡した後は変更しないでください。</param>
+        /// <exception cref="InvalidOperationException">今の値が保存できないため、編集する前の内容がありません。</exception>
+        public DependencyEvaluator Edit(ConfigDocument document)
+        {
+            if (document == null)
+            {
+                throw new ArgumentNullException("document");
+            }
+            return new DependencyEvaluator(this, document);
         }
 
         /// <summary>元の設定ファイルの行の数。</summary>

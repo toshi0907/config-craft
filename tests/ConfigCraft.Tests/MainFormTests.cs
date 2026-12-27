@@ -1120,6 +1120,112 @@ namespace ConfigCraft.Tests
             AssertEditing("app.txt", "a=1,\r\nname=b,\r\n");
         }
 
+        [TestMethod]
+        public void プレビューに貼り付けた設定を適用すると入力欄に反映する()
+        {
+            Open("app.txt", "name=b,\r\n");
+            EditPreview("name=b,\r\nhost=x,\r\n");
+            Assert.AreEqual("app.txt* - ConfigCraft", _form.Text);
+            Assert.IsFalse(_tree.Enabled);
+
+            Assert.IsTrue(_form.ApplyPreviewEdit());
+
+            Assert.IsFalse(_preview.IsEditing);
+            Assert.IsTrue(_tree.Enabled);
+            Assert.AreEqual("x", _tree.Source.Find("host").Value);
+            CollectionAssert.AreEqual(new[] { true, false }, GetCategoryChecks());
+            AssertEditing("app.txt*", "name=b,\r\nhost=x,\r\n");
+            Assert.AreEqual(0, _dialogs.RegistrationCount);
+            Assert.AreEqual(0, _dialogs.Errors.Count);
+        }
+
+        [TestMethod]
+        public void 直接の編集に誤りか重複があれば理由を表示して編集を続ける()
+        {
+            Open("app.txt", "name=b,\r\n");
+            foreach (string[] test in new[]
+            {
+                new[] { "name=b,\r\nhost\r\n", "2行目: " },
+                new[] { "name=b,\r\n\r\nname=S3cret,\r\n", "1行目と3行目: name" }
+            })
+            {
+                _dialogs.Errors.Clear();
+                EditPreview(test[0]);
+
+                Assert.IsFalse(_form.ApplyPreviewEdit());
+                Assert.IsFalse(_form.SaveFile());
+
+                StringAssert.Contains(_dialogs.Errors.First(), test[1]);
+                Assert.IsFalse(_dialogs.Errors.First().Contains("S3cret"));
+                Assert.AreEqual(2, _dialogs.Errors.Count);
+                Assert.IsTrue(_preview.IsEditing);
+                Assert.AreEqual(test[0], _preview.EditedText);
+                Assert.AreEqual("b", _tree.Source.GetValue("name"));
+                Assert.AreEqual("name=b,\r\n", Read("app.txt"));
+            }
+        }
+
+        [TestMethod]
+        public void 直接の編集を適用せずに保存すると反映してから保存する()
+        {
+            Open("app.txt", "name=b,\r\n");
+            EditPreview("# 説明\r\nname=c,\r\n");
+            Assert.IsTrue(_form.SaveFile());
+            Assert.AreEqual("# 説明\r\nname=c,\r\n", Read("app.txt"));
+            AssertEditing("app.txt", "# 説明\r\nname=c,\r\n");
+        }
+
+        [TestMethod]
+        public void 適用していない直接の編集を失う前に確認する()
+        {
+            Open("app.txt", "name=b,\r\n");
+            EditPreview("name=c,\r\n");
+            _dialogs.Answer = DialogResult.Cancel;
+            _form.CreateNewFile();
+            Assert.IsTrue(_preview.IsEditing);
+
+            _dialogs.Answer = DialogResult.No;
+            _form.CreateNewFile();
+            Assert.IsFalse(_preview.IsEditing);
+            Assert.IsTrue(_tree.Enabled);
+            AssertEditing("無題", "host=,\r\nname=,\r\n");
+            Assert.AreEqual(2, _dialogs.ConfirmedNames.Count);
+            Assert.AreEqual("name=b,\r\n", Read("app.txt"));
+        }
+
+        [TestMethod]
+        public void 直接の編集で加えた定義にない設定だけを登録できる()
+        {
+            WriteSettings();
+            _dialogs.Register = form => { };
+            Open("app.txt", "name=b,\r\nold=1,\r\n");
+            Assert.AreEqual(1, _dialogs.RegistrationCount);
+
+            // 前に登録しなかった設定は、尋ね直さない。
+            EditPreview("name=c,\r\nold=1,\r\n");
+            Assert.IsTrue(_form.ApplyPreviewEdit());
+            Assert.AreEqual(1, _dialogs.RegistrationCount);
+
+            _dialogs.Register = form =>
+            {
+                CollectionAssert.AreEqual(new[] { "added" }, GetCheckedKeys(form));
+                Assert.IsTrue(form.Register());
+            };
+            EditPreview("added=x,\r\nname=c,\r\nold=1,\r\n");
+            Assert.IsTrue(_form.ApplyPreviewEdit());
+            Assert.AreEqual(2, _dialogs.RegistrationCount);
+            Assert.AreEqual("x", _tree.Source.Find("added").Value);
+            Assert.IsNull(_tree.Source.Find("old"));
+            AssertEditing("app.txt*", "added=x,\r\nname=c,\r\nold=1,\r\n");
+        }
+
+        private void EditPreview(string text)
+        {
+            _preview.BeginEdit();
+            Assert.IsTrue(_preview.IsEditing);
+            _preview.Controls.OfType<TextBox>().Single().Text = text;
+        }
+
         private static void SelectRows(RegistrationForm form, params string[] keys)
         {
             foreach (ListViewItem row in GetInput<ListView>(form, "_listView").Items)

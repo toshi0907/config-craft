@@ -61,7 +61,7 @@
     <span class="mark" style="left:23%;top:9%" aria-hidden="true">2</span>
     <span class="mark" style="left:10%;top:40%" aria-hidden="true">3</span>
     <span class="mark" style="left:45%;top:28%" aria-hidden="true">4</span>
-    <span class="mark" style="left:67%;top:22%" aria-hidden="true">5</span>
+    <span class="mark" style="left:64%;top:22%" aria-hidden="true">5</span>
     <span class="mark" style="left:86%;top:50%" aria-hidden="true">6</span>
   </div>
   <figcaption>起動した直後の画面</figcaption>
@@ -72,7 +72,7 @@
   <li><strong>カテゴリの一覧</strong>：選んだカテゴリの設定が、中央に表示されます。チェックを外すと、そのカテゴリの設定を使わない状態になります。カテゴリに属さない設定は、最後の「（カテゴリなし）」を選ぶと表示されます。</li>
   <li><strong>入力欄</strong>：選んだカテゴリの設定の値を入力します。下位のカテゴリの設定も、続けて字下げして表示されます。</li>
   <li><strong>必須とエラーの印</strong>：赤い「*」は必須の設定です。入力欄の右の赤いアイコンは、未入力などの問題を示します。問題のある設定があるカテゴリは、一覧で赤くなり、その数が付きます。</li>
-  <li><strong>プレビュー</strong>：保存されるファイルの内容です。入力に合わせて変わります。直接は編集できません。</li>
+  <li><strong>プレビュー</strong>：保存されるファイルの内容です。入力に合わせて変わります。「編集」を押すと、<a href="#paste">直接編集</a>できます。</li>
 </ol>
 <p>カテゴリの一覧、入力欄、プレビューの境界は、ドラッグして動かせます。設定がとても多い時は、プレビューは入力が止まってから少し遅れて変わります。</p>
 
@@ -107,6 +107,23 @@
   <img src="images/menu.png" alt="メニュー「ファイル」を開いた画面">
   <figcaption>メニュー「ファイル」</figcaption>
 </figure>
+
+<h3 id="paste">ほかのファイルから設定を貼り付ける</h3>
+<ol class="steps">
+  <li>ほかの設定ファイルなどで、<code>キー=値,</code> の形の行をコピーします。</li>
+  <li>プレビューの上の「編集」を押し、貼り付けます。文字を直接書き換えることもできます。</li>
+  <li>「適用」を押すと、入力欄に反映されます。やめる時は「取消」を押します。</li>
+</ol>
+<figure>
+  <img src="images/preview-edit.png" alt="プレビューを編集できる状態にして、2行を貼り付けた画面。上に「適用」と「取消」のボタンがある">
+  <figcaption>プレビューの末尾に、「暗号化」の設定を貼り付けたところ</figcaption>
+</figure>
+<ul>
+  <li>同じ設定の行がすでにある時は、行の番号が表示されます。使わない方の行を削除してから、もう一度「適用」を押してください。</li>
+  <li>まだ登録されていない設定を貼り付けると、「適用」を押した時に、登録する画面が表示されます。</li>
+  <li>編集している間は、左の一覧と入力欄は使えません。「適用」を押さずに保存すると、適用してから保存します。</li>
+  <li>「編集」を押せない時は、プレビューに表示された設定を先に直してください。</li>
+</ul>
 <table>
   <thead><tr><th>操作</th><th>キー</th><th>内容</th></tr></thead>
   <tbody>

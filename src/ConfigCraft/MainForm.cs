@@ -54,6 +54,8 @@ namespace ConfigCraft
             _definitionFolder = definitionFolder;
             _dialogs = dialogs;
             InitializeComponent();
+            _previewPanel.EditingChanged += OnPreviewEditingChanged;
+            _previewPanel.ApplyRequested += (sender, e) => ApplyPreviewEdit();
             ShowNewFile();
         }
 
@@ -121,6 +123,51 @@ namespace ConfigCraft
             }
             string path = _dialogs.SelectFileToSave(this, _filePath);
             return path != null && SaveTo(path);
+        }
+
+        /// <summary>
+        /// プレビューを直接編集していれば、その内容を設定に反映して編集を終えます。
+        /// 形式の誤りか、同じ設定の行の重複があれば、行の番号と理由を表示し、編集を続けられるようにします。
+        /// 加えた行に、設定定義ファイルに定義がない設定があれば、登録する画面を表示します。
+        /// </summary>
+        /// <returns>反映できたか、編集していなければ true。</returns>
+        public bool ApplyPreviewEdit()
+        {
+            if (!_previewPanel.HasEdits)
+            {
+                _previewPanel.EndEdit();
+                return true;
+            }
+            ConfigDocument previous = _inputGroup.CreateDocument();
+            ConfigDocument document;
+            try
+            {
+                document = ConfigDocument.Parse(_previewPanel.EditedText, previous.Encoding);
+            }
+            catch (ConfigFormatException ex)
+            {
+                ShowPreviewError(ex.LineNumber, ex.Message);
+                return false;
+            }
+            IList<DuplicateEntry> duplicates = DuplicateEntry.Find(document, _ruleSet.Definitions);
+            if (duplicates.Count > 0)
+            {
+                string message = "同じ設定の行が重複しています。使わない方の行を削除してください。"
+                    + Environment.NewLine + Environment.NewLine
+                    + string.Join(Environment.NewLine, duplicates.Take(MaxShownErrors).Select(
+                        d => string.Format("{0}行目と{1}行目: {2}", d.FirstLineNumber, d.LineNumber, d.Key)));
+                if (duplicates.Count > MaxShownErrors)
+                {
+                    message += Environment.NewLine
+                        + string.Format("ほか {0} 件", duplicates.Count - MaxShownErrors);
+                }
+                ShowPreviewError(duplicates[0].LineNumber, message);
+                return false;
+            }
+            ShowInputGroup(_inputGroup.Edit(document));
+            UpdateTitle();
+            RegisterUnregisteredSettings(GetAddedUnregisteredEntries(previous, document));
+            return true;
         }
 
         /// <summary>
@@ -196,7 +243,7 @@ namespace ConfigCraft
         }
 
         /// <summary>
-        /// 開いた設定ファイルに、設定定義ファイルに定義がない設定があれば、登録する画面を表示し、登録した設定を入力欄に加えます。
+        /// 設定ファイルの内容に、設定定義ファイルに定義がない設定があれば、登録する画面を表示し、登録した設定を入力欄に加えます。
         /// </summary>
         private void RegisterUnregisteredSettings(ConfigDocument document)
         {
@@ -223,6 +270,31 @@ namespace ConfigCraft
                     Redefine(form.SavedRuleSet, NameChanges.None, NameChanges.None);
                 }
             }
+        }
+
+        /// <summary>
+        /// 直接の編集で加わった、定義がない設定の行を返します。登録しないことを選んだ設定を、編集のたびに尋ねないようにします。
+        /// 同じキーの行は、値の違いから種類を推測できるように、前からあるものも含めます。
+        /// </summary>
+        private ConfigDocument GetAddedUnregisteredEntries(ConfigDocument previous, ConfigDocument document)
+        {
+            var previousTexts = new HashSet<string>(previous.Entries.Select(e => e.Key + "=" + e.Value));
+            List<EntryLine> entries = document.Entries
+                .Where(e => _ruleSet.Definitions.FindForEntry(e) == null).ToList();
+            var addedKeys = new HashSet<string>(
+                entries.Where(e => !previousTexts.Contains(e.Key + "=" + e.Value)).Select(e => e.Key));
+            var added = new ConfigDocument();
+            foreach (EntryLine entry in entries.Where(e => addedKeys.Contains(e.Key)))
+            {
+                added.Lines.Add(entry);
+            }
+            return added;
+        }
+
+        private void ShowPreviewError(int lineNumber, string message)
+        {
+            _previewPanel.SelectLine(lineNumber);
+            _dialogs.ShowError(this, message);
         }
 
         /// <summary>
@@ -289,7 +361,7 @@ namespace ConfigCraft
         {
             // 入力途中の内容も、変更として扱う。
             _inputGroup.CommitPendingInputs();
-            if (!_inputGroup.IsModified)
+            if (!IsModified)
             {
                 return true;
             }
@@ -326,10 +398,14 @@ namespace ConfigCraft
             return true;
         }
 
-        /// <summary>保存できない値があれば、対象の設定と理由を表示します。</summary>
+        /// <summary>保存できない値があれば、対象の設定と理由を表示します。プレビューを直接編集していれば、先に反映します。</summary>
         /// <returns>保存できれば true。</returns>
         private bool ConfirmSavable()
         {
+            if (!ApplyPreviewEdit())
+            {
+                return false;
+            }
             // 入力途中の内容も、ここで確定する。
             if (_inputGroup.CanSave)
             {
@@ -371,9 +447,15 @@ namespace ConfigCraft
             UpdateTitle();
         }
 
+        /// <summary>未保存の変更があるかどうか。プレビューの、まだ反映していない編集も含めます。</summary>
+        private bool IsModified
+        {
+            get { return _inputGroup.IsModified || _previewPanel.HasEdits; }
+        }
+
         private void UpdateTitle()
         {
-            Text = GetFileName() + (_inputGroup.IsModified ? "*" : string.Empty) + " - ConfigCraft";
+            Text = GetFileName() + (IsModified ? "*" : string.Empty) + " - ConfigCraft";
         }
 
         private string GetFileName()
@@ -383,6 +465,16 @@ namespace ConfigCraft
 
         private void OnPreviewOutdated(object sender, EventArgs e)
         {
+            UpdateTitle();
+        }
+
+        private void OnPreviewEditingChanged(object sender, EventArgs e)
+        {
+            // 編集している内容と食い違わないように、終えるまで、ほかで設定を変えられないようにする。
+            bool isEditing = _previewPanel.IsEditing;
+            _settingTreePanel.Enabled = !isEditing;
+            _editDefinitionsMenuItem.Enabled = !isEditing;
+            _editDependenciesMenuItem.Enabled = !isEditing;
             UpdateTitle();
         }
 
