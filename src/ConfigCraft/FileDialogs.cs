@@ -1,5 +1,4 @@
-﻿using System;
-using System.IO;
+﻿using System.IO;
 using System.Windows.Forms;
 
 namespace ConfigCraft
@@ -7,11 +6,8 @@ namespace ConfigCraft
     /// <summary>Windows 標準のダイアログを使います。</summary>
     internal sealed class FileDialogs : IFileDialogs
     {
-        private const string Extension = "txt";
-        private const string Filter = "設定ファイル (*.txt)|*.txt|すべてのファイル (*.*)|*.*";
-
-        // Filter の中の「すべてのファイル」の番号（1から始まる）。
-        private const int AllFilesFilterIndex = 2;
+        // 先頭の種類が、ダイアログを開いた時の既定になる。
+        private const string Filter = "すべてのファイル (*.*)|*.*|設定ファイル (*.txt)|*.txt";
 
         public string SelectFileToOpen(IWin32Window owner)
         {
@@ -24,18 +20,14 @@ namespace ConfigCraft
 
         public string SelectFileToSave(IWin32Window owner, string currentPath)
         {
-            using (var dialog = new SaveFileDialog { DefaultExt = Extension, Filter = Filter })
+            // DefaultExt を指定すると、「すべてのファイル」でも拡張子のない名前に付け足されるため、指定しない。
+            // 「設定ファイル」を選んだ時は、Filter の拡張子が補われる。
+            using (var dialog = new SaveFileDialog { Filter = Filter })
             {
                 if (currentPath != null)
                 {
                     dialog.InitialDirectory = Path.GetDirectoryName(currentPath);
                     dialog.FileName = Path.GetFileName(currentPath);
-                    if (!string.Equals(
-                        Path.GetExtension(currentPath), "." + Extension, StringComparison.OrdinalIgnoreCase))
-                    {
-                        // ほかの拡張子のファイル名に .txt を付け足さないようにする。
-                        dialog.FilterIndex = AllFilesFilterIndex;
-                    }
                 }
                 return dialog.ShowDialog(owner) == DialogResult.OK ? dialog.FileName : null;
             }
