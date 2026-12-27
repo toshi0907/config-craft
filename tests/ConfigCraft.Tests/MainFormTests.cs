@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Threading;
 using System.Windows.Forms;
 using ConfigCraft.Controls;
 using ConfigCraft.Definitions;
@@ -954,6 +955,33 @@ namespace ConfigCraft.Tests
             // 登録した設定は、もう表示しない。
             _dialogs.Register = null;
             Open("app.txt", text);
+            Assert.AreEqual(1, _dialogs.RegistrationCount);
+        }
+
+        [TestMethod]
+        public void 登録する画面を表示すると例外を発生させずにすべての行を数える()
+        {
+            WriteSettings();
+            var exceptions = new List<Exception>();
+            ThreadExceptionEventHandler handler = (sender, e) => exceptions.Add(e.Exception);
+            _dialogs.Register = form =>
+            {
+                // 一覧が行を追加する途中の例外は、Show の呼び出し元には伝わらない。
+                Application.ThreadException += handler;
+                try
+                {
+                    form.Show();
+                }
+                finally
+                {
+                    Application.ThreadException -= handler;
+                }
+                CollectionAssert.AreEqual(new Exception[0], exceptions);
+                Assert.AreEqual(
+                    "全 3 件　登録する: 3 件　選んだ行: 0 件", GetInput<Label>(form, "_countLabel").Text);
+                Assert.IsTrue(GetInput<Button>(form, "_registerButton").Enabled);
+            };
+            Open("app.txt", "a=1,\r\nb=2,\r\nc=x,\r\n");
             Assert.AreEqual(1, _dialogs.RegistrationCount);
         }
 
