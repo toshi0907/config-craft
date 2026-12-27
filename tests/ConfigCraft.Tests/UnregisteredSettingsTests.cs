@@ -27,13 +27,13 @@ namespace ConfigCraft.Tests
             AssertGuessed(SettingType.Number, "2", "-1", "10", "1.0", "0.25", "79228162514264337593543950335");
             AssertGuessed(
                 SettingType.Text,
-                "", "a", "007", "+1", ".5", "1.", "1e3", "1,000", "192.168.0.1", "true", "79228162514264337593543950336");
+                "", "a", "007", "+1", ".5", "1.", "1e3", "192.168.0.1", "true", "79228162514264337593543950336");
         }
 
         [TestMethod]
         public void 推測した種類で登録した定義に値が合う()
         {
-            string[] values = { "0", "-1", "1.50", "0.0000000000000000000000000001", "007", "", "a=b,c" };
+            string[] values = { "0", "-1", "1.50", "0.0000000000000000000000000001", "007", "", "a=b;c" };
             UnregisteredSettings settings = Create(
                 string.Concat(values.Select((v, i) => "k" + i + "=" + v + ",\r\n")));
 

@@ -90,13 +90,26 @@ namespace ConfigCraft.Config
             {
                 throw new ConfigFormatException(lineNumber, "キーが空です。");
             }
-            if (line[line.Length - 1] != ',')
+
+            // 値に「,」と「#」は使えないため、最初の「,」が値の終わりになる。
+            int end = line.IndexOfAny(new[] { ',', '#' }, separator + 1);
+            if (end < 0)
             {
                 throw new ConfigFormatException(lineNumber, "行末に「,」がありません。");
             }
-
-            string value = line.Substring(separator + 1, line.Length - separator - 2);
-            return new EntryLine(line.Substring(0, separator), value);
+            if (line[end] == '#')
+            {
+                throw new ConfigFormatException(
+                    lineNumber, "値に「#」は使えません。コメントは、値の終わりの「,」の後ろに書いてください。");
+            }
+            string comment = line.Substring(end + 1);
+            if (!EntryLine.IsComment(comment))
+            {
+                throw new ConfigFormatException(
+                    lineNumber, "値に「,」は使えません。値の終わりの「,」の後ろには、「#」で始まるコメントだけを書けます。");
+            }
+            return new EntryLine(
+                line.Substring(0, separator), line.Substring(separator + 1, end - separator - 1), comment);
         }
     }
 }

@@ -121,7 +121,7 @@ namespace ConfigCraft.Tests
 
             Assert.IsTrue(document.Lines.OfType<CommentLine>().Any());
             Assert.IsTrue(document.Lines.OfType<BlankLine>().Any());
-            Assert.IsTrue(document.Entries.Any(e => e.Value.Contains("=") && e.Value.Contains(",")));
+            Assert.IsTrue(document.Entries.Any(e => e.Value.Contains("=") && e.Comment.Length > 0));
             Assert.IsTrue(document.Entries.Any(e => _ruleSet.Definitions.Find(e.Key) == null));
         }
 
