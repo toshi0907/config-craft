@@ -101,7 +101,7 @@
   <li>メニュー「ファイル」の「新規作成」を選びます。起動した直後なら不要です。</li>
   <li>入力欄に値を入力します。</li>
   <li>右のプレビューで内容を確かめます。</li>
-  <li>「ファイル」の「名前を付けて保存」を選び、保存先とファイル名を決めます。拡張子を省略すると <code>.txt</code> が付きます。</li>
+  <li>「ファイル」の「名前を付けて保存」を選び、保存先とファイル名を決めます。ファイル名は、<code>app.txt</code> のように拡張子まで入力します。</li>
 </ol>
 <figure>
   <img src="images/menu.png" alt="メニュー「ファイル」を開いた画面">
@@ -128,7 +128,7 @@
 </ol>
 <figure>
   <img src="images/opened.png" alt="app.txt を開き、入力欄とプレビューに内容が表示された画面">
-  <figcaption><code>app.txt</code> を開いた画面。コメント（<code>#</code> の行）と空行は、保存しても残ります</figcaption>
+  <figcaption><code>app.txt</code> を開いた画面。コメント（<code>#</code> の後ろ）と空行は、保存しても残ります</figcaption>
 </figure>
 <p>値を変えると、タイトルに「*」が付きます。元の値に戻すか保存すると消えます。</p>
 <figure>
@@ -374,7 +374,8 @@ host=server.example.com,
 port=8080,</code></pre>
 <ul>
   <li>1行に1つ、<code>キー=値,</code> の形で書きます。最後の行にも、末尾のカンマが必要です。</li>
-  <li><code>#</code> で始まる行はコメントです。行の途中の <code>#</code> は値の一部になります。</li>
+  <li><code>#</code> で始まる行はコメントです。<code>host=1234, # comment</code> のように、値の後ろのカンマに続けてコメントを書くこともできます。どちらも、保存しても残ります。</li>
+  <li>値には <code>,</code> と <code>#</code> を使えません。入力欄に入力した時も、直すまで保存できません。</li>
   <li>「文字コードが UTF-8 ではありません。」と表示された時は、メモ帳などで UTF-8 を選んで保存し直します。</li>
 </ul>
 

@@ -37,7 +37,7 @@ namespace ConfigCraft.Definitions
                 throw new ArgumentException("表示名が空です。");
             }
             Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
-            SpecifiedInitialValue = initialValue == null ? null : EntryLine.NormalizeValue(initialValue);
+            SpecifiedInitialValue = initialValue == null ? null : EntryLine.NormalizeValue(initialValue, "初期値");
             IsRequired = isRequired;
         }
 
@@ -128,9 +128,9 @@ namespace ConfigCraft.Definitions
             string label = null,
             string description = null,
             string initialValue = null)
-            : base(key, label, description, initialValue, false, EntryLine.NormalizeValue(fixedValue))
+            : base(key, label, description, initialValue, false, EntryLine.NormalizeValue(fixedValue, "固定値"))
         {
-            FixedValue = EntryLine.NormalizeValue(fixedValue);
+            FixedValue = EntryLine.NormalizeValue(fixedValue, "固定値");
         }
 
         /// <summary>設定ファイルに書く値。</summary>
@@ -160,7 +160,7 @@ namespace ConfigCraft.Definitions
                 ? EntryLine.NormalizeKey(key)
                 : CreateKey(
                     EntryLine.NormalizeKey(key.Substring(0, separator)),
-                    EntryLine.NormalizeValue(key.Substring(separator + 1)));
+                    EntryLine.NormalizeValue(key.Substring(separator + 1), "固定値"));
         }
     }
 
@@ -328,6 +328,10 @@ namespace ConfigCraft.Definitions
 
         public override string Validate(string value)
         {
+            if (!EntryLine.IsWritable(value))
+            {
+                return "「,」と「#」は使えません。";
+            }
             return value.Length > MaxLength
                 ? string.Format("最大文字数 {0} を超えています。", MaxLength)
                 : null;
@@ -351,7 +355,7 @@ namespace ConfigCraft.Definitions
                 throw new ArgumentNullException("options");
             }
             // 設定ファイルの値と比べられるように、値と同じ規則で整える。
-            List<string> values = options.Select(EntryLine.NormalizeValue).ToList();
+            List<string> values = options.Select(o => EntryLine.NormalizeValue(o, "選択肢")).ToList();
             if (values.Count == 0)
             {
                 throw new ArgumentException("選択肢がありません。");

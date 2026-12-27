@@ -354,6 +354,25 @@ namespace ConfigCraft.Tests
             AssertItemError(@"""key"":""k"",""type"":""text"",""required"":null");
         }
 
+        [TestMethod]
+        public void 設定ファイルに書けない文字を含む値を拒否する()
+        {
+            foreach (string value in new[] { "a,b", "#fff", "a,", "," })
+            {
+                AssertItemError(@"""key"":""k"",""type"":""text"",""default"":""" + value + @"""");
+                AssertItemError(@"""key"":""k"",""type"":""choice"",""options"":[""a"",""" + value + @"""]");
+                AssertItemError(@"""key"":""k"",""type"":""fixed"",""value"":""" + value + @"""");
+                Assert.AreEqual("「,」と「#」は使えません。", new TextDefinition("k").Validate(value));
+            }
+            Assert.IsNull(new TextDefinition("k").Validate("a=b"));
+
+            // 値ではない項目には使える。
+            SettingDefinition definition = SettingDefinitions.Parse(
+                @"{""settings"":[{""key"":""k"",""type"":""text"",""label"":""a,#"",""description"":""b,#""}]}").Items[0];
+            Assert.AreEqual("a,#", definition.Label);
+            Assert.AreEqual("b,#", definition.Description);
+        }
+
         private static string JoinNames(IEnumerable<CategoryDefinition> categories)
         {
             return string.Join(",", categories.Select(c => c.Name));

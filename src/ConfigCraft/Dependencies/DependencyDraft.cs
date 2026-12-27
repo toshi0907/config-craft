@@ -142,7 +142,7 @@ namespace ConfigCraft.Dependencies
             if (rule.HasOptions)
             {
                 rule.Options = SettingDraft.JoinOptions(
-                    reader.RequiredStringArray("options").Select(EntryLine.NormalizeValue).ToArray());
+                    reader.RequiredStringArray("options").Select(o => EntryLine.NormalizeValue(o)).ToArray());
             }
 
             PropertyReader condition = reader.RequiredObject("when");

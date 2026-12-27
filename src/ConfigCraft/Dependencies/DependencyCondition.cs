@@ -55,7 +55,7 @@ namespace ConfigCraft.Dependencies
             {
                 throw new ArgumentNullException("definition");
             }
-            value = EntryLine.NormalizeValue(value);
+            value = EntryLine.NormalizeValue(value, "比べる値");
 
             _isNumber = definition is NumberDefinition;
             if (_isNumber && !NumberDefinition.TryParse(value, out _number))

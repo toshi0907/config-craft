@@ -69,7 +69,7 @@ namespace ConfigCraft.Controls
             }
             set
             {
-                string newValue = EntryLine.NormalizeValue(value);
+                string newValue = EntryLine.NormalizeInput(value);
                 CommitPendingInput();
                 ChangeValue(newValue);
             }

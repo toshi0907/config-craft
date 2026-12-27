@@ -166,6 +166,30 @@ namespace ConfigCraft.Tests
             AssertError(d => d.Settings[1].Key = "", d => d.Settings[1], "キーが空");
             AssertError(d => d.Settings[1].Key = " a", d => d.Settings[1], "キー「a」が重複");
             AssertError(d => d.Settings[0].MaxLength = "x", d => d.Settings[0], "最大文字数");
+            AssertError(
+                d =>
+                {
+                    d.Settings[0].HasInitialValue = true;
+                    d.Settings[0].InitialValue = "a,b";
+                },
+                d => d.Settings[0],
+                "初期値に「,」と「#」は使えません。");
+            AssertError(
+                d =>
+                {
+                    d.Settings[0].Type = SettingType.Choice;
+                    d.Settings[0].Options = "a\r\n#b";
+                },
+                d => d.Settings[0],
+                "選択肢に「,」と「#」は使えません。");
+            AssertError(
+                d =>
+                {
+                    d.Settings[0].Type = SettingType.Fixed;
+                    d.Settings[0].FixedValue = "#";
+                },
+                d => d.Settings[0],
+                "固定値に「,」と「#」は使えません。");
             AssertError(d => d.Settings[0].Type = SettingType.Choice, d => d.Settings[0], "選択肢がありません");
             AssertError(
                 d =>

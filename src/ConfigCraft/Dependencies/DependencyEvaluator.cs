@@ -262,7 +262,7 @@ namespace ConfigCraft.Dependencies
         public void SetValue(string key, string value)
         {
             ThrowIfUndefined(key);
-            string newValue = EntryLine.NormalizeValue(value);
+            string newValue = EntryLine.NormalizeInput(value);
             Change(() => _values[key] = newValue);
         }
 
@@ -335,11 +335,11 @@ namespace ConfigCraft.Dependencies
                 if (definition == null)
                 {
                     // 値を書き換えられる行なので、元のファイルの行と共有しない。
-                    document.Lines.Add(new EntryLine(entry.Key, entry.Value));
+                    document.Lines.Add(new EntryLine(entry.Key, entry.Value, entry.Comment));
                 }
                 else if (IsSaved(definition.Key))
                 {
-                    document.Lines.Add(CreateEntry(definition));
+                    document.Lines.Add(CreateEntry(definition, entry));
                 }
             }
             return document;
@@ -393,11 +393,30 @@ namespace ConfigCraft.Dependencies
         }
 
         /// <summary>現在の値で、設定ファイルに書く行を作成します。固定値の設定は、値によらず固定値の行にします。</summary>
-        private EntryLine CreateEntry(SettingDefinition definition)
+        /// <param name="definition">設定の定義。</param>
+        /// <param name="written">置き換える元の行。行内コメントを引き継ぎます。なければ null。</param>
+        private EntryLine CreateEntry(SettingDefinition definition, EntryLine written = null)
         {
             var fixedDefinition = definition as FixedDefinition;
             return new EntryLine(
-                definition.EntryKey, fixedDefinition == null ? _values[definition.Key] : fixedDefinition.FixedValue);
+                definition.EntryKey,
+                fixedDefinition == null ? GetWritableValue(definition.Key, written) : fixedDefinition.FixedValue,
+                written == null ? string.Empty : written.Comment);
+        }
+
+        /// <summary>
+        /// 現在の値を返します。設定ファイルに書けない値を入力している間に定義を変えた場合は、
+        /// 壊れた行を作らないように、最後に保存した値を返します。それもなければ、元の行の値を返します。
+        /// </summary>
+        private string GetWritableValue(string key, EntryLine written)
+        {
+            string value = _values[key];
+            if (EntryLine.IsWritable(value))
+            {
+                return value;
+            }
+            string savedValue;
+            return _savedValues.TryGetValue(key, out savedValue) || written == null ? savedValue : written.Value;
         }
 
         /// <summary>
@@ -409,7 +428,7 @@ namespace ConfigCraft.Dependencies
             EntryLine last = _source.Entries.LastOrDefault(e => e.Key == definition.EntryKey);
             bool keepsLine = definition is FixedDefinition
                 || (!_savedSinceCreated && last != null && last.Value == _values[definition.Key]);
-            return keepsLine ? entry : CreateEntry(definition);
+            return keepsLine ? entry : CreateEntry(definition, entry);
         }
 
         /// <summary>
@@ -488,8 +507,9 @@ namespace ConfigCraft.Dependencies
                 {
                     SettingDefinition current = _definitions.Find(currentKey);
                     source.Lines.Add(current is FixedDefinition
-                        ? CreateEntry(current)
-                        : new EntryLine(current.EntryKey, previous.GetCurrentEntry(original, entry).Value));
+                        ? CreateEntry(current, entry)
+                        : new EntryLine(
+                            current.EntryKey, previous.GetCurrentEntry(original, entry).Value, entry.Comment));
                     _hasUnsavedLineChanges |=
                         currentKey != original.Key && previous._writtenKeys.Contains(original.Key);
                     continue;

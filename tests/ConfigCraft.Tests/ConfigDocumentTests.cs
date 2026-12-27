@@ -24,9 +24,36 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
-        public void 値にイコールとカンマとシャープを含められる()
+        public void 値にイコールを含められる()
         {
-            AssertEntry("url=http://example.com/?a=1,b#top,", "url", "http://example.com/?a=1,b#top");
+            AssertEntry("url=http://example.com/?a=1&b=2,", "url", "http://example.com/?a=1&b=2");
+        }
+
+        [TestMethod]
+        public void 行内コメントを維持して書き戻せる()
+        {
+            const string text = "a=1, # x\r\nb=2,#y, z=3,\r\nc=,\t  ## #\r\nd=4,\r\ne=5,#\r\n";
+
+            var document = ConfigDocument.Parse(text);
+
+            CollectionAssert.AreEqual(
+                new[] { "1", "2", "", "4", "5" }, document.Entries.Select(e => e.Value).ToArray());
+            CollectionAssert.AreEqual(
+                new[] { " # x", "#y, z=3,", "\t  ## #", "", "#" }, document.Entries.Select(e => e.Comment).ToArray());
+            Assert.AreEqual(text, document.ToText());
+
+            document.Entries.First().Value = "9";
+            Assert.AreEqual("a=9, # x", document.Entries.First().ToText());
+        }
+
+        [TestMethod]
+        public void 値のカンマとシャープを行番号付きで通知する()
+        {
+            StringAssert.Contains(AssertFormatError("a=1,\nlist=a,b,", 2), "値に「,」は使えません。");
+            StringAssert.Contains(AssertFormatError("a=1,,", 1), "値に「,」は使えません。");
+            StringAssert.Contains(AssertFormatError("list=a,b, # c", 1), "値に「,」は使えません。");
+            StringAssert.Contains(AssertFormatError("color=#fff,", 1), "値に「#」は使えません。");
+            StringAssert.Contains(AssertFormatError("a=1 # コメント", 1), "値に「#」は使えません。");
         }
 
         [TestMethod]
@@ -53,7 +80,6 @@ namespace ConfigCraft.Tests
             AssertFormatError("a=1,\nb=2", 2);
             AssertFormatError("# コメント\n\nabc,", 3);
             AssertFormatError("=1,", 1);
-            AssertFormatError("a=1, # 行末コメント", 1);
         }
 
         [TestMethod]
@@ -74,6 +100,11 @@ namespace ConfigCraft.Tests
             AssertArgumentError(() => new EntryLine("#a", "1"));
             AssertArgumentError(() => new EntryLine("a=b", "1"));
             AssertArgumentError(() => new EntryLine("a", "1\n2"));
+            AssertArgumentError(() => new EntryLine("a", "1,2"));
+            AssertArgumentError(() => new EntryLine("a", "#1"));
+            AssertArgumentError(() => new EntryLine("a", "1") { Value = "1," });
+            AssertArgumentError(() => new EntryLine("a", "1", " x"));
+            AssertArgumentError(() => new EntryLine("a", "1", "# x\nb=2,"));
             AssertArgumentError(() => new CommentLine("1\n2"));
         }
 
@@ -140,7 +171,7 @@ namespace ConfigCraft.Tests
             Assert.AreEqual(value, entry.Value);
         }
 
-        private static void AssertFormatError(string text, int lineNumber)
+        private static string AssertFormatError(string text, int lineNumber)
         {
             try
             {
@@ -149,9 +180,10 @@ namespace ConfigCraft.Tests
             catch (ConfigFormatException ex)
             {
                 Assert.AreEqual(lineNumber, ex.LineNumber);
-                return;
+                return ex.Message;
             }
             Assert.Fail("ConfigFormatException が発生しませんでした: " + text);
+            return null;
         }
 
         private static void AssertArgumentError(Action action)

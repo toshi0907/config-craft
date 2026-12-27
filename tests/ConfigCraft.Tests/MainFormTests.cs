@@ -146,6 +146,30 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 値にカンマかシャープを入力すると直すまで保存できない()
+        {
+            const string text = "name=b, # 名前\r\n";
+            Open("app.txt", text);
+            Control name = _tree.Source.Find("name").Control;
+            foreach (string value in new[] { "a,b", "a,", "#", "a, # b" })
+            {
+                _dialogs.Errors.Clear();
+                name.Text = value;
+
+                // 入力した文字は消さずに、理由を表示する。
+                Assert.AreEqual(value, name.Text);
+                StringAssert.Contains(_preview.Text, "name: 「,」と「#」は使えません。");
+                Assert.IsFalse(_form.SaveFile());
+                StringAssert.Contains(_dialogs.Errors.Single(), "「,」と「#」は使えません。");
+                Assert.AreEqual(text, Read("app.txt"));
+            }
+
+            name.Text = "a=c";
+            Assert.IsTrue(_form.SaveFile());
+            Assert.AreEqual("name=a=c, # 名前\r\n", Read("app.txt"));
+        }
+
+        [TestMethod]
         public void ファイルがない状態の上書き保存は保存先を選ぶ()
         {
             _dialogs.PathToSave = GetPath("new.txt");
