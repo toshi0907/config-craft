@@ -104,23 +104,16 @@ namespace ConfigCraft
                 throw DefinitionFileException.CreateForSaving(SettingsFileName, ex.Message, ex);
             }
 
-            string originalJson;
-            try
+            string originalJson = ReadDependenciesText(folder);
+            if (originalJson == null)
             {
-                originalJson = Read(folder, DependenciesFileName, Utf8File.ReadAllText);
-            }
-            catch (DefinitionFileException ex)
-            {
-                if (ex.InnerException is FileNotFoundException)
-                {
-                    return new DefinitionUpdate(
-                        folder,
-                        settingsJson,
-                        null,
-                        new DependencyRuleSet(definitions, Enumerable.Empty<DependencyRule>()),
-                        Enumerable.Empty<string>());
-                }
-                throw;
+                return new DefinitionUpdate(
+                    folder,
+                    settingsJson,
+                    null,
+                    null,
+                    new DependencyRuleSet(definitions, Enumerable.Empty<DependencyRule>()),
+                    Enumerable.Empty<string>());
             }
 
             var removed = new List<string>();
@@ -130,6 +123,7 @@ namespace ConfigCraft
                 return new DefinitionUpdate(
                     folder,
                     settingsJson,
+                    originalJson,
                     json == originalJson ? null : json,
                     DependencyFile.Parse(json, definitions),
                     removed);
@@ -228,7 +222,7 @@ namespace ConfigCraft
         }
 
         /// <summary>依存関係ファイルの内容を返します。ファイルがなければ null を返します。</summary>
-        private static string ReadDependenciesText(string folder)
+        internal static string ReadDependenciesText(string folder)
         {
             try
             {
