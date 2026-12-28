@@ -12,24 +12,35 @@ namespace ConfigCraft.Definitions
     /// </summary>
     public class SettingDefinitions
     {
+        private static readonly string[] NoNames = new string[0];
+
         private readonly Dictionary<string, SettingDefinition> _byKey;
-        private readonly Dictionary<string, CategoryDefinition> _categoryByKey;
         private readonly Dictionary<string, CategoryDefinition> _categoryByName;
 
-        // カテゴリごとの、紐づく設定。設定がないカテゴリは含めない。
-        private readonly ILookup<CategoryDefinition, SettingDefinition> _settingsByCategory;
+        // 設定ごとの、登録したすべての箇所。
+        private readonly Dictionary<string, ReadOnlyCollection<SettingPlace>> _placesByKey;
+
+        // カテゴリごとの、登録した設定の箇所。設定がないカテゴリは含めない。
+        private readonly ILookup<CategoryDefinition, SettingPlace> _placesByCategory;
 
         // 上位カテゴリの名称ごとの、直下のカテゴリ。
         private readonly ILookup<string, CategoryDefinition> _childrenByParentName;
 
         /// <param name="items">すべての設定の定義。</param>
         /// <param name="categories">すべてのカテゴリの定義。省略時はカテゴリなし。</param>
+        /// <param name="categoryNames">
+        /// 複数のカテゴリに登録した設定の、キーごとのカテゴリの名称。先に並べたものほど、設定の行として書くことを優先します。
+        /// 省略した設定では、<paramref name="categories"/> の順にします。
+        /// </param>
         /// <exception cref="ArgumentException">
-        /// キーかカテゴリの名称が重複しているか、カテゴリに、定義にない設定かほかのカテゴリの設定が含まれています。
+        /// キーかカテゴリの名称が重複しているか、カテゴリに、定義にない設定か同じ設定の重複が含まれています。
+        /// 複数のカテゴリに登録した設定の、カテゴリの名称に改行が含まれているか、「記載済」の行が2通りに読める組み合わせがあります。
         /// または、上位カテゴリが定義にないか、循環しています。
         /// </exception>
         public SettingDefinitions(
-            IEnumerable<SettingDefinition> items, IEnumerable<CategoryDefinition> categories = null)
+            IEnumerable<SettingDefinition> items,
+            IEnumerable<CategoryDefinition> categories = null,
+            IDictionary<string, IList<string>> categoryNames = null)
         {
             if (items == null)
             {
@@ -49,7 +60,7 @@ namespace ConfigCraft.Definitions
             }
 
             Categories = (categories ?? Enumerable.Empty<CategoryDefinition>()).ToList().AsReadOnly();
-            _categoryByKey = new Dictionary<string, CategoryDefinition>();
+            var categoriesByKey = new Dictionary<string, List<CategoryDefinition>>();
             _categoryByName = new Dictionary<string, CategoryDefinition>();
             foreach (CategoryDefinition category in Categories)
             {
@@ -64,21 +75,42 @@ namespace ConfigCraft.Definitions
                     {
                         throw new ArgumentException(string.Format("キー「{0}」の設定は定義されていません。", key));
                     }
-                    if (_categoryByKey.ContainsKey(key))
+                    List<CategoryDefinition> registered;
+                    if (!categoriesByKey.TryGetValue(key, out registered))
+                    {
+                        registered = new List<CategoryDefinition>(1);
+                        categoriesByKey.Add(key, registered);
+                    }
+                    else if (registered[registered.Count - 1] == category)
                     {
                         throw new ArgumentException(
-                            string.Format("設定「{0}」を複数のカテゴリに紐づけることはできません。", key));
+                            string.Format("設定「{0}」のカテゴリ「{1}」が重複しています。", key, category.Name));
                     }
-                    _categoryByKey.Add(key, category);
+                    registered.Add(category);
                 }
             }
             ValidateParents();
             _childrenByParentName = Categories.Where(c => c.ParentName != null).ToLookup(c => c.ParentName);
-            _settingsByCategory = Items.ToLookup(d => FindCategory(d.Key));
+            _placesByKey = Items.ToDictionary(d => d.Key, d => CreatePlaces(d, categoriesByKey, categoryNames));
+            Places = Items.SelectMany(d => _placesByKey[d.Key]).ToList().AsReadOnly();
+            _placesByCategory = Places.ToLookup(p => p.Category);
+            SharedItems = Items.Where(d => _placesByKey[d.Key].Count > 1).ToList().AsReadOnly();
         }
 
         /// <summary>すべての定義。ファイル内の順序で並びます。</summary>
         public ReadOnlyCollection<SettingDefinition> Items { get; private set; }
+
+        /// <summary>すべての設定の、すべての箇所。<see cref="Items"/> の順に並びます。</summary>
+        public ReadOnlyCollection<SettingPlace> Places { get; private set; }
+
+        /// <summary>複数のカテゴリに登録した設定。ファイル内の順序で並びます。</summary>
+        internal ReadOnlyCollection<SettingDefinition> SharedItems { get; private set; }
+
+        /// <summary>複数のカテゴリに登録した設定が1つでもあるかどうか。</summary>
+        internal bool HasSharedSettings
+        {
+            get { return SharedItems.Count > 0; }
+        }
 
         /// <summary>すべてのカテゴリ。ファイル内の順序で並びます。</summary>
         public ReadOnlyCollection<CategoryDefinition> Categories { get; private set; }
@@ -108,11 +140,18 @@ namespace ConfigCraft.Definitions
             return Find(entry.Key) ?? Find(FixedDefinition.CreateKey(entry.Key, entry.Value));
         }
 
-        /// <summary>設定が紐づくカテゴリを返します。なければ null を返します。</summary>
+        /// <summary>設定を登録したすべての箇所を返します。カテゴリのない設定でも、カテゴリが null の箇所を1つ返します。</summary>
+        /// <param name="key"><see cref="Items"/> に含まれる設定のキー。</param>
+        public ReadOnlyCollection<SettingPlace> GetPlaces(string key)
+        {
+            return _placesByKey[key];
+        }
+
+        /// <summary>設定を登録したカテゴリのうち、最初のものを返します。なければ null を返します。</summary>
         public CategoryDefinition FindCategory(string key)
         {
-            CategoryDefinition category;
-            return _categoryByKey.TryGetValue(key, out category) ? category : null;
+            ReadOnlyCollection<SettingPlace> places;
+            return _placesByKey.TryGetValue(key, out places) ? places[0].Category : null;
         }
 
         /// <summary>名称に対応するカテゴリを返します。なければ null を返します。</summary>
@@ -122,11 +161,11 @@ namespace ConfigCraft.Definitions
             return _categoryByName.TryGetValue(name, out category) ? category : null;
         }
 
-        /// <summary>カテゴリに直接紐づく設定を、ファイル内の順序で返します。</summary>
-        /// <param name="category">カテゴリ。null ならカテゴリのない設定を返します。</param>
-        public IEnumerable<SettingDefinition> GetSettings(CategoryDefinition category)
+        /// <summary>カテゴリに直接登録した設定の箇所を、ファイル内の順序で返します。</summary>
+        /// <param name="category">カテゴリ。null ならカテゴリのない設定の箇所を返します。</param>
+        public IEnumerable<SettingPlace> GetPlacesIn(CategoryDefinition category)
         {
-            return _settingsByCategory[category];
+            return _placesByCategory[category];
         }
 
         /// <summary>カテゴリ自身と、そのすべての上位カテゴリを、下位から順に返します。</summary>
@@ -232,7 +271,7 @@ namespace ConfigCraft.Definitions
             var text = item as TextDefinition;
             var choice = item as ChoiceDefinition;
             var fixedItem = item as FixedDefinition;
-            CategoryDefinition category = FindCategory(item.Key);
+            IList<SettingPlace> places = GetPlaces(item.Key);
             var properties = new List<KeyValuePair<string, object>>();
             Add(properties, "key", item.EntryKey);
             Add(properties, "type", number != null ? "number"
@@ -244,9 +283,13 @@ namespace ConfigCraft.Definitions
             {
                 Add(properties, "value", fixedItem.FixedValue);
             }
-            if (category != null)
+            if (places.Count > 1)
             {
-                Add(properties, "category", category.Name);
+                Add(properties, "category", places.Select(p => p.Category.Name));
+            }
+            else if (places[0].Category != null)
+            {
+                Add(properties, "category", places[0].Category.Name);
             }
             if (item.Label != item.Key)
             {
@@ -300,6 +343,54 @@ namespace ConfigCraft.Definitions
             return properties;
         }
 
+        private static ReadOnlyCollection<SettingPlace> CreatePlaces(
+            SettingDefinition definition,
+            Dictionary<string, List<CategoryDefinition>> categoriesByKey,
+            IDictionary<string, IList<string>> categoryNames)
+        {
+            List<CategoryDefinition> categories;
+            if (!categoriesByKey.TryGetValue(definition.Key, out categories))
+            {
+                return new ReadOnlyCollection<SettingPlace>(new[] { new SettingPlace(definition, null, 0, false) });
+            }
+            bool isShared = categories.Count > 1;
+            CategoryDefinition invalid = isShared ? categories.FirstOrDefault(c => ContainsNewLine(c.Name)) : null;
+            if (invalid != null)
+            {
+                throw new ArgumentException(CreateNewLineError(invalid.Name));
+            }
+            string error = isShared ? ListedComment.FindAmbiguity(categories.Select(c => c.Name)) : null;
+            if (error != null)
+            {
+                throw new ArgumentException(string.Format("設定「{0}」: {1}", definition.Key, error));
+            }
+            IList<string> names;
+            if (isShared && categoryNames != null && categoryNames.TryGetValue(definition.Key, out names))
+            {
+                Dictionary<string, CategoryDefinition> byName = categories.ToDictionary(c => c.Name);
+                if (names.Count != byName.Count || names.Distinct().Count(byName.ContainsKey) != byName.Count)
+                {
+                    throw new ArgumentException(string.Format(
+                        "設定「{0}」のカテゴリの順序が、登録したカテゴリと一致しません。", definition.Key), "categoryNames");
+                }
+                categories = names.Select(n => byName[n]).ToList();
+            }
+            return categories.Select((c, i) => new SettingPlace(definition, c, i, isShared)).ToList().AsReadOnly();
+        }
+
+        /// <summary>「記載済」の行に書くと、行が分かれてしまう名称かどうか。</summary>
+        internal static bool ContainsNewLine(string categoryName)
+        {
+            return categoryName.IndexOfAny(new[] { '\r', '\n' }) >= 0;
+        }
+
+        internal static string CreateNewLineError(string categoryName)
+        {
+            return string.Format(
+                "カテゴリ「{0}」の名称には改行が含まれているため、複数のカテゴリに登録した設定には使えません。",
+                string.Join(" ", categoryName.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)));
+        }
+
         private IEnumerable<CategoryDefinition> EnumerateSelfAndAncestors(CategoryDefinition category)
         {
             while (category != null)
@@ -341,18 +432,26 @@ namespace ConfigCraft.Definitions
         private static SettingDefinitions Create(List<ParsedSetting> settings, List<CategoryDefinition> categories)
         {
             var names = new HashSet<string>(categories.Select(c => c.Name));
-            ParsedSetting unknown = settings.FirstOrDefault(
-                s => s.CategoryName != null && !names.Contains(s.CategoryName));
+            var registrations = settings
+                .SelectMany(s => s.CategoryNames, (s, name) => new { s.Definition.Key, CategoryName = name })
+                .ToList();
+            var unknown = registrations.FirstOrDefault(r => !names.Contains(r.CategoryName));
             if (unknown != null)
             {
                 throw new ArgumentException(string.Format(
-                    "設定「{0}」のカテゴリ「{1}」は定義されていません。", unknown.Definition.Key, unknown.CategoryName));
+                    "設定「{0}」のカテゴリ「{1}」は定義されていません。", unknown.Key, unknown.CategoryName));
             }
-            ILookup<string, string> keysByCategory = settings
-                .Where(s => s.CategoryName != null).ToLookup(s => s.CategoryName, s => s.Definition.Key);
+            ILookup<string, string> keysByCategory = registrations.ToLookup(r => r.CategoryName, r => r.Key);
+            var categoryNames = new Dictionary<string, IList<string>>();
+            foreach (ParsedSetting setting in settings.Where(s => s.CategoryNames.Count > 1))
+            {
+                // キーの重複は、定義を作成する時にエラーにする。
+                categoryNames[setting.Definition.Key] = setting.CategoryNames;
+            }
             return new SettingDefinitions(
                 settings.Select(s => s.Definition),
-                categories.Select(c => c.WithSettingKeys(keysByCategory[c.Name])));
+                categories.Select(c => c.WithSettingKeys(keysByCategory[c.Name])),
+                categoryNames);
         }
 
         private static CategoryDefinition ParseCategory(object item, int index)
@@ -387,7 +486,7 @@ namespace ConfigCraft.Definitions
                 var setting = new ParsedSetting
                 {
                     Definition = CreateDefinition(reader),
-                    CategoryName = reader.Contains("category") ? reader.RequiredString("category").Trim() : null
+                    CategoryNames = ParseCategoryNames(reader)
                 };
                 reader.RejectUnread();
                 string error = setting.Definition.Validate(setting.Definition.InitialValue);
@@ -402,6 +501,26 @@ namespace ConfigCraft.Definitions
                 throw new SettingDefinitionException(
                     string.Format("{0}番目の設定: {1}", index + 1, ex.Message), ex);
             }
+        }
+
+        /// <summary>設定を登録するカテゴリの名称を、書かれた順に読み取ります。1つだけなら、配列にせずに書けます。</summary>
+        private static IList<string> ParseCategoryNames(PropertyReader reader)
+        {
+            if (!reader.Contains("category"))
+            {
+                return NoNames;
+            }
+            string[] names = reader.RequiredStringOrStringArray("category").Select(n => n.Trim()).ToArray();
+            if (names.Length == 0)
+            {
+                throw new ArgumentException("「category」の配列が空です。カテゴリのない設定では、「category」を省略してください。");
+            }
+            string duplicate = names.GroupBy(n => n).Where(g => g.Count() > 1).Select(g => g.Key).FirstOrDefault();
+            if (duplicate != null)
+            {
+                throw new ArgumentException(string.Format("カテゴリ「{0}」が重複しています。", duplicate));
+            }
+            return names;
         }
 
         private static SettingDefinition CreateDefinition(PropertyReader reader)
@@ -478,8 +597,8 @@ namespace ConfigCraft.Definitions
         {
             public SettingDefinition Definition { get; set; }
 
-            /// <summary>紐づくカテゴリの名称。なければ null。</summary>
-            public string CategoryName { get; set; }
+            /// <summary>登録するカテゴリの名称。なければ空。</summary>
+            public IList<string> CategoryNames { get; set; }
         }
     }
 }

@@ -152,10 +152,10 @@ namespace ConfigCraft.Tests
             Assert.AreEqual(2, draft.AssignCategories());
             CollectionAssert.AreEqual(new[] { "詳細", "通信", "詳細", "詳細" }, GetCategoryNames(draft));
 
-            draft.Settings[3].Category = null;
+            draft.Settings[3].Categories.Clear();
             draft.Move(draft.Categories[0], true);
             draft.AssignCategories();
-            Assert.AreEqual("通信", draft.Settings[3].Category.Name);
+            Assert.AreEqual("通信", draft.Settings[3].Categories.Single().Name);
         }
 
         [TestMethod]
@@ -205,7 +205,7 @@ namespace ConfigCraft.Tests
                 Assert.AreEqual("カテゴリ「B」: 2番目の正規表現の書き方が正しくありません。", error.Message);
                 Assert.IsFalse(error.ToString().Contains("S3cret"));
             }
-            Assert.IsNull(draft.Settings[0].Category);
+            Assert.AreEqual(0, draft.Settings[0].Categories.Count);
         }
 
         [TestMethod]
@@ -226,7 +226,7 @@ namespace ConfigCraft.Tests
                 Assert.IsNull(error.InnerException);
             }
             Assert.IsTrue(settings.Items.All(s => s.Category == null));
-            Assert.IsTrue(draft.Settings.All(s => s.Category == null));
+            Assert.IsTrue(draft.Settings.All(s => s.Categories.Count == 0));
         }
 
         [TestMethod]
@@ -250,7 +250,7 @@ namespace ConfigCraft.Tests
                 "カテゴリ「遅い」: 振り分けが全体で 5 秒以内に終わりませんでした。2番目の正規表現の照合に最も時間がかかっています。",
                 error.Message);
             Assert.AreSame(draft.Categories[0], error.Item);
-            Assert.IsTrue(draft.Settings.All(s => s.Category == null));
+            Assert.IsTrue(draft.Settings.All(s => s.Categories.Count == 0));
         }
 
         [TestMethod]
@@ -303,7 +303,7 @@ namespace ConfigCraft.Tests
 
         private static string[] GetCategoryNames(DefinitionDraft draft)
         {
-            return draft.Settings.Select(s => s.Category == null ? null : s.Category.Name).ToArray();
+            return draft.Settings.Select(s => s.Categories.Select(c => c.Name).SingleOrDefault()).ToArray();
         }
 
         private static DefinitionDraftException AssertError(Action action)

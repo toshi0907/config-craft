@@ -65,6 +65,7 @@
     <Compile Include="SettingInputGroupTests.cs" />
     <Compile Include="SettingInputTests.cs" />
     <Compile Include="SettingTreePanelTests.cs" />
+    <Compile Include="SharedSettingTests.cs" />
     <Compile Include="UnregisteredSettingsTests.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>

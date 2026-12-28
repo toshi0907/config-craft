@@ -46,18 +46,18 @@ namespace ConfigCraft.Tests
                 new DependencyRuleSet(definitions, new DependencyRule[0]), new ConfigDocument());
             Assert.AreEqual(1, evaluator.GetErrorCount("分類"));
             Assert.AreEqual(0, evaluator.GetErrorCount(null));
-            Assert.IsNull(evaluator.FindFirstBlockingKey());
+            Assert.IsNull(evaluator.FindFirstBlockingPlace());
 
             evaluator.SetValue("c", "10");
             evaluator.SetValue("a", "10");
             Assert.AreEqual(2, evaluator.GetErrorCount("分類"));
             Assert.AreEqual(1, evaluator.GetErrorCount(null));
-            Assert.AreEqual("a", evaluator.FindFirstBlockingKey());
+            Assert.AreEqual("a", evaluator.FindFirstBlockingPlace().Key);
 
             // 非表示の設定は検査しない。
             evaluator.SetCategoryChecked("分類", false);
             Assert.AreEqual(0, evaluator.GetErrorCount("分類"));
-            Assert.AreEqual("c", evaluator.FindFirstBlockingKey());
+            Assert.AreEqual("c", evaluator.FindFirstBlockingPlace().Key);
         }
 
         private static readonly SettingDefinitions Definitions = new SettingDefinitions(new SettingDefinition[]

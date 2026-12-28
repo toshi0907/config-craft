@@ -175,6 +175,10 @@
       "key": "tree_b", "type": "text", "category": "下位カテゴリB",
       "label": "下位カテゴリBの設定", "description": "「下位カテゴリA」のチェックを外しても消えません。"
     },
+    {
+      "key": "tree_shared", "type": "number", "category": ["下位カテゴリA", "下位カテゴリB"], "default": 10,
+      "label": "複数のカテゴリの設定", "description": "「下位カテゴリA」と「下位カテゴリB」の両方に登録しています。値は別々に持ちます。両方を使っていて値が違う間は、保存できません。"
+    },
 
     {
       "key": "required_text", "type": "text", "required": true,

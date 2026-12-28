@@ -150,7 +150,7 @@ namespace ConfigCraft.Tests
         {
             DependencyEvaluator edited = Edit("tls=0,\nlevel=1,\nhost=x,\n", "tls=0,\nlevel=99,\nhost=x,\n");
             Assert.IsFalse(edited.CanSave);
-            Assert.AreEqual("level", edited.FindFirstBlockingKey());
+            Assert.AreEqual("level", edited.FindFirstBlockingPlace().Key);
         }
 
         [TestMethod]

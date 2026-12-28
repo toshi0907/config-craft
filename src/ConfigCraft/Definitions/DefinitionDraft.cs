@@ -30,8 +30,12 @@ namespace ConfigCraft.Definitions
             }
             _settings = definitions.Items.Select(d =>
             {
-                CategoryDefinition category = definitions.FindCategory(d.Key);
-                return new SettingDraft(d) { Category = category == null ? null : byName[category.Name] };
+                var setting = new SettingDraft(d);
+                foreach (SettingPlace place in definitions.GetPlaces(d.Key).Where(p => p.Category != null))
+                {
+                    setting.Categories.Add(byName[place.Category.Name]);
+                }
+                return setting;
             }).ToList();
             Categories = _categories.AsReadOnly();
             Settings = _settings.AsReadOnly();
@@ -82,10 +86,11 @@ namespace ConfigCraft.Definitions
         /// <param name="previous">この設定のすぐ後ろに追加します。null なら末尾に追加します。</param>
         public SettingDraft AddSetting(CategoryDraft category, SettingDraft previous)
         {
-            var setting = new SettingDraft(CreateUniqueName("new_setting", _settings.Select(s => s.Key)))
+            var setting = new SettingDraft(CreateUniqueName("new_setting", _settings.Select(s => s.Key)));
+            if (category != null)
             {
-                Category = category
-            };
+                setting.Categories.Add(category);
+            }
             _settings.Insert(previous == null ? _settings.Count : _settings.IndexOf(previous) + 1, setting);
             return setting;
         }
@@ -103,7 +108,10 @@ namespace ConfigCraft.Definitions
             _settings.RemoveAll(removed.Contains);
         }
 
-        /// <summary>カテゴリを削除し、下位のカテゴリと属する設定を、削除したカテゴリの上位カテゴリへ移します。</summary>
+        /// <summary>
+        /// カテゴリを削除し、下位のカテゴリと属する設定を、削除したカテゴリの上位カテゴリへ移します。
+        /// ほかのカテゴリにも属する設定は、削除したカテゴリから外すだけにします。
+        /// </summary>
         public void Remove(CategoryDraft category)
         {
             List<CategoryDraft> children = _categories.Where(c => c.Parent == category).ToList();
@@ -116,9 +124,12 @@ namespace ConfigCraft.Definitions
             int index = _categories.IndexOf(category);
             _categories.RemoveAt(index);
             _categories.InsertRange(index, children);
-            foreach (SettingDraft setting in _settings.Where(s => s.Category == category))
+            foreach (SettingDraft setting in _settings)
             {
-                setting.Category = category.Parent;
+                if (setting.Categories.Remove(category) && setting.Categories.Count == 0 && category.Parent != null)
+                {
+                    setting.Categories.Add(category.Parent);
+                }
             }
         }
 
@@ -135,10 +146,13 @@ namespace ConfigCraft.Definitions
         }
 
         /// <summary>同じカテゴリの中で、1つ前か後ろへ動かします。端にあれば何もしません。</summary>
+        /// <param name="setting">動かす設定。</param>
+        /// <param name="category">設定が属するカテゴリのうち、並べ替えるもの。カテゴリのない設定なら null。</param>
+        /// <param name="forward">後ろへ動かすなら true。</param>
         /// <returns>動かせば true。</returns>
-        public bool Move(SettingDraft setting, bool forward)
+        public bool Move(SettingDraft setting, CategoryDraft category, bool forward)
         {
-            return Move(_settings, setting, s => s.Category == setting.Category, forward);
+            return Move(_settings, setting, s => s.IsIn(category), forward);
         }
 
         /// <summary>上位カテゴリに指定できるカテゴリを返します。循環しないように、自身とすべての下位を除きます。</summary>
@@ -173,11 +187,11 @@ namespace ConfigCraft.Definitions
             var matcher = new CategoryMatcher(_categories);
             // 途中で例外が発生しても何も変えないように、すべて照合してから移す。
             var matches = _settings
-                .Where(s => s.Category == null)
+                .Where(s => s.Categories.Count == 0)
                 .Select(s => new { Setting = s, Category = matcher.Find(s.Key.Trim()) })
                 .Where(m => m.Category != null)
                 .ToList();
-            matches.ForEach(m => m.Setting.Category = m.Category);
+            matches.ForEach(m => m.Setting.Categories.Add(m.Category));
             return matches.Count;
         }
 
@@ -233,7 +247,26 @@ namespace ConfigCraft.Definitions
                 items.Add(item);
             }
 
-            ILookup<CategoryDraft, string> keysByCategory = _settings.ToLookup(s => s.Category, s => s.CurrentKey);
+            List<SettingDraft> sharedSettings = _settings.Where(s => s.Categories.Count > 1).ToList();
+            CategoryDraft invalid = sharedSettings.SelectMany(s => s.Categories)
+                .FirstOrDefault(c => SettingDefinitions.ContainsNewLine(c.Name.Trim()));
+            if (invalid != null)
+            {
+                throw new DefinitionDraftException(
+                    invalid, SettingDefinitions.CreateNewLineError(invalid.Name.Trim()));
+            }
+            foreach (SettingDraft setting in sharedSettings)
+            {
+                string error = ListedComment.FindAmbiguity(setting.Categories.Select(c => c.Name.Trim()));
+                if (error != null)
+                {
+                    throw new DefinitionDraftException(
+                        setting, string.Format("設定「{0}」: {1}", setting.Key.Trim(), error));
+                }
+            }
+            ILookup<CategoryDraft, string> keysByCategory = _settings
+                .SelectMany(s => s.Categories, (s, c) => new { s.CurrentKey, Category = c })
+                .ToLookup(r => r.Category, r => r.CurrentKey);
             return new SettingDefinitions(
                 items,
                 _categories.Select(c => new CategoryDefinition(
@@ -241,7 +274,9 @@ namespace ConfigCraft.Definitions
                     keysByCategory[c],
                     c.IsCheckedInitially,
                     c.Parent == null ? null : c.Parent.Name,
-                    c.GetPatterns())));
+                    c.GetPatterns())),
+                sharedSettings.ToDictionary(
+                    s => s.CurrentKey, s => (IList<string>)s.Categories.Select(c => c.Name.Trim()).ToArray()));
         }
 
         /// <returns>作成した定義。作成できなければ、代わりにその理由の例外。</returns>

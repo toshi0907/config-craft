@@ -167,9 +167,9 @@ namespace ConfigCraft.Controls
 
         /// <summary>設定の行が見えるようにスクロールし、入力欄を選びます。</summary>
         /// <returns>並んでいれば true。</returns>
-        internal bool SelectSetting(string key)
+        internal bool SelectSetting(SettingPlace place)
         {
-            Row row = _rows.FirstOrDefault(r => r.Setting != null && r.Setting.Key == key);
+            Row row = _rows.FirstOrDefault(r => r.Place == place);
             if (row == null)
             {
                 return false;
@@ -235,7 +235,7 @@ namespace ConfigCraft.Controls
         private void AddRows()
         {
             SettingDefinitions definitions = _source.Definitions;
-            AddSettingRows(definitions.GetSettings(_category), 0);
+            AddSettingRows(definitions.GetPlacesIn(_category), 0);
             if (_category == null)
             {
                 return;
@@ -247,7 +247,7 @@ namespace ConfigCraft.Controls
             {
                 KeyValuePair<CategoryDefinition, int> next = remaining.Pop();
                 _allRows.Add(new Row { Category = next.Key, Level = next.Value });
-                AddSettingRows(definitions.GetSettings(next.Key), next.Value + 1);
+                AddSettingRows(definitions.GetPlacesIn(next.Key), next.Value + 1);
                 PushCategories(remaining, definitions.GetChildCategories(next.Key), next.Value + 1);
             }
         }
@@ -261,9 +261,9 @@ namespace ConfigCraft.Controls
             }
         }
 
-        private void AddSettingRows(IEnumerable<SettingDefinition> definitions, int level)
+        private void AddSettingRows(IEnumerable<SettingPlace> places, int level)
         {
-            _allRows.AddRange(definitions.Select(d => new Row { Setting = d, Level = level }));
+            _allRows.AddRange(places.Select(p => new Row { Place = p, Level = level }));
         }
 
         private bool IsListed(Row row)
@@ -487,9 +487,10 @@ namespace ConfigCraft.Controls
                 return;
             }
             SettingDefinition definition = row.Setting;
+            string name = GetControlName(row.Place);
             row.Name = new Label
             {
-                Name = definition.Key + ".Label",
+                Name = name + ".Label",
                 Size = MeasureName(row),
                 Text = definition.Label,
                 // 表示名の「&」をアクセスキーの指定にせず、そのまま表示する。
@@ -498,11 +499,11 @@ namespace ConfigCraft.Controls
             row.RequiredMark = new Label
             {
                 ForeColor = Color.Red,
-                Name = definition.Key + ".RequiredMark",
+                Name = name + ".RequiredMark",
                 Size = _requiredMarkSize,
                 Text = "*"
             };
-            SettingInput input = _source.Find(definition.Key);
+            SettingInput input = _source.Find(row.Place);
             row.SettingInput = input;
             row.Input = input.Control;
             row.Input.AccessibleName = definition.Label;
@@ -525,21 +526,27 @@ namespace ConfigCraft.Controls
 
         private void CreateSettingCheckBox(Row row)
         {
-            string key = row.Setting.Key;
+            SettingPlace place = row.Place;
             var checkBox = new CheckBox
             {
                 AccessibleName = row.Setting.Label + "を書く",
                 AutoSize = true,
-                Checked = _source.IsSettingChecked(key),
-                Name = key + ".Check"
+                Checked = _source.IsSettingChecked(place),
+                Name = GetControlName(place) + ".Check"
             };
             SettingInputGroup source = _source;
-            checkBox.CheckedChanged += (sender, e) => source.SetSettingChecked(key, checkBox.Checked);
+            checkBox.CheckedChanged += (sender, e) => source.SetSettingChecked(place, checkBox.Checked);
             checkBox.Enter += OnInputEnter;
             row.Check = checkBox;
             _content.Controls.Add(checkBox);
             FitCheckBox(checkBox);
             _toolTip.SetToolTip(checkBox, "チェックを外すと、この設定をファイルに書きません。");
+        }
+
+        /// <summary>上位と下位のカテゴリの両方に登録した設定も区別できる、Control の名前の先頭を返します。</summary>
+        private static string GetControlName(SettingPlace place)
+        {
+            return place.IsShared ? place.Key + "@" + place.Category.Name : place.Key;
         }
 
         private void CreateCategoryCheckBox(Row row)
@@ -614,12 +621,12 @@ namespace ConfigCraft.Controls
         {
             if (row.Setting != null)
             {
-                SettingState state = _source.GetState(row.Setting.Key);
+                SettingState state = _source.GetState(row.Place);
                 // 無効な設定は未入力でもエラーにならないため、必須として見せない。
                 row.RequiredMark.Visible = state.IsEnabled && state.IsRequired;
                 if (row.Check != null)
                 {
-                    row.Check.Checked = _source.IsSettingChecked(row.Setting.Key);
+                    row.Check.Checked = _source.IsSettingChecked(row.Place);
                     row.Check.Enabled = state.IsEnabled;
                 }
             }
@@ -681,7 +688,7 @@ namespace ConfigCraft.Controls
 
         private bool CanInput(Row row)
         {
-            return row.Setting == null || _source.GetState(row.Setting.Key).CanInput;
+            return row.Setting == null || _source.GetState(row.Place).CanInput;
         }
 
         /// <summary>操作できる次の行を返します。なければ null を返します。</summary>
@@ -690,7 +697,7 @@ namespace ConfigCraft.Controls
             for (int i = index + step; i >= 0 && i < _rows.Count; i += step)
             {
                 Row row = _rows[i];
-                if (row.Setting == null || _source.GetState(row.Setting.Key).IsEnabled)
+                if (row.Setting == null || _source.GetState(row.Place).IsEnabled)
                 {
                     return row;
                 }
@@ -762,8 +769,14 @@ namespace ConfigCraft.Controls
             /// <summary>設定の行では null。</summary>
             public CategoryDefinition Category { get; set; }
 
+            /// <summary>設定を登録した箇所。カテゴリの行では null。</summary>
+            public SettingPlace Place { get; set; }
+
             /// <summary>カテゴリの行では null。</summary>
-            public SettingDefinition Setting { get; set; }
+            public SettingDefinition Setting
+            {
+                get { return Place == null ? null : Place.Definition; }
+            }
 
             /// <summary>字下げの段数。</summary>
             public int Level { get; set; }

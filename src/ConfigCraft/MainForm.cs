@@ -421,9 +421,10 @@ namespace ConfigCraft
             {
                 return true;
             }
-            List<string> errors = _inputGroup.Definitions.Items
-                .Where(d => _inputGroup.GetState(d.Key).PreventsSaving)
-                .Select(d => GetDisplayName(d) + ": " + _inputGroup.GetError(d.Key))
+            List<string> errors = _inputGroup.Definitions.Places
+                .Select(p => new { Place = p, State = _inputGroup.GetState(p) })
+                .Where(e => e.State.PreventsSaving)
+                .Select(e => e.Place.AddCategoryName(GetDisplayName(e.Place.Definition)) + ": " + e.State.Error)
                 .ToList();
             string message = errors.Count == 0
                 ? "設定の値を反映できなかったため保存できません。"
@@ -434,10 +435,10 @@ namespace ConfigCraft
                 message += Environment.NewLine + string.Format("ほか {0} 件", errors.Count - MaxShownErrors);
             }
             // 選んでいないカテゴリの設定も、続けて直せるようにする。
-            string key = _inputGroup.FindFirstBlockingKey();
-            if (key != null)
+            SettingPlace place = _inputGroup.FindFirstBlockingPlace();
+            if (place != null)
             {
-                _settingTreePanel.SelectSetting(key);
+                _settingTreePanel.SelectSetting(place);
             }
             _dialogs.ShowError(this, message);
             return false;

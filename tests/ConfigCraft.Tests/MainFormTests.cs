@@ -743,10 +743,8 @@ namespace ConfigCraft.Tests
             _dialogs.EditSettings = editor =>
             {
                 Select(editor, "name");
-                ComboBox categories = GetInput<ComboBox>(editor, "_categoryComboBox");
-                CollectionAssert.AreEqual(
-                    new[] { "（なし）", "通信", "詳細" }, categories.Items.Cast<object>().Select(i => i.ToString()).ToArray());
-                categories.SelectedIndex = 1;
+                CollectionAssert.AreEqual(new[] { "通信", "詳細" }, GetCategoryTexts(editor));
+                ClickCategory(editor, 0);
                 Assert.IsFalse(GetInput<Button>(editor, "_moveDownButton").Enabled);
                 GetInput<Button>(editor, "_moveUpButton").PerformClick();
                 GetInput<ComboBox>(editor, "_typeComboBox").SelectedIndex = 3;
@@ -765,6 +763,102 @@ namespace ConfigCraft.Tests
             Assert.AreEqual("詳細", definitions.Categories[0].ParentName);
             CollectionAssert.AreEqual(new[] { "name", "host" }, definitions.Categories[0].SettingKeys.ToArray());
             CollectionAssert.AreEqual(new[] { "a", "b" }, ((ChoiceDefinition)definitions.Find("name")).Options.ToArray());
+        }
+
+        [TestMethod]
+        public void 設定のカテゴリを画面で複数選べる()
+        {
+            WriteSettings();
+            Open("app.txt", "host=a,\r\nport=1,\r\n");
+            _dialogs.EditSettings = editor =>
+            {
+                Select(editor, "host");
+                var tree = GetInput<LargeTreeView>(editor, "_treeView");
+                ClickCategory(editor, 1);
+                CollectionAssert.AreEqual(new[] { "通信（1番目）", "詳細（2番目）" }, GetCategoryTexts(editor));
+                // 属するすべてのカテゴリの下に並べ、どこで選んでも同じ設定を編集する。
+                List<LargeTreeNode> nodes = tree.GetAllNodes().Where(n => n.Text == "host").ToList();
+                CollectionAssert.AreEqual(new[] { "【通信】", "【詳細】" }, nodes.Select(n => n.Parent.Text).ToArray());
+                Assert.AreSame(nodes[0], tree.SelectedNode);
+                tree.SelectedNode = nodes[1];
+                GetInput<TextBox>(editor, "_labelTextBox").Text = "接続先";
+                Assert.AreEqual("接続先（host）", nodes[0].Text);
+                // 並べ替えと追加は、選んだ場所のカテゴリで行う。
+                Assert.IsTrue(GetInput<Button>(editor, "_moveDownButton").Enabled);
+                GetInput<Button>(editor, "_moveDownButton").PerformClick();
+                Assert.AreEqual("【詳細】", tree.SelectedNode.Parent.Text);
+                Assert.IsNull(tree.SelectedNode.NextNode);
+                // 選び直すと、順序が後ろになる。
+                ClickCategory(editor, 0);
+                Assert.AreEqual("【詳細】", tree.SelectedNode.Parent.Text);
+                CollectionAssert.AreEqual(new[] { "通信", "詳細" }, GetCategoryTexts(editor));
+                ClickCategory(editor, 0);
+                CollectionAssert.AreEqual(new[] { "通信（2番目）", "詳細（1番目）" }, GetCategoryTexts(editor));
+                Assert.IsTrue(editor.SaveDefinitions());
+            };
+
+            _form.EditDefinitions();
+
+            SettingDefinitions definitions = SettingDefinitions.Parse(Read("settings.json"));
+            CollectionAssert.AreEqual(
+                new[] { "詳細", "通信" }, definitions.GetPlaces("host").Select(p => p.Category.Name).ToArray());
+            Assert.AreEqual("host=a,\r\nport=1,\r\n# host=a, #（通信: 詳細で記載済）\r\n", _preview.Text);
+        }
+
+        [TestMethod]
+        public void 複数のカテゴリの値が食い違うと保存できずその箇所を選ぶ()
+        {
+            WriteSettings();
+            _dialogs.EditSettings = editor =>
+            {
+                Select(editor, "name");
+                ClickCategory(editor, 0);
+                ClickCategory(editor, 1);
+                Assert.IsTrue(editor.SaveDefinitions());
+            };
+            Open("app.txt", "host=a,\r\nport=1,\r\nname=b,\r\n");
+            _form.EditDefinitions();
+            IList<SettingPlace> places = _tree.Source.Definitions.GetPlaces("name");
+            Assert.AreNotSame(_tree.Source.Find(places[0]), _tree.Source.Find(places[1]));
+
+            _tree.Source.Find(places[1]).Control.Text = "secret";
+            Assert.AreEqual("b", _tree.Source.Find(places[0]).Control.Text);
+            Assert.IsFalse(_form.SaveFile());
+            string error = _dialogs.Errors.Single();
+            StringAssert.Contains(error, "name（カテゴリ「通信」）: カテゴリ「詳細」と値が違います。");
+            StringAssert.Contains(error, "name（カテゴリ「詳細」）: カテゴリ「通信」と値が違います。");
+            Assert.IsFalse(error.Contains("secret"));
+
+            _tree.Source.Find(places[0]).Control.Text = "secret";
+            Assert.IsTrue(_form.SaveFile());
+            Assert.AreEqual(
+                "host=a,\r\nport=1,\r\n# name=secret, #（詳細: 通信で記載済）\r\nname=secret,\r\n", Read("app.txt"));
+
+            // プレビューの編集では、記載済の行を重複にしない。
+            EditPreview(_preview.Text.Replace("host=a", "host=z"));
+            Assert.IsTrue(_form.ApplyPreviewEdit());
+            Assert.AreEqual("z", _tree.Source.GetValue("host"));
+        }
+
+        [TestMethod]
+        public void 記載済の行に保存できない文字があれば行を知らせる()
+        {
+            WriteSettings();
+            _dialogs.EditSettings = editor =>
+            {
+                Select(editor, "name");
+                ClickCategory(editor, 0);
+                ClickCategory(editor, 1);
+                var tree = GetInput<LargeTreeView>(editor, "_treeView");
+                tree.SelectedNode = tree.Nodes[0];
+                GetInput<TextBox>(editor, "_categoryNameTextBox").Text = "通信\u2764";
+                Assert.IsTrue(editor.SaveDefinitions());
+            };
+            Open("app.txt", "# 説明のコメント\r\nport=1,\r\nname=日本語の値,\r\n", Encoding.GetEncoding(932));
+            _form.EditDefinitions();
+
+            Assert.IsFalse(_form.SaveFile());
+            StringAssert.Contains(_dialogs.Errors.Single(), "3行目のコメントに、ファイルの文字コード（Shift-JIS）で保存できない");
         }
 
         [TestMethod]
@@ -1394,6 +1488,22 @@ namespace ConfigCraft.Tests
             editor.Show();
             var tree = GetInput<LargeTreeView>(editor, "_treeView");
             tree.SelectedNode = tree.GetAllNodes().Single(n => n.Text == key || n.Text.EndsWith("（" + key + "）"));
+        }
+
+        private static string[] GetCategoryTexts(SettingsEditorForm editor)
+        {
+            return GetInput<LargeTreeView>(editor, "_categoryTree").GetAllNodes().Select(n => n.Text).ToArray();
+        }
+
+        /// <summary>選んでいる設定の「カテゴリ」のチェックボックスを押します。</summary>
+        private static void ClickCategory(SettingsEditorForm editor, int index)
+        {
+            var tree = GetInput<LargeTreeView>(editor, "_categoryTree");
+            LargeTreeNode node = tree.GetAllNodes().ElementAt(index);
+            bool isChecked = node.IsChecked.Value;
+            typeof(LargeTreeView).GetMethod("ClickCheckBox", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(tree, new object[] { node });
+            Assert.AreEqual(!isChecked, node.IsChecked);
         }
 
         private bool[] GetCategoryChecks()

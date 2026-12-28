@@ -15,6 +15,7 @@ namespace ConfigCraft.Controls
     /// いらなくなったら <see cref="Release"/> で破棄します。値は Control がなくても保持します。
     /// 値やチェックが変わるたびに、依存関係と表示の切り替えを、作成した Control に反映します。
     /// 値の問題点は、Control の横にエラーのアイコンで表示します。
+    /// 複数のカテゴリに登録した設定は、カテゴリごとの箇所（<see cref="SettingPlace"/>）に別々の Control を作成します。
     /// </summary>
     public sealed class SettingInputGroup : IDisposable
     {
@@ -28,7 +29,10 @@ namespace ConfigCraft.Controls
 
         // 作成した Control。_inputs は作成した順に並べる。
         private readonly List<SettingInput> _inputs = new List<SettingInput>();
-        private readonly Dictionary<string, SettingInput> _byKey = new Dictionary<string, SettingInput>();
+        private readonly Dictionary<SettingPlace, SettingInput> _byPlace = new Dictionary<SettingPlace, SettingInput>();
+
+        // 作成した Control が表す箇所。
+        private readonly Dictionary<SettingInput, SettingPlace> _places = new Dictionary<SettingInput, SettingPlace>();
 
         // エラーを表示している Control ごとの ErrorProvider。Control と一緒に破棄できるように、共有しない。
         private readonly Dictionary<SettingInput, ErrorProvider> _errorProviders =
@@ -38,7 +42,7 @@ namespace ConfigCraft.Controls
         private readonly Dictionary<string, bool> _requestedChecks = new Dictionary<string, bool>();
 
         // 切り替えたが、まだ評価できていない設定のチェック。
-        private readonly Dictionary<string, bool> _requestedSettingChecks = new Dictionary<string, bool>();
+        private readonly Dictionary<SettingPlace, bool> _requestedSettingChecks = new Dictionary<SettingPlace, bool>();
 
         // 定義か値の表示が例外で終わり、表示し直す必要がある Control。
         private readonly HashSet<SettingInput> _incompleteInputs = new HashSet<SettingInput>();
@@ -113,26 +117,29 @@ namespace ConfigCraft.Controls
         }
 
         /// <summary>
-        /// キーに対応する入力用 Control を返します。なければ作成します。定義されていないキーなら null を返します。
+        /// 設定を登録した最初の箇所の入力用 Control を返します。なければ作成します。定義されていないキーなら null を返します。
         /// </summary>
         public SettingInput Find(string key)
         {
+            return Definitions.Find(key) == null ? null : Find(Definitions.GetPlaces(key)[0]);
+        }
+
+        /// <summary>箇所の入力用 Control を返します。なければ作成します。</summary>
+        public SettingInput Find(SettingPlace place)
+        {
             SettingInput input;
-            if (_byKey.TryGetValue(key, out input))
+            if (_byPlace.TryGetValue(place, out input))
             {
                 return input;
             }
-            SettingDefinition definition = Definitions.Find(key);
-            if (definition == null)
-            {
-                return null;
-            }
-            input = SettingInput.Create(definition);
-            input.Definition = _evaluator.GetState(key).Definition;
-            input.Value = _evaluator.GetValue(key);
+            SettingState state = _evaluator.GetState(place);
+            input = SettingInput.Create(place.Definition);
+            input.Definition = state.Definition;
+            input.Value = _evaluator.GetValue(place);
             _inputs.Add(input);
-            _byKey.Add(key, input);
-            ShowAppearance(input, _evaluator.GetState(key), false);
+            _byPlace.Add(place, input);
+            _places.Add(input, place);
+            ShowAppearance(input, state, false);
             input.ValueChanged += OnValueChanged;
             return input;
         }
@@ -147,7 +154,8 @@ namespace ConfigCraft.Controls
             {
                 return;
             }
-            _byKey.Remove(input.Key);
+            _byPlace.Remove(_places[input]);
+            _places.Remove(input);
             _incompleteInputs.Remove(input);
             input.ValueChanged -= OnValueChanged;
             HideError(input);
@@ -155,20 +163,34 @@ namespace ConfigCraft.Controls
         }
 
         /// <summary>設定がチェックされているかどうかを返します。無効な設定でも、保持している状態を返します。</summary>
-        public bool IsSettingChecked(string key)
+        public bool IsSettingChecked(SettingPlace place)
         {
             bool isChecked;
-            return _requestedSettingChecks.TryGetValue(key, out isChecked) ? isChecked : _evaluator.IsSettingChecked(key);
+            return _requestedSettingChecks.TryGetValue(place, out isChecked)
+                ? isChecked
+                : _evaluator.IsSettingChecked(place);
+        }
+
+        /// <summary>設定を登録した最初の箇所が、チェックされているかどうかを返します。</summary>
+        public bool IsSettingChecked(string key)
+        {
+            return IsSettingChecked(Definitions.GetPlaces(key)[0]);
         }
 
         /// <summary>設定のチェックを切り替えます。外すと、値を残したまま操作できなくし、保存しません。</summary>
-        public void SetSettingChecked(string key, bool isChecked)
+        public void SetSettingChecked(SettingPlace place, bool isChecked)
         {
-            if (IsSettingChecked(key) != isChecked)
+            if (IsSettingChecked(place) != isChecked)
             {
-                _requestedSettingChecks[key] = isChecked;
+                _requestedSettingChecks[place] = isChecked;
                 Update(null);
             }
+        }
+
+        /// <summary>設定を登録した最初の箇所のチェックを切り替えます。</summary>
+        public void SetSettingChecked(string key, bool isChecked)
+        {
+            SetSettingChecked(Definitions.GetPlaces(key)[0], isChecked);
         }
 
         /// <summary>カテゴリがチェックされているかどうかを返します。上位のカテゴリのチェックは含めません。</summary>
@@ -200,13 +222,19 @@ namespace ConfigCraft.Controls
             return _evaluator.GetErrorCount(name);
         }
 
-        /// <summary>保存を妨げる値がある設定のうち、定義の順で最初のもののキーを返します。なければ null を返します。</summary>
-        public string FindFirstBlockingKey()
+        /// <summary>保存を妨げる値がある箇所のうち、定義の順で最初のものを返します。なければ null を返します。</summary>
+        public SettingPlace FindFirstBlockingPlace()
         {
-            return _evaluator.FindFirstBlockingKey();
+            return _evaluator.FindFirstBlockingPlace();
         }
 
         /// <summary>設定の現在の状態を返します。表示や必須の印など、入力用 Control の周りの表示に使います。</summary>
+        public SettingState GetState(SettingPlace place)
+        {
+            return _evaluator.GetState(place);
+        }
+
+        /// <summary>設定を登録した最初の箇所の状態を返します。</summary>
         public SettingState GetState(string key)
         {
             return _evaluator.GetState(key);
@@ -221,12 +249,18 @@ namespace ConfigCraft.Controls
         }
 
         /// <summary>設定の確定済みの値を返します。入力途中の数字は含めません。</summary>
+        public string GetValue(SettingPlace place)
+        {
+            return _evaluator.GetValue(place);
+        }
+
+        /// <summary>設定を登録した最初の箇所の、確定済みの値を返します。</summary>
         public string GetValue(string key)
         {
             return _evaluator.GetValue(key);
         }
 
-        /// <summary>設定の現在の問題点を返します。なければ null を返します。</summary>
+        /// <summary>設定を登録した最初の箇所の、現在の問題点を返します。なければ null を返します。</summary>
         public string GetError(string key)
         {
             return _evaluator.GetState(key).Error;
@@ -341,22 +375,23 @@ namespace ConfigCraft.Controls
 
             // 反映による変更は評価済みの値と一致する。一致しなければ、
             // ValueChanged を受け取った側が反映中に代入した値なので、失わないように取り込む。
-            if (input.Value != _evaluator.GetValue(input.Key))
+            SettingPlace place = _places[input];
+            string value = input.Value;
+            if (value != _evaluator.GetValue(place))
             {
-                SetValue(input.Key, input.Value);
+                SetValue(place, value);
                 _changedWhileReflecting = true;
             }
         }
 
         private bool IsLive(SettingInput input)
         {
-            SettingInput live;
-            return _byKey.TryGetValue(input.Key, out live) && live == input;
+            return _places.ContainsKey(input);
         }
 
         private void AcceptChecks()
         {
-            foreach (KeyValuePair<string, bool> request in _requestedSettingChecks.ToArray())
+            foreach (KeyValuePair<SettingPlace, bool> request in _requestedSettingChecks.ToArray())
             {
                 if (request.Value != _evaluator.IsSettingChecked(request.Key))
                 {
@@ -409,16 +444,16 @@ namespace ConfigCraft.Controls
 
                 // 自動設定した値を古い表示で上書きしないように、評価する前に変更をすべて集める。
                 // 最後の操作を優先するため、きっかけになった Control は最後に評価する。
-                List<KeyValuePair<string, string>> edits = _inputs
+                List<KeyValuePair<SettingPlace, string>> edits = _inputs
                     .OrderBy(i => i == _trigger)
-                    .Select(i => new KeyValuePair<string, string>(i.Key, i.Value))
+                    .Select(i => new KeyValuePair<SettingPlace, string>(_places[i], i.Value))
                     .Where(e => e.Value != _evaluator.GetValue(e.Key))
                     .ToList();
                 // 一部だけを評価して終わると、自動設定した値を次に古い表示で上書きするため、
                 // 途中で例外が出たらすべて戻し、次の評価でまとめてやり直す。
                 Evaluate(() => _evaluator.RestoreOnError(() =>
                 {
-                    foreach (KeyValuePair<string, string> edit in edits)
+                    foreach (KeyValuePair<SettingPlace, string> edit in edits)
                     {
                         SetValue(edit.Key, edit.Value);
                     }
@@ -482,10 +517,10 @@ namespace ConfigCraft.Controls
             }
         }
 
-        private void SetValue(string key, string value)
+        private void SetValue(SettingPlace place, string value)
         {
             _previewOutdated = true;
-            Evaluate(() => _evaluator.SetValue(key, value));
+            Evaluate(() => _evaluator.SetValue(place, value));
         }
 
         private void Evaluate(Action change)
@@ -531,9 +566,9 @@ namespace ConfigCraft.Controls
                         "依存関係による自動設定と、ValueChanged の中での代入が、互いに値を変え続けています。"));
                     // 古い値が残った Control を次の評価で入力と見なさないように、最後に決まった値にそろえる。
                     // 再び値を変えられないように、ValueChanged は発生させない。
-                    foreach (SettingInput input in _inputs.ToArray())
+                    foreach (SettingInput input in _inputs.ToArray().Where(IsLive))
                     {
-                        Show(() => input.ReplaceValue(_evaluator.GetValue(input.Key)));
+                        Show(() => input.ReplaceValue(_evaluator.GetValue(_places[input])));
                     }
                 }
             }
@@ -551,7 +586,8 @@ namespace ConfigCraft.Controls
 
         private void ShowStates()
         {
-            foreach (SettingInput input in _inputs.ToArray())
+            // 反映による ValueChanged を受け取った側が、残りの Control を破棄することがある。
+            foreach (SettingInput input in _inputs.ToArray().Where(IsLive))
             {
                 ShowState(input);
             }
@@ -564,7 +600,7 @@ namespace ConfigCraft.Controls
         private void ShowState(SettingInput input)
         {
             SettingState state = null;
-            Show(() => state = _evaluator.GetState(input.Key));
+            Show(() => state = _evaluator.GetState(_places[input]));
             if (state == null)
             {
                 Show(() => ShowValue(input));
@@ -579,7 +615,14 @@ namespace ConfigCraft.Controls
             {
                 _incompleteInputs.Remove(input);
             }
-            ShowAppearance(input, state, true);
+            if (IsLive(input))
+            {
+                ShowAppearance(input, state, true);
+            }
+            else
+            {
+                _incompleteInputs.Remove(input);
+            }
         }
 
         /// <param name="input">入力用 Control。</param>
@@ -626,7 +669,12 @@ namespace ConfigCraft.Controls
             // 入力中の前後の空白を消さないように、変わった時だけ代入する。
             // Value を読むと入力途中の内容が確定し、評価済みの値も変わることがあるため、先に読む。
             string shown = input.Value;
-            string value = _evaluator.GetValue(input.Key);
+            if (!IsLive(input))
+            {
+                // 確定した内容を受け取った側が、この Control を破棄した。
+                return;
+            }
+            string value = _evaluator.GetValue(_places[input]);
             if (shown != value)
             {
                 input.Value = value;

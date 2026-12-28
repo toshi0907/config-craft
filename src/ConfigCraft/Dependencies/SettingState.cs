@@ -7,8 +7,23 @@ namespace ConfigCraft.Dependencies
     /// </summary>
     public sealed class SettingState
     {
+        /// <param name="isVisible">表示するかどうか。</param>
+        /// <param name="isEnabled">有効かどうか。</param>
+        /// <param name="isChecked">設定のチェックが付いているかどうか。</param>
+        /// <param name="isRequired">必須かどうか。</param>
+        /// <param name="definition">現在の選択肢や数字の範囲を表す定義。</param>
+        /// <param name="value">値。</param>
+        /// <param name="isWrittenElsewhere">同じ設定の、ほかのカテゴリの箇所が、有効でチェックも付いているかどうか。</param>
+        /// <param name="conflictError">同じ設定の、ほかのカテゴリの箇所と値が食い違う理由。食い違わなければ null。</param>
         internal SettingState(
-            bool isVisible, bool isEnabled, bool isChecked, bool isRequired, SettingDefinition definition, string value)
+            bool isVisible,
+            bool isEnabled,
+            bool isChecked,
+            bool isRequired,
+            SettingDefinition definition,
+            string value,
+            bool isWrittenElsewhere,
+            string conflictError)
         {
             IsVisible = isVisible;
             IsEnabled = isEnabled;
@@ -19,15 +34,15 @@ namespace ConfigCraft.Dependencies
             // 無効な設定と、チェックを外した設定は保存しないため、値の検査もしない。
             if (isEnabled && !isChecked)
             {
-                Error = isRequired ? "必須の項目ですが、チェックが外れています。" : null;
+                // ほかの箇所で書くなら、書き忘れではない。
+                Error = isRequired && !isWrittenElsewhere ? "必須の項目ですが、チェックが外れています。" : null;
             }
             else if (isEnabled)
             {
                 bool isEmpty = value.Length == 0;
-                Error = !isEmpty ? definition.Validate(value)
-                    : isRequired ? "必須の項目が入力されていません。"
-                    : null;
-                PreventsSaving = !isEmpty && Error != null;
+                string blockingError = (isEmpty ? null : definition.Validate(value)) ?? conflictError;
+                Error = blockingError ?? (isEmpty && isRequired ? "必須の項目が入力されていません。" : null);
+                PreventsSaving = blockingError != null;
             }
         }
 
@@ -58,7 +73,8 @@ namespace ConfigCraft.Dependencies
         /// <summary>値の問題点。なければ null。</summary>
         public string Error { get; private set; }
 
-        /// <summary>値に問題があり、直すまで保存できないかどうか。未入力と、必須の設定のチェックが外れているだけでは、保存を妨げません。</summary>
+        /// <summary>値に問題があり、直すまで保存できないかどうか。未入力と、必須の設定のチェックが外れているだけでは、保存を妨げません。
+        /// ほかのカテゴリの箇所と値が食い違う場合は、未入力でも妨げます。</summary>
         public bool PreventsSaving { get; private set; }
     }
 }
