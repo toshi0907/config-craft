@@ -52,6 +52,23 @@ namespace ConfigCraft.Definitions
             get { return _draft.Categories; }
         }
 
+        /// <summary>
+        /// キーがカテゴリの正規表現に一致した設定の <see cref="UnregisteredSetting.Category"/> を、そのカテゴリにします。
+        /// 複数のカテゴリに一致した設定は、<see cref="Categories"/> の順で最初のカテゴリにします。
+        /// </summary>
+        /// <exception cref="DefinitionDraftException">
+        /// 照合が制限時間内に終わりませんでした。設定は1つも変わりません。
+        /// </exception>
+        public void AssignCategories()
+        {
+            var matcher = new CategoryMatcher(_draft.Categories);
+            // 途中で例外が発生しても何も変えないように、すべて照合してから変える。
+            var matches = Items.Select(s => new { Setting = s, Category = matcher.Find(s.Key) })
+                .Where(m => m.Category != null)
+                .ToList();
+            matches.ForEach(m => m.Setting.Category = m.Category);
+        }
+
         /// <summary>指定した設定を、登録先の定義の末尾に加えた定義を作成します。</summary>
         /// <param name="registered"><see cref="Items"/> のうち、登録するもの。</param>
         /// <exception cref="DefinitionDraftException">

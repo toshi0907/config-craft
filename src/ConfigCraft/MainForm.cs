@@ -262,6 +262,16 @@ namespace ConfigCraft
             {
                 return;
             }
+            try
+            {
+                settings.AssignCategories();
+            }
+            catch (DefinitionDraftException ex)
+            {
+                // 振り分けられなくても、カテゴリを選んで登録できる。
+                _dialogs.ShowError(this, ex.Message + Environment.NewLine
+                    + "カテゴリを自動で振り分けずに、登録する画面を表示します。");
+            }
             using (var form = new RegistrationForm(_definitionFolder, settings, _dialogs))
             {
                 _dialogs.ShowRegistration(this, form);

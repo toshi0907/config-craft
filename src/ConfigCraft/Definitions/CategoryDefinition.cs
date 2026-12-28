@@ -14,8 +14,13 @@ namespace ConfigCraft.Definitions
         /// <param name="settingKeys">カテゴリに紐づける設定の <see cref="SettingDefinition.Key"/>。</param>
         /// <param name="isCheckedInitially">設定が1つもないファイルを開いた時の、チェックの初期状態。</param>
         /// <param name="parentName">上位カテゴリの名称。前後の空白は無視します。最上位なら null。</param>
+        /// <param name="patterns">自動で振り分ける設定のキーの正規表現。省略時は自動で振り分けません。</param>
         public CategoryDefinition(
-            string name, IEnumerable<string> settingKeys, bool isCheckedInitially = true, string parentName = null)
+            string name,
+            IEnumerable<string> settingKeys,
+            bool isCheckedInitially = true,
+            string parentName = null,
+            IEnumerable<string> patterns = null)
         {
             if (name == null)
             {
@@ -30,7 +35,7 @@ namespace ConfigCraft.Definitions
             {
                 throw new ArgumentException("カテゴリの名称が空です。", "name");
             }
-            SettingKeys = settingKeys.Select(FixedDefinition.NormalizeSettingKey).ToList().AsReadOnly();
+            SettingKeys = NormalizeKeys(settingKeys);
             IsCheckedInitially = isCheckedInitially;
             if (parentName != null)
             {
@@ -40,6 +45,9 @@ namespace ConfigCraft.Definitions
                     throw new ArgumentException("上位カテゴリの名称が空です。", "parentName");
                 }
             }
+            Patterns = (patterns ?? Enumerable.Empty<string>()).ToList().AsReadOnly();
+            // 誤りがあれば例外になる。
+            CategoryMatcher.CreateRegexes(Patterns);
         }
 
         public string Name { get; private set; }
@@ -52,5 +60,24 @@ namespace ConfigCraft.Definitions
 
         /// <summary>上位カテゴリの名称。最上位なら null。</summary>
         public string ParentName { get; private set; }
+
+        /// <summary>
+        /// 自動で振り分ける設定のキーの正規表現。1つでも一致すれば、このカテゴリに一致したと見なします。
+        /// </summary>
+        public ReadOnlyCollection<string> Patterns { get; private set; }
+
+        /// <summary>紐づける設定だけが違う定義を作成します。</summary>
+        internal CategoryDefinition WithSettingKeys(IEnumerable<string> settingKeys)
+        {
+            // 確かめ終えた正規表現を、もう一度解析しないように写す。
+            var category = (CategoryDefinition)MemberwiseClone();
+            category.SettingKeys = NormalizeKeys(settingKeys);
+            return category;
+        }
+
+        private static ReadOnlyCollection<string> NormalizeKeys(IEnumerable<string> settingKeys)
+        {
+            return settingKeys.Select(FixedDefinition.NormalizeSettingKey).ToList().AsReadOnly();
+        }
     }
 }

@@ -39,11 +39,14 @@
             this._removeButton = new System.Windows.Forms.Button();
             this._moveUpButton = new System.Windows.Forms.Button();
             this._moveDownButton = new System.Windows.Forms.Button();
+            this._assignCategoriesButton = new System.Windows.Forms.Button();
             this._categoryNameLabel = new System.Windows.Forms.Label();
             this._categoryNameTextBox = new System.Windows.Forms.TextBox();
             this._parentLabel = new System.Windows.Forms.Label();
             this._parentComboBox = new ConfigCraft.Controls.LargeComboBox();
             this._checkedCheckBox = new System.Windows.Forms.CheckBox();
+            this._patternsLabel = new System.Windows.Forms.Label();
+            this._patternsTextBox = new System.Windows.Forms.TextBox();
             this._keyLabel = new System.Windows.Forms.Label();
             this._keyTextBox = new System.Windows.Forms.TextBox();
             this._typeLabel = new System.Windows.Forms.Label();
@@ -124,6 +127,7 @@
             this._treeButtonPanel.Controls.Add(this._removeButton);
             this._treeButtonPanel.Controls.Add(this._moveUpButton);
             this._treeButtonPanel.Controls.Add(this._moveDownButton);
+            this._treeButtonPanel.Controls.Add(this._assignCategoriesButton);
             this._treeButtonPanel.Dock = System.Windows.Forms.DockStyle.Bottom;
             this._treeButtonPanel.Location = new System.Drawing.Point(0, 459);
             this._treeButtonPanel.Name = "_treeButtonPanel";
@@ -180,6 +184,16 @@
             this._moveDownButton.UseVisualStyleBackColor = true;
             this._moveDownButton.Click += new System.EventHandler(this.OnMoveDownButtonClick);
             // 
+            // _assignCategoriesButton
+            // 
+            this._assignCategoriesButton.AutoSize = true;
+            this._assignCategoriesButton.MinimumSize = new System.Drawing.Size(96, 26);
+            this._assignCategoriesButton.Name = "_assignCategoriesButton";
+            this._assignCategoriesButton.TabIndex = 5;
+            this._assignCategoriesButton.Text = "カテゴリを自動で振り分ける(&G)";
+            this._assignCategoriesButton.UseVisualStyleBackColor = true;
+            this._assignCategoriesButton.Click += new System.EventHandler(this.OnAssignCategoriesButtonClick);
+            // 
             // _categoryPanel
             // 
             this._categoryPanel.AutoSize = true;
@@ -192,11 +206,14 @@
             this._categoryPanel.Controls.Add(this._parentLabel, 0, 1);
             this._categoryPanel.Controls.Add(this._parentComboBox, 1, 1);
             this._categoryPanel.Controls.Add(this._checkedCheckBox, 1, 2);
+            this._categoryPanel.Controls.Add(this._patternsLabel, 0, 3);
+            this._categoryPanel.Controls.Add(this._patternsTextBox, 1, 3);
             this._categoryPanel.Dock = System.Windows.Forms.DockStyle.Top;
             this._categoryPanel.Location = new System.Drawing.Point(0, 0);
             this._categoryPanel.Name = "_categoryPanel";
             this._categoryPanel.Padding = new System.Windows.Forms.Padding(6);
-            this._categoryPanel.RowCount = 3;
+            this._categoryPanel.RowCount = 4;
+            this._categoryPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this._categoryPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this._categoryPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this._categoryPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
@@ -241,6 +258,25 @@
             this._checkedCheckBox.TabIndex = 4;
             this._checkedCheckBox.Text = "新しいファイルでは、最初からチェックを付ける";
             this._checkedCheckBox.UseVisualStyleBackColor = true;
+            // 
+            // _patternsLabel
+            // 
+            this._patternsLabel.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this._patternsLabel.AutoSize = true;
+            this._patternsLabel.Name = "_patternsLabel";
+            this._patternsLabel.TabIndex = 5;
+            this._patternsLabel.Text = "自動で振り分けるキーの\r\n正規表現（1行に1つ）";
+            // 
+            // _patternsTextBox
+            // 
+            this._patternsTextBox.AcceptsReturn = true;
+            this._patternsTextBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
+            this._patternsTextBox.Multiline = true;
+            this._patternsTextBox.Name = "_patternsTextBox";
+            this._patternsTextBox.ScrollBars = System.Windows.Forms.ScrollBars.Both;
+            this._patternsTextBox.Size = new System.Drawing.Size(300, 90);
+            this._patternsTextBox.TabIndex = 6;
+            this._patternsTextBox.WordWrap = false;
             // 
             // _settingPanel
             // 
@@ -600,11 +636,14 @@
         private System.Windows.Forms.Button _removeButton;
         private System.Windows.Forms.Button _moveUpButton;
         private System.Windows.Forms.Button _moveDownButton;
+        private System.Windows.Forms.Button _assignCategoriesButton;
         private System.Windows.Forms.Label _categoryNameLabel;
         private System.Windows.Forms.TextBox _categoryNameTextBox;
         private System.Windows.Forms.Label _parentLabel;
         private ConfigCraft.Controls.LargeComboBox _parentComboBox;
         private System.Windows.Forms.CheckBox _checkedCheckBox;
+        private System.Windows.Forms.Label _patternsLabel;
+        private System.Windows.Forms.TextBox _patternsTextBox;
         private System.Windows.Forms.Label _keyLabel;
         private System.Windows.Forms.TextBox _keyTextBox;
         private System.Windows.Forms.Label _typeLabel;

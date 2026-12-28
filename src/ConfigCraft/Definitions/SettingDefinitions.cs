@@ -219,6 +219,10 @@ namespace ConfigCraft.Definitions
             {
                 Add(properties, "checked", false);
             }
+            if (category.Patterns.Count > 0)
+            {
+                Add(properties, "patterns", category.Patterns);
+            }
             return properties;
         }
 
@@ -348,11 +352,7 @@ namespace ConfigCraft.Definitions
                 .Where(s => s.CategoryName != null).ToLookup(s => s.CategoryName, s => s.Definition.Key);
             return new SettingDefinitions(
                 settings.Select(s => s.Definition),
-                categories.Select(c => new CategoryDefinition(
-                    c.Name,
-                    keysByCategory[c.Name],
-                    c.IsCheckedInitially,
-                    c.ParentName)));
+                categories.Select(c => c.WithSettingKeys(keysByCategory[c.Name])));
         }
 
         private static CategoryDefinition ParseCategory(object item, int index)
@@ -364,7 +364,11 @@ namespace ConfigCraft.Definitions
                     reader.RequiredString("name"),
                     Enumerable.Empty<string>(),
                     reader.OptionalBoolean("checked", true),
-                    reader.OptionalString("parent"));
+                    reader.OptionalString("parent"),
+                    // 文字列でないものは null にして、何番目かを示すエラーにする。
+                    reader.Contains("patterns")
+                        ? reader.RequiredArray("patterns").Select(p => p as string)
+                        : null);
                 reader.RejectUnread();
                 return category;
             }

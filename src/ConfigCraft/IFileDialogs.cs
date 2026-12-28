@@ -34,6 +34,9 @@ namespace ConfigCraft
         /// <summary>設定定義ファイルにない設定を登録する画面を表示し、閉じるまで待ちます。</summary>
         void ShowRegistration(IWin32Window owner, RegistrationForm form);
 
+        /// <summary>操作の結果を表示します。</summary>
+        void ShowInformation(IWin32Window owner, string message);
+
         /// <summary>操作に失敗した理由を表示します。</summary>
         void ShowError(IWin32Window owner, string message);
     }

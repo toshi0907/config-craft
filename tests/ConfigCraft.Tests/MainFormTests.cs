@@ -1228,6 +1228,125 @@ namespace ConfigCraft.Tests
             AssertEditing("app.txt*", "added=x,\r\nname=c,\r\nold=1,\r\n");
         }
 
+        [TestMethod]
+        public void 登録する画面は正規表現に一致したカテゴリを選んだ状態で開く()
+        {
+            WritePatterns("^net_");
+            _dialogs.Register = form =>
+            {
+                SelectRows(form, "net_a");
+                ComboBox categories = GetInput<ComboBox>(form, "_categoryComboBox");
+                Assert.AreEqual("詳細", categories.Text);
+                SelectRows(form, "other");
+                Assert.AreEqual("（なし）", categories.Text);
+                SelectRows(form, "net_b");
+                categories.SelectedIndex = 0;
+                Assert.IsTrue(form.Register());
+            };
+            Open("app.txt", "net_a=1,\r\nnet_b=1,\r\nother=1,\r\n");
+
+            Assert.AreEqual(1, _dialogs.RegistrationCount);
+            Assert.AreEqual(0, _dialogs.Errors.Count);
+            SettingDefinitions definitions = SettingDefinitions.Parse(Read("settings.json"));
+            Assert.AreEqual("詳細", definitions.FindCategory("net_a").Name);
+            Assert.IsNull(definitions.FindCategory("net_b"));
+            Assert.IsNull(definitions.FindCategory("other"));
+            Assert.AreEqual("^net_", definitions.FindCategoryByName("詳細").Patterns.Single());
+
+            // プレビューの直接編集から開いた時も同じ。
+            _dialogs.Register = form => Assert.IsTrue(form.Register());
+            EditPreview("net_c=1,\r\n");
+            Assert.IsTrue(_form.ApplyPreviewEdit());
+            Assert.AreEqual(
+                "詳細", SettingDefinitions.Parse(Read("settings.json")).FindCategory("net_c").Name);
+        }
+
+        [TestMethod]
+        public void 照合に時間がかかりすぎても理由を表示して登録を続けられる()
+        {
+            WritePatterns("^net_", "^(a+)+$");
+            string slowKey = new string('a', 40) + "b";
+            _dialogs.Register = form =>
+            {
+                Assert.AreEqual(1, _dialogs.Errors.Count);
+                SelectRows(form, "net_a", slowKey);
+                Assert.AreEqual("（なし）", GetInput<ComboBox>(form, "_categoryComboBox").Text);
+                Assert.IsTrue(form.Register());
+            };
+            Open("app.txt", "net_a=1,\r\n" + slowKey + "=1,\r\n");
+
+            StringAssert.Contains(_dialogs.Errors.Single(), "カテゴリ「詳細」: 2番目の正規表現の照合が");
+            Assert.IsNotNull(_tree.Source.Definitions.Find(slowKey));
+        }
+
+        [TestMethod]
+        public void 正規表現を画面で編集してカテゴリのない設定を振り分けられる()
+        {
+            WriteSettings();
+            string original = Read("settings.json");
+            _dialogs.EditSettings = editor =>
+            {
+                Select(editor, "name");
+                var tree = GetInput<LargeTreeView>(editor, "_treeView");
+                Button assign = GetInput<Button>(editor, "_assignCategoriesButton");
+                TextBox patterns = GetInput<TextBox>(editor, "_patternsTextBox");
+                assign.PerformClick();
+                StringAssert.Contains(_dialogs.Messages.Single(), "ありませんでした");
+
+                // 詳細のカテゴリ。
+                tree.SelectedNode = tree.Nodes[1];
+                Assert.AreEqual(string.Empty, patterns.Text);
+                patterns.Text = "x\r\n[";
+                tree.SelectedNode = tree.Nodes[0];
+                assign.PerformClick();
+                Assert.AreSame(tree.Nodes[1], tree.SelectedNode);
+                tree.SelectedNode = tree.Nodes[0];
+                Assert.IsFalse(editor.SaveDefinitions());
+                Assert.AreSame(tree.Nodes[1], tree.SelectedNode);
+                Assert.AreEqual(2, _dialogs.Errors.Count);
+                Assert.IsTrue(_dialogs.Errors.All(
+                    e => e == "カテゴリ「詳細」: 2番目の正規表現の書き方が正しくありません。"));
+                Assert.AreEqual(1, _dialogs.Messages.Count);
+
+                patterns.Text = "^na\r\n\r\n^host$";
+                assign.PerformClick();
+                Assert.AreEqual("1 件の設定をカテゴリに振り分けました。", _dialogs.Messages.Last());
+                Assert.AreEqual(2, tree.Nodes.Count);
+                Assert.AreEqual(original, Read("settings.json"));
+                if (_dialogs.IsConfirmed)
+                {
+                    Assert.IsTrue(editor.SaveDefinitions());
+                }
+                else
+                {
+                    // 「キャンセル」で破棄できる。
+                    Assert.IsTrue(CloseEditor(editor));
+                    Assert.AreEqual(1, _dialogs.ConfirmedNames.Count);
+                }
+            };
+
+            _form.EditDefinitions();
+            Assert.AreEqual(original, Read("settings.json"));
+
+            _dialogs.Errors.Clear();
+            _dialogs.Messages.Clear();
+            _dialogs.IsConfirmed = true;
+            _form.EditDefinitions();
+            SettingDefinitions definitions = SettingDefinitions.Parse(Read("settings.json"));
+            Assert.AreEqual("詳細", definitions.FindCategory("name").Name);
+            Assert.AreEqual("通信", definitions.FindCategory("host").Name);
+            CollectionAssert.AreEqual(
+                new[] { "^na", "^host$" }, definitions.FindCategoryByName("詳細").Patterns.ToArray());
+        }
+
+        /// <summary>「詳細」のカテゴリに正規表現を加えた設定定義ファイルを書きます。</summary>
+        private void WritePatterns(params string[] patterns)
+        {
+            var draft = new DefinitionDraft(_tree.Source.Definitions);
+            draft.Categories[1].Patterns = string.Join("\r\n", patterns);
+            File.WriteAllText(GetPath("settings.json"), draft.CreateDefinitions().ToJson());
+        }
+
         private void EditPreview(string text)
         {
             _preview.BeginEdit();
@@ -1352,6 +1471,7 @@ namespace ConfigCraft.Tests
             public FakeDialogs()
             {
                 Errors = new List<string>();
+                Messages = new List<string>();
                 Confirmations = new List<string>();
                 ConfirmedNames = new List<string>();
                 Answer = DialogResult.No;
@@ -1369,6 +1489,9 @@ namespace ConfigCraft.Tests
             public string CurrentPath { get; private set; }
 
             public List<string> Errors { get; private set; }
+
+            /// <summary>操作の結果として表示したメッセージ。</summary>
+            public List<string> Messages { get; private set; }
 
             /// <summary>設定定義ファイルを編集する画面を表示した時に行う操作。</summary>
             public Action<SettingsEditorForm> EditSettings { get; set; }
@@ -1431,6 +1554,11 @@ namespace ConfigCraft.Tests
             {
                 RegistrationCount++;
                 Register(form);
+            }
+
+            public void ShowInformation(IWin32Window owner, string message)
+            {
+                Messages.Add(message);
             }
 
             public void ShowError(IWin32Window owner, string message)

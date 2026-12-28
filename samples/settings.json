@@ -1,7 +1,7 @@
 {
   "categories": [
-    { "name": "種類と入力の制限" },
-    { "name": "依存関係", "checked": true },
+    { "name": "種類と入力の制限", "patterns": ["^(flag|number|text|choice|fixed)_", "(?i)^NEW_OPTION$"] },
+    { "name": "依存関係", "checked": true, "patterns": ["^new_(level|option)"] },
     { "name": "最初はオフのカテゴリ", "checked": false },
     { "name": "設定のないカテゴリ" },
     { "name": "上位カテゴリ" },
