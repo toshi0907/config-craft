@@ -1,42 +1,28 @@
-﻿using System;
-using System.Text;
+﻿using System.Text;
 
 namespace ConfigCraft.Config
 {
-    /// <summary>設定ファイルの文字コードを表します。</summary>
-    public sealed class ConfigEncoding
+    /// <summary>
+    /// ファイルの文字コードを扱います。どのファイルも Shift-JIS（Windows のコードページ 932）で書き出します。
+    /// 設定ファイルに限り、UTF-8 と EUC-JP（同 51932）も読み込めます。
+    /// </summary>
+    internal static class ConfigEncoding
     {
-        /// <summary>UTF-8。読み込みは BOM の有無を問わず、BOM なしで書き出します。</summary>
-        public static readonly ConfigEncoding Utf8 = new ConfigEncoding("UTF-8", new UTF8Encoding(false, true));
-
-        /// <summary>Shift-JIS（Windows のコードページ 932）。</summary>
-        public static readonly ConfigEncoding ShiftJis = new ConfigEncoding("Shift-JIS", GetStrictEncoding(932));
-
-        /// <summary>EUC-JP（Windows のコードページ 51932）。</summary>
-        public static readonly ConfigEncoding EucJp = new ConfigEncoding("EUC-JP", GetStrictEncoding(51932));
-
-        private readonly Encoding _encoding;
-
-        private ConfigEncoding(string name, Encoding encoding)
-        {
-            Name = name;
-            _encoding = encoding;
-        }
-
-        /// <summary>画面に表示する名前。</summary>
-        public string Name { get; private set; }
+        private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
+        private static readonly Encoding ShiftJis = GetStrictEncoding(932);
+        private static readonly Encoding EucJp = GetStrictEncoding(51932);
 
         /// <summary>
         /// バイト列の文字コードを判定し、文字列にします。
-        /// UTF-8 として正しければ UTF-8、違えば Shift-JIS と EUC-JP のうち、日本語として自然に読める方にします。
-        /// 日本語がごく短いと、Shift-JIS と EUC-JP を取り違えることがあります。
+        /// UTF-8 と見なせれば UTF-8、違えば Shift-JIS と EUC-JP のうち、日本語として自然に読める方にします。
+        /// 日本語がごく短いと、別の文字コードと取り違えることがあります。
         /// </summary>
         /// <exception cref="DecoderFallbackException">どの文字コードとしても読み込めません。</exception>
-        internal static string Decode(byte[] bytes, out ConfigEncoding encoding)
+        public static string DecodeAny(byte[] bytes)
         {
             string text;
-            encoding = Utf8;
-            if (Utf8.TryDecode(bytes, out text))
+            Utf8Match match = MatchUtf8(bytes, out text);
+            if (match == Utf8Match.Yes)
             {
                 return text;
             }
@@ -44,53 +30,128 @@ namespace ConfigCraft.Config
             {
                 long shiftJis = JapaneseEncodingCost.GetShiftJis(bytes);
                 long eucJp = JapaneseEncodingCost.GetEucJp(bytes);
-                bool prefersShiftJis = shiftJis < eucJp;
-                foreach (ConfigEncoding candidate in
+                // UTF-8 か EUC-JP の漢字としても読める半角カタカナは、既定の Shift-JIS を優先する。
+                bool prefersShiftJis = match == Utf8Match.Ambiguous || shiftJis < eucJp || IsLikelyHalfWidthKana(bytes);
+                foreach (Encoding candidate in
                     prefersShiftJis ? new[] { ShiftJis, EucJp } : new[] { EucJp, ShiftJis })
                 {
                     long cost = candidate == ShiftJis ? shiftJis : eucJp;
                     // 文字が割り当てられていない所があれば、もう一方で読み込む。
-                    if (cost != JapaneseEncodingCost.Invalid && candidate.TryDecode(bytes, out text))
+                    if (cost != JapaneseEncodingCost.Invalid && TryDecode(candidate, bytes, out text))
                     {
-                        encoding = candidate;
                         return text;
                     }
                 }
             }
-            throw new DecoderFallbackException("文字コードが UTF-8、Shift-JIS、EUC-JP のどれでもありません。");
+            throw new DecoderFallbackException("文字コードが Shift-JIS、UTF-8、EUC-JP のどれでもありません。");
         }
 
-        /// <exception cref="DecoderFallbackException">この文字コードとして読み込めません。</exception>
-        internal string Decode(byte[] bytes)
+        /// <summary>
+        /// Shift-JIS のバイト列を文字列にします。UTF-8 の日本語は、Shift-JIS としても読めて文字化けすることがあるため、例外にします。
+        /// </summary>
+        /// <exception cref="DecoderFallbackException">Shift-JIS として読み込めません。</exception>
+        public static string DecodeShiftJis(byte[] bytes)
         {
-            string text = _encoding.GetString(bytes);
-            return text.Length > 0 && text[0] == '\uFEFF' ? text.Substring(1) : text;
-        }
-
-        /// <exception cref="EncoderFallbackException">この文字コードで表せない文字があります。</exception>
-        internal byte[] Encode(string text)
-        {
-            byte[] bytes = _encoding.GetBytes(text);
-            // Shift-JIS と EUC-JP の変換は、実行環境によっては似た文字や「?」に置き換えることや、
-            // 読み込む時に受け付けないバイト列にすることがあるため、元の文字列に戻ることを確かめる。
-            if (this != Utf8 && (!IsValid(bytes) || _encoding.GetString(bytes) != text))
+            string text;
+            if (MatchUtf8(bytes, out text) == Utf8Match.Yes && (HasUtf8Bom(bytes) || !IsAscii(bytes))
+                || JapaneseEncodingCost.GetShiftJis(bytes) == JapaneseEncodingCost.Invalid)
             {
-                throw new EncoderFallbackException(Name + " で表せない文字があります。");
+                throw new DecoderFallbackException("文字コードが Shift-JIS ではありません。");
+            }
+            return ShiftJis.GetString(bytes);
+        }
+
+        /// <exception cref="EncoderFallbackException">Shift-JIS で表せない文字があります。</exception>
+        public static byte[] EncodeShiftJis(string text)
+        {
+            byte[] bytes = ShiftJis.GetBytes(text);
+            // 変換は、実行環境によっては似た文字や「?」に置き換えることや、
+            // 読み込む時に受け付けないバイト列にすることがあるため、元の文字列に戻ることを確かめる。
+            if (JapaneseEncodingCost.GetShiftJis(bytes) == JapaneseEncodingCost.Invalid || ShiftJis.GetString(bytes) != text)
+            {
+                throw new EncoderFallbackException("Shift-JIS で表せない文字があります。");
             }
             return bytes;
         }
 
-        internal bool CanEncode(string text)
+        public static bool CanEncodeShiftJis(string text)
         {
             try
             {
-                Encode(text);
+                EncodeShiftJis(text);
                 return true;
             }
             catch (EncoderFallbackException)
             {
                 return false;
             }
+        }
+
+        private enum Utf8Match
+        {
+            No,
+
+            /// <summary>Shift-JIS の半角カタカナとしても読めます。</summary>
+            Ambiguous,
+
+            Yes
+        }
+
+        /// <summary>
+        /// UTF-8 と見なせるかどうかを調べます。日本語は UTF-8 で3バイト以上になるため、2バイトの文字だけなら、
+        /// 「ﾃｽ」のような Shift-JIS の半角カタカナかもしれないものとして扱います。
+        /// </summary>
+        private static Utf8Match MatchUtf8(byte[] bytes, out string text)
+        {
+            if (!TryDecode(Utf8, bytes, out text))
+            {
+                return Utf8Match.No;
+            }
+            if (HasUtf8Bom(bytes))
+            {
+                text = text.Substring(1);
+                return Utf8Match.Yes;
+            }
+            bool hasTwoByteCharacter = false;
+            foreach (char c in text)
+            {
+                if (c >= '\u0800')
+                {
+                    return Utf8Match.Yes;
+                }
+                hasTwoByteCharacter |= c >= '\u0080';
+            }
+            return hasTwoByteCharacter && JapaneseEncodingCost.GetShiftJis(bytes) != JapaneseEncodingCost.Invalid
+                ? Utf8Match.Ambiguous
+                : Utf8Match.Yes;
+        }
+
+        /// <summary>
+        /// Shift-JIS なら日本語がすべて半角カタカナになり、EUC-JP ならひらがなも全角のカタカナも含まないかどうかを返します。
+        /// EUC-JP の文章は、ほとんどの場合、かなを含むか、Shift-JIS の半角カタカナにならないバイトを含みます。
+        /// </summary>
+        private static bool IsLikelyHalfWidthKana(byte[] bytes)
+        {
+            foreach (byte value in bytes)
+            {
+                if (value > 0x7F && (value < 0xA1 || value > 0xDF))
+                {
+                    return false;
+                }
+            }
+            string text;
+            if (!TryDecode(EucJp, bytes, out text))
+            {
+                return true;
+            }
+            foreach (char c in text)
+            {
+                if (c >= '\u3041' && c <= '\u30FA')
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         private static Encoding GetStrictEncoding(int codePage)
@@ -104,19 +165,23 @@ namespace ConfigCraft.Config
             return bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
         }
 
-        private bool IsValid(byte[] bytes)
+        private static bool IsAscii(byte[] bytes)
         {
-            long cost = this == ShiftJis
-                ? JapaneseEncodingCost.GetShiftJis(bytes)
-                : JapaneseEncodingCost.GetEucJp(bytes);
-            return cost != JapaneseEncodingCost.Invalid;
+            foreach (byte value in bytes)
+            {
+                if (value > 0x7F)
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
-        private bool TryDecode(byte[] bytes, out string text)
+        private static bool TryDecode(Encoding encoding, byte[] bytes, out string text)
         {
             try
             {
-                text = Decode(bytes);
+                text = encoding.GetString(bytes);
                 return true;
             }
             catch (DecoderFallbackException)

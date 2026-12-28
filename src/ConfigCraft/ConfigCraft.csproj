@@ -47,7 +47,7 @@
     <Compile Include="Config\ConfigLine.cs" />
     <Compile Include="Config\JapaneseEncodingCost.cs" />
     <Compile Include="Config\SafeFile.cs" />
-    <Compile Include="Config\Utf8File.cs" />
+    <Compile Include="Config\ShiftJisFile.cs" />
     <Compile Include="ConfigFile.cs" />
     <Compile Include="ConfigFileException.cs" />
     <Compile Include="Controls\ChoiceInput.cs" />

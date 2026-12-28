@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using ConfigCraft.Definitions;
 using ConfigCraft.Dependencies;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -194,12 +195,12 @@ namespace ConfigCraft.Tests
 
         private string Read(string name)
         {
-            return File.ReadAllText(Path.Combine(_folder, name));
+            return File.ReadAllText(Path.Combine(_folder, name), Encoding.GetEncoding(932));
         }
 
         private void Write(string name, string text)
         {
-            File.WriteAllText(Path.Combine(_folder, name), text);
+            File.WriteAllText(Path.Combine(_folder, name), text, Encoding.GetEncoding(932));
         }
     }
 }

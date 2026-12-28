@@ -471,7 +471,7 @@ namespace ConfigCraft.Dependencies
             if (_definitions.HasSharedSettings && CanSave)
             {
                 // 保存した「記載済」の行の位置を、以後も変えない。
-                var source = new ConfigDocument(_source.Encoding);
+                var source = new ConfigDocument();
                 foreach (PlacedLine line in CreateLines(true))
                 {
                     source.Lines.Add(line.Line);
@@ -678,7 +678,7 @@ namespace ConfigCraft.Dependencies
                 throw new InvalidOperationException("定義に合わない値があるため保存できません。");
             }
 
-            var document = new ConfigDocument(_source.Encoding);
+            var document = new ConfigDocument();
             foreach (PlacedLine line in CreateLines(false))
             {
                 document.Lines.Add(line.Line);
@@ -1023,7 +1023,7 @@ namespace ConfigCraft.Dependencies
             Dictionary<string, string> currentKeys,
             PlaceOrigins places)
         {
-            var source = new ConfigDocument(previous._source.Encoding);
+            var source = new ConfigDocument();
             foreach (ConfigLine line in previousLines)
             {
                 var entry = line as EntryLine;

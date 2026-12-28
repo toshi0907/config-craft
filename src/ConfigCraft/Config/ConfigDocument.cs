@@ -14,25 +14,6 @@ namespace ConfigCraft.Config
     {
         private readonly List<ConfigLine> _lines = new List<ConfigLine>();
 
-        /// <summary>UTF-8 で保存する、空の設定ファイルを作成します。</summary>
-        public ConfigDocument()
-            : this(ConfigEncoding.Utf8)
-        {
-        }
-
-        /// <param name="encoding">保存する時の文字コード。</param>
-        public ConfigDocument(ConfigEncoding encoding)
-        {
-            if (encoding == null)
-            {
-                throw new ArgumentNullException("encoding");
-            }
-            Encoding = encoding;
-        }
-
-        /// <summary>保存する時の文字コード。ファイルから読み込んだ場合は、そのファイルの文字コードです。</summary>
-        public ConfigEncoding Encoding { get; private set; }
-
         /// <summary>コメントと空行を含むすべての行。</summary>
         public IList<ConfigLine> Lines
         {
@@ -45,24 +26,16 @@ namespace ConfigCraft.Config
             get { return _lines.OfType<EntryLine>(); }
         }
 
-        /// <summary>文字列を解析します。保存する時の文字コードは UTF-8 です。</summary>
+        /// <summary>文字列を解析します。</summary>
         /// <exception cref="ConfigFormatException">形式の誤った行があります。</exception>
         public static ConfigDocument Parse(string text)
-        {
-            return Parse(text, ConfigEncoding.Utf8);
-        }
-
-        /// <param name="text">設定ファイルの内容。</param>
-        /// <param name="encoding">保存する時の文字コード。</param>
-        /// <exception cref="ConfigFormatException">形式の誤った行があります。</exception>
-        public static ConfigDocument Parse(string text, ConfigEncoding encoding)
         {
             if (text == null)
             {
                 throw new ArgumentNullException("text");
             }
 
-            var document = new ConfigDocument(encoding);
+            var document = new ConfigDocument();
             using (var reader = new StringReader(text))
             {
                 string line;
@@ -77,25 +50,33 @@ namespace ConfigCraft.Config
         }
 
         /// <summary>
-        /// UTF-8、Shift-JIS、EUC-JP のファイルを、文字コードを判定して読み込みます。UTF-8 の BOM の有無は問いません。
+        /// Shift-JIS、UTF-8、EUC-JP のファイルを、文字コードを判定して読み込みます。UTF-8 の BOM の有無は問いません。
         /// </summary>
         /// <exception cref="DecoderFallbackException">どの文字コードとしても読み込めません。</exception>
         /// <exception cref="ConfigFormatException">形式の誤った行があります。</exception>
         public static ConfigDocument Load(string path)
         {
-            ConfigEncoding encoding;
-            string text = ConfigEncoding.Decode(File.ReadAllBytes(path), out encoding);
-            return Parse(text, encoding);
+            return Parse(ConfigEncoding.DecodeAny(File.ReadAllBytes(path)));
         }
 
         /// <summary>
-        /// <see cref="Encoding"/> の文字コードでファイルに保存します。UTF-8 には BOM を付けません。
+        /// 読み込んだ時の文字コードによらず、Shift-JIS でファイルに保存します。
         /// 保存できなかった場合、元のファイルは変更しません。
         /// </summary>
-        /// <exception cref="EncoderFallbackException">文字コードで表せない文字があります。</exception>
+        /// <exception cref="EncoderFallbackException">Shift-JIS で表せない文字があります。</exception>
+        /// <exception cref="IOException">書き込めないか、保存すると、次に開いた時に別の文字コードと取り違えます。</exception>
         public void Save(string path)
         {
-            SafeFile.WriteAllBytes(path, Encoding.Encode(ToText()));
+            string text = ToText();
+            byte[] bytes = ConfigEncoding.EncodeShiftJis(text);
+            // 気付かないうちに文字化けした値を使わないように、開き直しても同じ内容になることを確かめる。
+            if (ConfigEncoding.DecodeAny(bytes) != text)
+            {
+                throw new IOException(
+                    "Shift-JIS で保存すると、次に開いた時に別の文字コードと取り違えて文字化けする内容です。"
+                    + "「# あ」のように、全角のひらがなを含むコメントの行を加えてください。");
+            }
+            SafeFile.WriteAllBytes(path, bytes);
         }
 
         /// <summary>ファイルに書き出す文字列を返します。改行は CRLF です。</summary>

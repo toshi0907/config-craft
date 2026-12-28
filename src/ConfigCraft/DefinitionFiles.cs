@@ -38,7 +38,7 @@ namespace ConfigCraft
 
             // 内容が多い時に待つ時間を減らすため、設定定義ファイルを読み込んでいる間に解析を始める。
             Func<object> dependencies = Start(
-                () => PropertyReader.ParseObject(Utf8File.ReadAllText(Path.Combine(folder, DependenciesFileName))));
+                () => PropertyReader.ParseObject(ShiftJisFile.ReadAllText(Path.Combine(folder, DependenciesFileName))));
             SettingDefinitions definitions = LoadSettings(folder);
             try
             {
@@ -168,7 +168,7 @@ namespace ConfigCraft
                 return Read(
                     folder,
                     DependenciesFileName,
-                    path => DependencyDraft.Parse(Utf8File.ReadAllText(path), definitions));
+                    path => DependencyDraft.Parse(ShiftJisFile.ReadAllText(path), definitions));
             }
             catch (DefinitionFileException ex)
             {
@@ -209,7 +209,7 @@ namespace ConfigCraft
             }
             ThrowIfChangedElsewhere(folder, draft);
             DefinitionUpdate.Write(
-                DependenciesFileName, () => Utf8File.WriteAllText(Path.Combine(folder, DependenciesFileName), json));
+                DependenciesFileName, () => ShiftJisFile.WriteAllText(Path.Combine(folder, DependenciesFileName), json));
             draft.SourceJson = json;
             return ruleSet;
         }
@@ -237,7 +237,7 @@ namespace ConfigCraft
         {
             // 多くの場合は変わっていないため、解析せずに済ませる。
             return (definitions.SourceJson == null
-                    || Read(folder, SettingsFileName, Utf8File.ReadAllText) != definitions.SourceJson)
+                    || Read(folder, SettingsFileName, ShiftJisFile.ReadAllText) != definitions.SourceJson)
                 && LoadSettings(folder).ToJson() != definitions.ToJson();
         }
 
@@ -246,7 +246,7 @@ namespace ConfigCraft
         {
             try
             {
-                return Read(folder, DependenciesFileName, Utf8File.ReadAllText);
+                return Read(folder, DependenciesFileName, ShiftJisFile.ReadAllText);
             }
             catch (DefinitionFileException ex)
             {
@@ -285,7 +285,7 @@ namespace ConfigCraft
             catch (DecoderFallbackException ex)
             {
                 throw new DefinitionFileException(
-                    fileName, "文字コードが UTF-8 ではありません。UTF-8 で保存し直してください。", ex);
+                    fileName, "文字コードが Shift-JIS ではありません。Shift-JIS（メモ帳では「ANSI」）で保存し直してください。", ex);
             }
             catch (FormatException ex)
             {

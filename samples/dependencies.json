@@ -6,8 +6,8 @@
     { "target": "options_target", "when": { "key": "dep_mode", "equals": "safe" }, "options": ["low", "medium"] },
     { "target": "range_target", "when": { "key": "dep_level", "min": 80 }, "max": 100 },
     { "target": "range_target", "when": { "key": "dep_level", "max": 20 }, "min": 600, "max": 900 },
-    { "target": "value_target", "when": { "key": "dep_switch", "equals": 1 }, "value": "è‡ªå‹•è¨­å®š" },
-    { "target": "value_chain", "when": { "key": "value_target", "equals": "è‡ªå‹•è¨­å®š" }, "value": "é€£é–ã—ã¦è¨­å®š" },
+    { "target": "value_target", "when": { "key": "dep_switch", "equals": 1 }, "value": "©“®İ’è" },
+    { "target": "value_chain", "when": { "key": "value_target", "equals": "©“®İ’è" }, "value": "˜A½‚µ‚Äİ’è" },
     {
       "target": "all_target",
       "when": { "all": [ { "key": "dep_switch", "equals": 1 }, { "key": "dep_level", "min": 50, "max": 70 } ] },
@@ -26,12 +26,12 @@
     {
       "target": "combined_target",
       "when": { "key": "dep_mode", "equals": "safe" },
-      "require": true, "options": ["é™å®š"], "value": "é™å®š"
+      "require": true, "options": ["ŒÀ’è"], "value": "ŒÀ’è"
     },
-    { "target": "priority_target", "when": { "key": "dep_mode", "equals": "fast" }, "value": "1ç•ªç›®ã®è¦å‰‡" },
-    { "target": "priority_target", "when": { "key": "dep_switch", "equals": 1 }, "value": "2ç•ªç›®ã®è¦å‰‡" },
-    { "target": "check_target", "when": { "key": "check_source", "checked": true }, "checked": true, "value": "è‡ªå‹•ã§ã‚ªãƒ³" },
+    { "target": "priority_target", "when": { "key": "dep_mode", "equals": "fast" }, "value": "1”Ô–Ú‚Ì‹K‘¥" },
+    { "target": "priority_target", "when": { "key": "dep_switch", "equals": 1 }, "value": "2”Ô–Ú‚Ì‹K‘¥" },
+    { "target": "check_target", "when": { "key": "check_source", "checked": true }, "checked": true, "value": "©“®‚ÅƒIƒ“" },
     { "target": "check_disable", "when": { "key": "check_source", "checked": false }, "disable": true },
-    { "target": "category_value", "when": { "key": "hidden_flag", "equals": 1 }, "value": "è¡¨ç¤ºã•ã‚ŒãŸ" }
+    { "target": "category_value", "when": { "key": "hidden_flag", "equals": 1 }, "value": "•\¦‚³‚ê‚½" }
   ]
 }

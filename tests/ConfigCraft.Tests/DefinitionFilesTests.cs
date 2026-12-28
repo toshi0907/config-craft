@@ -2,6 +2,7 @@
 using System.IO;
 using System.Linq;
 using System.Text;
+using ConfigCraft.Definitions;
 using ConfigCraft.Dependencies;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -117,17 +118,103 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
-        public void UTF8でないファイルを通知する()
+        public void ShiftJISでないファイルを通知する()
         {
-            // Shift_JIS の「あ」。
-            byte[] invalid = { 0x82, 0xA0 };
+            var invalids = new[]
+            {
+                // UTF-8 の「あい」。Shift-JIS としても読めるため、文字化けしたまま読み込まないようにする。
+                new byte[] { 0xE3, 0x81, 0x82, 0xE3, 0x81, 0x84 },
+                // UTF-8 の BOM。
+                new byte[] { 0xEF, 0xBB, 0xBF },
+                // 2バイト目が正しくない。
+                new byte[] { 0x82, 0x20 }
+            };
+            foreach (byte[] invalid in invalids)
+            {
+                WriteBytes("settings.json", invalid.Concat(Encoding.ASCII.GetBytes(Settings)).ToArray());
+                StringAssert.Contains(AssertError("settings.json"), "Shift-JIS ではありません");
 
-            File.WriteAllBytes(Path.Combine(_folder, "settings.json"), invalid);
-            StringAssert.Contains(AssertError("settings.json"), "UTF-8");
+                Write("settings.json", Settings);
+                WriteBytes("dependencies.json", invalid.Concat(Encoding.ASCII.GetBytes(Dependencies)).ToArray());
+                StringAssert.Contains(AssertError("dependencies.json"), "Shift-JIS ではありません");
+                File.Delete(Path.Combine(_folder, "dependencies.json"));
+            }
+        }
 
-            Write("settings.json", Settings);
-            File.WriteAllBytes(Path.Combine(_folder, "dependencies.json"), invalid);
-            StringAssert.Contains(AssertError("dependencies.json"), "UTF-8");
+        [TestMethod]
+        public void ShiftJISで読み書きする()
+        {
+            // 「ﾃｽ」は UTF-8 としても、「表」の2バイト目は「\」としても読めるバイト列になる。
+            foreach (string label in new[] { "ﾃｽ", "表示名" })
+            {
+                Write("settings.json", @"{""settings"":[{""key"":""a"",""type"":""flag"",""label"":""" + label + @"""}]}");
+                SettingDefinitions definitions = DefinitionFiles.LoadSettings(_folder);
+                Assert.AreEqual(label, definitions.Find("a").Label);
+
+                var draft = new DefinitionDraft(definitions);
+                DefinitionFiles.PrepareUpdate(
+                    _folder, definitions, draft.CreateDefinitions(), draft.KeyChanges).Save();
+
+                StringAssert.Contains(
+                    File.ReadAllText(Path.Combine(_folder, "settings.json"), Encoding.GetEncoding(932)), label);
+                Assert.AreEqual(label, DefinitionFiles.LoadSettings(_folder).Find("a").Label);
+            }
+        }
+
+        [TestMethod]
+        public void 保存すると読み込めなくなる定義は保存しない()
+        {
+            // 「繧｢」の Shift-JIS のバイト列は、UTF-8 の「ア」と同じになる。
+            Write("settings.json", @"{""settings"":[{""key"":""a"",""type"":""flag"",""label"":""\u7e67\uff62""}]}");
+            byte[] original = File.ReadAllBytes(Path.Combine(_folder, "settings.json"));
+            SettingDefinitions definitions = DefinitionFiles.LoadSettings(_folder);
+            var draft = new DefinitionDraft(definitions);
+            DefinitionUpdate update = DefinitionFiles.PrepareUpdate(
+                _folder, definitions, draft.CreateDefinitions(), draft.KeyChanges);
+            try
+            {
+                update.Save();
+            }
+            catch (DefinitionFileException ex)
+            {
+                StringAssert.Contains(ex.Message, "UTF-8 と区別できず");
+                CollectionAssert.AreEqual(original, File.ReadAllBytes(Path.Combine(_folder, "settings.json")));
+                return;
+            }
+            Assert.Fail("DefinitionFileException が発生しませんでした。");
+        }
+
+        [TestMethod]
+        public void 依存関係ファイルを保存できない内容なら設定定義ファイルを書き換えない()
+        {
+            foreach (string value in new[] { "\\u7e67\\uff62", "\\u2764" })
+            {
+                Write("settings.json", @"{""settings"":[{""key"":""a"",""type"":""flag""},{""key"":""b"",""type"":""text""}]}");
+                Write("dependencies.json",
+                    @"{""dependencies"":[{""target"":""b"",""when"":{""key"":""a"",""equals"":1},""value"":""" + value + @"""}]}");
+                string path = Path.Combine(_folder, "settings.json");
+                // 書き換えてから元に戻した場合も見つける。
+                var time = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+                File.SetLastWriteTimeUtc(path, time);
+                DependencyDraft dependencies = DefinitionFiles.LoadDependencyDraft(_folder, DefinitionFiles.LoadSettings(_folder));
+                Assert.AreEqual(1, dependencies.Rules.Count);
+
+                SettingDefinitions definitions = DefinitionFiles.LoadSettings(_folder);
+                var draft = new DefinitionDraft(definitions);
+                draft.Settings.Single(s => s.Key == "a").Key = "c";
+                DefinitionUpdate update = DefinitionFiles.PrepareUpdate(
+                    _folder, definitions, draft.CreateDefinitions(), draft.KeyChanges);
+                try
+                {
+                    update.Save();
+                    Assert.Fail("DefinitionFileException が発生しませんでした。");
+                }
+                catch (DefinitionFileException ex)
+                {
+                    StringAssert.Contains(ex.Message, "dependencies.json");
+                    Assert.AreEqual(time, File.GetLastWriteTimeUtc(path));
+                }
+            }
         }
 
         [TestMethod]
@@ -164,7 +251,12 @@ namespace ConfigCraft.Tests
 
         private void Write(string name, string text)
         {
-            File.WriteAllText(Path.Combine(_folder, name), text, new UTF8Encoding(false));
+            File.WriteAllText(Path.Combine(_folder, name), text, Encoding.GetEncoding(932));
+        }
+
+        private void WriteBytes(string name, byte[] bytes)
+        {
+            File.WriteAllBytes(Path.Combine(_folder, name), bytes);
         }
 
         private string AssertError(string fileName)

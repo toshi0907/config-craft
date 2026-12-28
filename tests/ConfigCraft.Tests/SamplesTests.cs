@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using ConfigCraft.Config;
 using ConfigCraft.Definitions;
 using ConfigCraft.Dependencies;
@@ -115,7 +116,7 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void 正しい値のファイルは開いて保存しても変わらない()
         {
-            string text = File.ReadAllText(GetPath("valid.txt"));
+            string text = File.ReadAllText(GetPath("valid.txt"), Encoding.GetEncoding(932));
             ConfigDocument document = ConfigFile.Load(GetPath("valid.txt"));
             var evaluator = new DependencyEvaluator(_ruleSet, document);
 

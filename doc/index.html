@@ -396,7 +396,7 @@
 <p class="note">変更は <code>dependencies.json</code> に保存されるため、同じフォルダーの <code>ConfigCraft.exe</code> を使うほかの人にも影響します。</p>
 
 <h3>ファイルに直接書く</h3>
-<p>規則は、<code>ConfigCraft.exe</code> と同じフォルダーの <code>dependencies.json</code> に書かれています。メモ帳などで編集することもできます。UTF-8 で保存して、アプリを起動し直してください。</p>
+<p>規則は、<code>ConfigCraft.exe</code> と同じフォルダーの <code>dependencies.json</code> に書かれています。メモ帳などで編集することもできます。Shift-JIS（メモ帳では「ANSI」）で保存して、アプリを起動し直してください。</p>
 <p>次は、このガイドの例で使っている規則です。<code>when</code> の条件を満たす間、<code>target</code> の設定が変わります。</p>
 <pre><code>{
   "dependencies": [
@@ -454,7 +454,7 @@
   <img src="images/open-error.png" alt="3行目の行末にカンマがないことを知らせる表示">
   <figcaption><code>app-broken.txt</code> を開いた時の表示</figcaption>
 </figure>
-<p>設定ファイルは、次の形式で書きます。文字コードは UTF-8、Shift-JIS、EUC-JP のどれでも開けます。保存しても、文字コードは変わりません。</p>
+<p>設定ファイルは、次の形式で書きます。文字コードは Shift-JIS です。UTF-8 と EUC-JP のファイルも開けますが、保存すると Shift-JIS に変わります。</p>
 <pre><code># コメント
 host=server.example.com,
 port=8080,</code></pre>
@@ -462,13 +462,13 @@ port=8080,</code></pre>
   <li>1行に1つ、<code>キー=値,</code> の形で書きます。最後の行にも、末尾のカンマが必要です。</li>
   <li><code>#</code> で始まる行はコメントです。<code>host=1234, # comment</code> のように、値の後ろのカンマに続けてコメントを書くこともできます。どちらも、保存しても残ります。</li>
   <li>値には <code>,</code> と <code>#</code> を使えません。入力欄に入力した時も、直すまで保存できません。</li>
-  <li>「文字コードが UTF-8、Shift-JIS、EUC-JP のどれでもありません。」と表示された時は、メモ帳などで UTF-8 を選んで保存し直します。</li>
-  <li>文字コードは自動で判定します。日本語がごく短いと取り違えて、文字化けすることがあります。その時は保存せずに、メモ帳などで UTF-8 を選んで保存し直してから、開き直してください。</li>
-  <li>「ファイルの文字コード（Shift-JIS）で保存できない文字が含まれています。」と表示された時は、表示された設定の値から、絵文字などの特殊な文字を取り除いてください。</li>
+  <li>「文字コードが Shift-JIS、UTF-8、EUC-JP のどれでもありません。」と表示された時は、メモ帳などで Shift-JIS（「ANSI」）を選んで保存し直します。</li>
+  <li>文字コードは自動で判定します。日本語がごく短い時や、EUC-JP のファイルの日本語が漢字だけの時は、取り違えて文字化けすることがあります。その時は保存せずに、メモ帳などで「UTF-8（BOM 付き）」を選んで保存し直してから、開き直してください。</li>
+  <li>「Shift-JIS で保存できない文字が含まれています。」と表示された時は、表示された設定の値か、コメントから、絵文字などの特殊な文字を取り除いてください。コメントは、プレビューの「編集」で直せます。</li>
 </ul>
 
 <h3>起動した時に「settings.json」を読み込めないと表示される</h3>
-<p>ファイルがない時は、表示されたフォルダーに <code>settings.json</code> を置いてください。内容に誤りがある時は、表示された理由に従って直します。<code>dependencies.json</code> に誤りがある時も、同じように表示されて終了します。</p>
+<p>ファイルがない時は、表示されたフォルダーに <code>settings.json</code> を置いてください。「文字コードが Shift-JIS ではありません。」と表示された時は、メモ帳などで Shift-JIS（「ANSI」）を選んで保存し直します。UTF-8 で保存した以前のファイルも、この手順で直してください。内容に誤りがある時は、表示された理由に従って直します。<code>dependencies.json</code> に誤りがある時も、同じように表示されて終了します。</p>
 <figure>
   <img src="images/missing.png" alt="settings.json がないことと、置く場所を知らせる表示">
   <figcaption><code>settings.json</code> がない時の表示</figcaption>

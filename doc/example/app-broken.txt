@@ -1,4 +1,4 @@
-# 3行目の末尾にカンマがない例
-app_name=受付システム,
+# 3�s�ڂ̖����ɃJ���}���Ȃ���
+app_name=��t�V�X�e��,
 mode=standard
 port=8080,

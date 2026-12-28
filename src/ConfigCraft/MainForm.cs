@@ -142,7 +142,7 @@ namespace ConfigCraft
             ConfigDocument document;
             try
             {
-                document = ConfigDocument.Parse(_previewPanel.EditedText, previous.Encoding);
+                document = ConfigDocument.Parse(_previewPanel.EditedText);
             }
             catch (ConfigFormatException ex)
             {
