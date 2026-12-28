@@ -566,7 +566,7 @@ namespace ConfigCraft.Controls
                         "依存関係による自動設定と、ValueChanged の中での代入が、互いに値を変え続けています。"));
                     // 古い値が残った Control を次の評価で入力と見なさないように、最後に決まった値にそろえる。
                     // 再び値を変えられないように、ValueChanged は発生させない。
-                    foreach (SettingInput input in _inputs.ToArray())
+                    foreach (SettingInput input in _inputs.ToArray().Where(IsLive))
                     {
                         Show(() => input.ReplaceValue(_evaluator.GetValue(_places[input])));
                     }
@@ -586,7 +586,8 @@ namespace ConfigCraft.Controls
 
         private void ShowStates()
         {
-            foreach (SettingInput input in _inputs.ToArray())
+            // 反映による ValueChanged を受け取った側が、残りの Control を破棄することがある。
+            foreach (SettingInput input in _inputs.ToArray().Where(IsLive))
             {
                 ShowState(input);
             }

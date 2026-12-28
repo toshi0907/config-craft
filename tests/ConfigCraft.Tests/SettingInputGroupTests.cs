@@ -42,6 +42,21 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 値の反映中に別のControlを破棄しても反映を続ける()
+        {
+            Create("host=x,\ntls=0,", @"{""target"":""host"",""value"":""auto"",""when"":{""key"":""tls"",""equals"":1}}");
+            SettingInput host = _group.Find("host");
+            SettingInput mode = _group.Find("mode");
+            host.ValueChanged += (sender, e) => _group.Release(mode);
+
+            CheckTls(true);
+
+            Assert.AreEqual("auto", host.Value);
+            Assert.IsTrue(_group.CanSave);
+            Assert.AreNotSame(mode, _group.Find("mode"));
+        }
+
+        [TestMethod]
         public void 値を変えると別のControlが必須になる()
         {
             Create("", @"{""target"":""host"",""require"":true,""when"":{""key"":""tls"",""equals"":1}}");
