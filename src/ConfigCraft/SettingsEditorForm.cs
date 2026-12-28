@@ -116,6 +116,33 @@ namespace ConfigCraft
             return true;
         }
 
+        /// <summary>
+        /// カテゴリのない設定を、編集中の正規表現でカテゴリに振り分け、その数を表示します。
+        /// 振り分けられなければ、理由を表示して原因のカテゴリを選び、何も変えません。
+        /// </summary>
+        public void AssignCategories()
+        {
+            int count;
+            try
+            {
+                count = _draft.AssignCategories();
+            }
+            catch (DefinitionDraftException ex)
+            {
+                SelectItem(ex.Item);
+                _dialogs.ShowError(this, ex.Message);
+                return;
+            }
+            if (count > 0)
+            {
+                _isModified = true;
+                RebuildTree(SelectedItem);
+            }
+            _dialogs.ShowInformation(this, count > 0
+                ? string.Format("{0} 件の設定をカテゴリに振り分けました。", count)
+                : "カテゴリのない設定に、正規表現と一致するものはありませんでした。");
+        }
+
         /// <summary>未保存の変更があれば、閉じる前に保存するかどうかを尋ねます。</summary>
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
@@ -170,6 +197,8 @@ namespace ConfigCraft
                 });
             _checkedCheckBox.CheckedChanged += (sender, e) =>
                 EditItem<CategoryDraft>(c => c.IsCheckedInitially = _checkedCheckBox.Checked);
+            _patternsTextBox.TextChanged += (sender, e) =>
+                EditItem<CategoryDraft>(c => c.Patterns = _patternsTextBox.Text);
             _parentComboBox.SelectedIndexChanged += (sender, e) => EditItem<CategoryDraft>(c =>
             {
                 c.Parent = ((CategoryChoice)_parentComboBox.SelectedItem).Category;
@@ -255,6 +284,7 @@ namespace ConfigCraft
         {
             _categoryNameTextBox.Text = category.Name;
             _checkedCheckBox.Checked = category.IsCheckedInitially;
+            _patternsTextBox.Text = category.Patterns;
             CategoryChoice[] choices = CategoryChoice.CreateAll(_draft.GetPossibleParents(category));
             _parentComboBox.SetChoices(choices, choices.First(c => c.Category == category.Parent));
         }
@@ -464,6 +494,11 @@ namespace ConfigCraft
                 _isModified = true;
                 RebuildTree(item);
             }
+        }
+
+        private void OnAssignCategoriesButtonClick(object sender, EventArgs e)
+        {
+            AssignCategories();
         }
 
         private void OnSaveButtonClick(object sender, EventArgs e)

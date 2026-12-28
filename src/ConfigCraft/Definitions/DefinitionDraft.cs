@@ -21,8 +21,7 @@ namespace ConfigCraft.Definitions
                 throw new ArgumentNullException("definitions");
             }
             Dictionary<string, CategoryDraft> byName = definitions.Categories.ToDictionary(
-                c => c.Name,
-                c => new CategoryDraft(c.Name) { OriginalName = c.Name, IsCheckedInitially = c.IsCheckedInitially });
+                c => c.Name, c => new CategoryDraft(c));
             foreach (CategoryDefinition category in definitions.Categories)
             {
                 CategoryDraft draft = byName[category.Name];
@@ -161,6 +160,27 @@ namespace ConfigCraft.Definitions
             return _categories.Where(c => !excluded.Contains(c));
         }
 
+        /// <summary>
+        /// カテゴリのない設定を、キーがカテゴリの正規表現に一致すれば、そのカテゴリに移します。
+        /// 複数のカテゴリに一致した設定は、<see cref="Categories"/> の順で最初のカテゴリに移します。
+        /// </summary>
+        /// <returns>カテゴリに移した設定の数。</returns>
+        /// <exception cref="DefinitionDraftException">
+        /// 正規表現に誤りがあるか、照合が制限時間内に終わりませんでした。設定は1つも変わりません。Item は、そのカテゴリです。
+        /// </exception>
+        public int AssignCategories()
+        {
+            var matcher = new CategoryMatcher(_categories);
+            // 途中で例外が発生しても何も変えないように、すべて照合してから移す。
+            var matches = _settings
+                .Where(s => s.Category == null)
+                .Select(s => new { Setting = s, Category = matcher.Find(s.Key.Trim()) })
+                .Where(m => m.Category != null)
+                .ToList();
+            matches.ForEach(m => m.Setting.Category = m.Category);
+            return matches.Count;
+        }
+
         /// <summary>カテゴリ自身と、そのすべての上位カテゴリを、下位から順に返します。</summary>
         public static IEnumerable<CategoryDraft> GetSelfAndAncestors(CategoryDraft category)
         {
@@ -186,6 +206,8 @@ namespace ConfigCraft.Definitions
                 {
                     throw new DefinitionDraftException(category, string.Format("カテゴリ「{0}」が重複しています。", name));
                 }
+                // 誤りがあれば例外になる。
+                CategoryMatcher.CreateRegexes(category);
             }
 
             var items = new List<SettingDefinition>();
@@ -218,7 +240,8 @@ namespace ConfigCraft.Definitions
                     c.Name,
                     keysByCategory[c],
                     c.IsCheckedInitially,
-                    c.Parent == null ? null : c.Parent.Name)));
+                    c.Parent == null ? null : c.Parent.Name,
+                    c.GetPatterns())));
         }
 
         /// <returns>作成した定義。作成できなければ、代わりにその理由の例外。</returns>

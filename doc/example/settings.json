@@ -1,8 +1,8 @@
 {
   "categories": [
-    { "name": "基本設定" },
+    { "name": "基本設定", "patterns": ["^cache_"] },
     { "name": "通信" },
-    { "name": "暗号化", "parent": "通信", "checked": false },
+    { "name": "暗号化", "parent": "通信", "checked": false, "patterns": ["^cert_", "^tls_"] },
     { "name": "ログ" }
   ],
   "settings": [

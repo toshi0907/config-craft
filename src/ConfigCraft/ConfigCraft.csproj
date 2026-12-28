@@ -80,6 +80,7 @@
     <Compile Include="DefinitionUpdate.cs" />
     <Compile Include="Definitions\CategoryDefinition.cs" />
     <Compile Include="Definitions\CategoryDraft.cs" />
+    <Compile Include="Definitions\CategoryMatcher.cs" />
     <Compile Include="Definitions\DefinitionDraft.cs" />
     <Compile Include="Definitions\DefinitionDraftException.cs" />
     <Compile Include="Definitions\DuplicateEntry.cs" />

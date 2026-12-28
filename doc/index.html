@@ -228,7 +228,7 @@
 <p>開いたファイルに、<code>settings.json</code> に定義がない設定があると、登録する画面が表示されます。登録すると、その設定にも入力欄が付きます。</p>
 <figure>
   <img src="images/register.png" alt="未登録の設定が4件並んだ登録の画面">
-  <figcaption><code>app-unregistered.txt</code> を開いた時の画面。種類は、最初は <code>text</code>（文字）になる</figcaption>
+  <figcaption><code>app-unregistered.txt</code> を開いた時の画面。種類は、最初は <code>text</code>（文字）になる。カテゴリは、キーが<a href="#patterns">正規表現</a>に一致すれば、最初から入る</figcaption>
 </figure>
 <ol class="steps">
   <li>登録しない設定は、行の先頭のチェックを外します。</li>
@@ -237,12 +237,12 @@
   <li>「登録」を押します。</li>
 </ol>
 <figure>
-  <img src="images/register-edit.png" alt="3行を選び、カテゴリを「基本設定」にした画面">
-  <figcaption><code>cache_enabled</code> の種類を <code>flag</code>、<code>cache_size</code> を <code>number</code>、<code>theme</code> を <code>choice</code> に変え、3行のカテゴリをまとめて「基本設定」にした画面</figcaption>
+  <img src="images/register-edit.png" alt="カテゴリが「基本設定」の3行を選んだ画面">
+  <figcaption><code>cache_enabled</code> の種類を <code>flag</code>、<code>cache_size</code> を <code>number</code>、<code>theme</code> を <code>choice</code> に変え、カテゴリが同じ3行を選んだ画面。ここでカテゴリを変えると、3行がまとめて変わる</figcaption>
 </figure>
 <figure>
   <img src="images/registered.png" alt="登録した設定の入力欄が加わったメインの画面">
-  <figcaption>登録した後の画面。選んだカテゴリに入力欄が加わる。カテゴリを選ばなかった <code>theme</code> は「（カテゴリなし）」に加わる</figcaption>
+  <figcaption>登録した後の画面。それぞれのカテゴリに入力欄が加わる。カテゴリが「（なし）」の <code>theme</code> は「（カテゴリなし）」に加わる</figcaption>
 </figure>
 <p class="note">「登録しない」を選んでも、その設定は設定ファイルにそのまま残ります。次に開いた時に、もう一度この画面が表示されます。</p>
 <p>同じキーで値が違う行は、値ごとに分かれて表示され、種類は <code>fixed</code>（固定値）になります。登録すると、<a href="#editor">行ごとに切り替えられます</a>。</p>
@@ -294,10 +294,30 @@
 </figure>
 <figure>
   <img src="images/editor-category.png" alt="カテゴリ「暗号化」を選んだ画面">
-  <figcaption>カテゴリでは、名称と上位カテゴリ、最初のチェックの状態を決める</figcaption>
+  <figcaption>カテゴリでは、名称と上位カテゴリ、最初のチェックの状態、自動で振り分けるキーの正規表現を決める</figcaption>
 </figure>
 
 <p class="note">後から追加した設定は、前からあるファイルを開いても、チェックが外れています。必要なファイルでは、チェックを付けて保存してください。</p>
+
+<h3 id="patterns">カテゴリに自動で振り分ける</h3>
+<p>カテゴリに正規表現を登録しておくと、キーが一致した設定を、そのカテゴリに自動で入れられます。カテゴリを選び、「自動で振り分けるキーの正規表現」に、1行に1つ書きます。</p>
+<table>
+  <thead><tr><th>書き方の例</th><th>一致するキー</th></tr></thead>
+  <tbody>
+    <tr><td><code>^net_</code></td><td><code>net_</code> で始まるキー</td></tr>
+    <tr><td><code>_port$</code></td><td><code>_port</code> で終わるキー</td></tr>
+    <tr><td><code>debug</code></td><td><code>debug</code> を含むキー</td></tr>
+    <tr><td><code>(?i)debug</code></td><td>大文字と小文字を区別せずに、<code>debug</code> を含むキー</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><a href="#register">定義にない設定を登録する</a>画面では、一致したカテゴリが最初から入ります。登録する前に変えられます。</li>
+  <li>すでに登録してある設定は、「カテゴリを自動で振り分ける」を押すとまとめて振り分けられます。カテゴリが「（なし）」の設定だけが対象です。結果を確かめてから「保存」を押します。</li>
+  <li>複数のカテゴリに一致した設定は、<code>settings.json</code> に書かれた順で、最初のカテゴリに入ります。同じ階層の中の順は、「上へ」「下へ」で変えられます。</li>
+  <li>設定の値と表示名は、振り分けに使いません。</li>
+  <li>正規表現を変えても、すでにカテゴリに入っている設定は動きません。</li>
+</ul>
+<p class="note">正規表現を保存した <code>settings.json</code> は、この機能がない前の版の ConfigCraft では開けません。</p>
 
 <h3 id="fixed">同じキーの行を別々に切り替える</h3>
 <p>設定ファイルに <code>opt=123,</code> と <code>opt=234,</code> のように同じキーの行をいくつも書く時は、行ごとに設定を追加し、種類を <code>fixed</code> にします。「キー」にはどれも <code>opt</code>、「固定値」には <code>123</code> や <code>234</code> を入力します。</p>
@@ -440,7 +460,7 @@ port=8080,</code></pre>
   <li>ConfigCraft は、設定ファイルの内容を外部に送信しません。ログにも残しません。</li>
   <li>エラーの表示には、設定の値を含めません。</li>
   <li>入力欄、プレビュー、登録する画面には、パスワードなどの値もそのまま表示されます。画面の共有や撮影に気を付けてください。</li>
-  <li>キー、固定値、表示名、カテゴリの名称、ファイル名には、機密情報を書かないでください。エラーの表示に使われます。</li>
+  <li>キー、固定値、表示名、カテゴリの名称と正規表現、ファイル名には、機密情報を書かないでください。エラーの表示や、設定項目を編集する画面に使われます。</li>
 </ul>
 </section>
 

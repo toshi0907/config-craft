@@ -41,6 +41,7 @@
     <Reference Include="System.Windows.Forms" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="CategoryPatternTests.cs" />
     <Compile Include="CategoryTests.cs" />
     <Compile Include="ConfigDocumentTests.cs" />
     <Compile Include="ConfigEncodingTests.cs" />

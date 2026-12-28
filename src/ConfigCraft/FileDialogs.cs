@@ -62,6 +62,11 @@ namespace ConfigCraft
             form.ShowDialog(owner);
         }
 
+        public void ShowInformation(IWin32Window owner, string message)
+        {
+            MessageBox.Show(owner, message, "ConfigCraft", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
         public void ShowError(IWin32Window owner, string message)
         {
             MessageBox.Show(owner, message, "ConfigCraft", MessageBoxButtons.OK, MessageBoxIcon.Error);
