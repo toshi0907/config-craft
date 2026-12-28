@@ -230,6 +230,30 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 少しずつ時間がかかる照合が重なっても全体の制限時間でやめる()
+        {
+            // 1回では制限時間を超えない照合を、多くの設定と行う。
+            string slowKey = new string('a', 18) + "b";
+            var draft = new DefinitionDraft(new SettingDefinitions(
+                new[] { "x" }.Concat(Enumerable.Range(0, 20000).Select(i => slowKey + i)).Select(k => new TextDefinition(k)),
+                new[]
+                {
+                    new CategoryDefinition("遅い", new string[0], true, null, new[] { "^x", SlowPattern }),
+                    new CategoryDefinition("速い", new string[0], true, null, new[] { "^y" })
+                }));
+
+            Stopwatch watch = Stopwatch.StartNew();
+            DefinitionDraftException error = AssertError(() => draft.AssignCategories());
+
+            Assert.IsTrue(watch.Elapsed < TimeSpan.FromSeconds(15));
+            Assert.AreEqual(
+                "カテゴリ「遅い」: 振り分けが全体で 5 秒以内に終わりませんでした。2番目の正規表現の照合に最も時間がかかっています。",
+                error.Message);
+            Assert.AreSame(draft.Categories[0], error.Item);
+            Assert.IsTrue(draft.Settings.All(s => s.Category == null));
+        }
+
+        [TestMethod]
         public void 設定が10万件でも待たせずに振り分ける()
         {
             const int count = 100000;
