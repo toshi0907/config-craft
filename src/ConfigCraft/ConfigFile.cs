@@ -73,10 +73,19 @@ namespace ConfigCraft
         private static string GetEncodingError(ConfigDocument document)
         {
             EntryLine entry = document.Entries.FirstOrDefault(e => !document.Encoding.CanEncode(e.ToText()));
+            string place = string.Empty;
+            if (entry != null)
+            {
+                place = "「" + entry.Key + "」に、";
+            }
+            else
+            {
+                // 「記載済」のコメントに書く、カテゴリの名称のことがある。
+                int index = document.Lines.ToList().FindIndex(l => !document.Encoding.CanEncode(l.ToText()));
+                place = index < 0 ? place : string.Format("{0}行目のコメントに、", index + 1);
+            }
             return string.Format(
-                "{0}ファイルの文字コード（{1}）で保存できない文字が含まれています。",
-                entry == null ? string.Empty : "「" + entry.Key + "」に、",
-                document.Encoding.Name);
+                "{0}ファイルの文字コード（{1}）で保存できない文字が含まれています。", place, document.Encoding.Name);
         }
 
         private static ConfigFileException CreateException(

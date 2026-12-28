@@ -41,8 +41,11 @@ priority_target=ファイルの値,
 # カテゴリの階層
 tree_top=上位,
 tree_a=下位A,
+# 2つのカテゴリに登録した設定。もう1つのカテゴリの分は、「記載済」のコメントになります。
+tree_shared=20,
 tree_a_child=Aの下位,
 tree_b=下位B,
+# tree_shared=20, #（下位カテゴリB: 下位カテゴリAで記載済）
 
 # カテゴリなし
 required_text=入力済み,

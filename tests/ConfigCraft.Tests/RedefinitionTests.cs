@@ -251,7 +251,7 @@ namespace ConfigCraft.Tests
         public void 表示中の値がカテゴリの変更で非表示にならないようにする()
         {
             Open("host=a,\r\nname=x,\r\n");
-            Redefine(d => d.Settings[2].Category = d.Categories[1]);
+            Redefine(d => d.Settings[2].Categories.Add(d.Categories[1]));
             CollectionAssert.AreEqual(new[] { true, true }, GetChecks());
 
             Open("host=a,\r\nname=x,\r\n");
@@ -260,7 +260,7 @@ namespace ConfigCraft.Tests
 
             // 編集していない設定は、移した先のカテゴリに従う。
             Open("");
-            Redefine(d => d.Settings[2].Category = d.Categories[1]);
+            Redefine(d => d.Settings[2].Categories.Add(d.Categories[1]));
             CollectionAssert.AreEqual(new[] { true, false }, GetChecks());
             Assert.IsFalse(_evaluator.IsModified);
         }

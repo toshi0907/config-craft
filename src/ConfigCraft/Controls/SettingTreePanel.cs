@@ -108,16 +108,15 @@ namespace ConfigCraft.Controls
             }
         }
 
-        /// <summary>設定が属するカテゴリを選び、その設定の入力欄を選びます。表示していない設定なら何もしません。</summary>
-        public void SelectSetting(string key)
+        /// <summary>箇所のカテゴリを選び、その設定の入力欄を選びます。表示していない箇所なら何もしません。</summary>
+        public void SelectSetting(SettingPlace place)
         {
-            if (_source == null || !_source.GetState(key).IsVisible)
+            if (_source == null || !_source.GetState(place).IsVisible)
             {
                 return;
             }
-            CategoryDefinition category = _source.Definitions.FindCategory(key);
-            _categoryTree.SelectedNode = _nodes.First(n => GetCategory(n) == category);
-            _settingList.SelectSetting(key);
+            _categoryTree.SelectedNode = _nodes.First(n => GetCategory(n) == place.Category);
+            _settingList.SelectSetting(place);
         }
 
         /// <summary>選んでいるカテゴリの、操作できる最初の入力欄を選びます。なければカテゴリの一覧を選びます。</summary>
@@ -191,7 +190,7 @@ namespace ConfigCraft.Controls
                     remaining.Enqueue(node.Add(child));
                 }
             }
-            if (definitions.GetSettings(null).Any())
+            if (definitions.GetPlacesIn(null).Any())
             {
                 _categoryTree.Add(null);
             }

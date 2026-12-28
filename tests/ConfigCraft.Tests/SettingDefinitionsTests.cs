@@ -199,10 +199,10 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
-        public void 設定を複数のカテゴリや定義のない設定に紐づけられない()
+        public void 設定を同じカテゴリに2度紐づけることや定義のない設定に紐づけることはできない()
         {
             var items = new[] { new FlagDefinition("k") };
-            AssertCategoryError(items, new CategoryDefinition("a", new[] { "k" }), new CategoryDefinition("b", new[] { "k" }));
+            AssertCategoryError(items, new CategoryDefinition("a", new[] { "k", "k" }));
             AssertCategoryError(items, new CategoryDefinition("a", new[] { "none" }));
         }
 

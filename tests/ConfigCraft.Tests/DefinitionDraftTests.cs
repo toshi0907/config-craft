@@ -123,10 +123,10 @@ namespace ConfigCraft.Tests
             CollectionAssert.AreEqual(new[] { "A", "B", "A1", "A2" }, draft.Categories.Select(c => c.Name).ToArray());
             Assert.IsFalse(draft.Move(draft.Categories[2], false));
 
-            Assert.IsTrue(draft.Move(draft.Settings[3], false));
+            Assert.IsTrue(draft.Move(draft.Settings[3], draft.Settings[3].Categories.FirstOrDefault(), false));
             CollectionAssert.AreEqual(new[] { "a", "a1b", "a1", "n" }, draft.Settings.Select(s => s.Key).ToArray());
-            Assert.IsFalse(draft.Move(draft.Settings[2], true));
-            Assert.IsFalse(draft.Move(draft.Settings[3], false));
+            Assert.IsFalse(draft.Move(draft.Settings[2], draft.Settings[2].Categories.FirstOrDefault(), true));
+            Assert.IsFalse(draft.Move(draft.Settings[3], draft.Settings[3].Categories.FirstOrDefault(), false));
         }
 
         [TestMethod]

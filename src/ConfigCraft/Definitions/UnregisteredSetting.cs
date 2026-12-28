@@ -45,7 +45,11 @@ namespace ConfigCraft.Definitions
         {
             draft.Key = Key;
             draft.Type = Type;
-            draft.Category = Category;
+            draft.Categories.Clear();
+            if (Category != null)
+            {
+                draft.Categories.Add(Category);
+            }
             if (Type == SettingType.Number)
             {
                 draft.DecimalPlaces = GetDecimalPlaces(Value).ToString(CultureInfo.InvariantCulture);

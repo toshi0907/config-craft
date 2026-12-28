@@ -38,6 +38,7 @@ namespace ConfigCraft.Definitions
             Options = string.Empty;
             FixedValue = string.Empty;
             Type = SettingType.Text;
+            Categories = new List<CategoryDraft>();
             IsCheckedInitially = true;
         }
 
@@ -114,8 +115,17 @@ namespace ConfigCraft.Definitions
 
         public SettingType Type { get; set; }
 
-        /// <summary>属するカテゴリ。なければ null。</summary>
-        public CategoryDraft Category { get; set; }
+        /// <summary>
+        /// 登録するカテゴリ。なければ空。同じカテゴリを2つ以上加えないでください。
+        /// 先に並べたものほど、設定の行として書くことを優先します。
+        /// </summary>
+        public IList<CategoryDraft> Categories { get; private set; }
+
+        /// <summary>指定したカテゴリに登録しているかどうかを返します。null なら、カテゴリがないかどうかを返します。</summary>
+        internal bool IsIn(CategoryDraft category)
+        {
+            return category == null ? Categories.Count == 0 : Categories.Contains(category);
+        }
 
         /// <summary>画面に表示する名前。空ならキーを使います。</summary>
         public string Label { get; set; }

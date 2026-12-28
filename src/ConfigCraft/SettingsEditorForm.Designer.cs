@@ -52,7 +52,7 @@
             this._typeLabel = new System.Windows.Forms.Label();
             this._typeComboBox = new System.Windows.Forms.ComboBox();
             this._categoryLabel = new System.Windows.Forms.Label();
-            this._categoryComboBox = new ConfigCraft.Controls.LargeComboBox();
+            this._categoryTree = new ConfigCraft.Controls.LargeTreeView();
             this._labelLabel = new System.Windows.Forms.Label();
             this._labelTextBox = new System.Windows.Forms.TextBox();
             this._descriptionLabel = new System.Windows.Forms.Label();
@@ -290,7 +290,7 @@
             this._settingPanel.Controls.Add(this._typeLabel, 0, 1);
             this._settingPanel.Controls.Add(this._typeComboBox, 1, 1);
             this._settingPanel.Controls.Add(this._categoryLabel, 0, 2);
-            this._settingPanel.Controls.Add(this._categoryComboBox, 1, 2);
+            this._settingPanel.Controls.Add(this._categoryTree, 1, 2);
             this._settingPanel.Controls.Add(this._labelLabel, 0, 3);
             this._settingPanel.Controls.Add(this._labelTextBox, 1, 3);
             this._settingPanel.Controls.Add(this._descriptionLabel, 0, 4);
@@ -373,16 +373,15 @@
             this._categoryLabel.AutoSize = true;
             this._categoryLabel.Name = "_categoryLabel";
             this._categoryLabel.TabIndex = 4;
-            this._categoryLabel.Text = "カテゴリ";
+            this._categoryLabel.Text = "カテゴリ（複数選択可）";
             // 
-            // _categoryComboBox
+            // _categoryTree
             // 
-            this._categoryComboBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
-            this._categoryComboBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
-            this._categoryComboBox.FormattingEnabled = true;
-            this._categoryComboBox.Name = "_categoryComboBox";
-            this._categoryComboBox.Size = new System.Drawing.Size(300, 20);
-            this._categoryComboBox.TabIndex = 5;
+            this._categoryTree.AccessibleName = "カテゴリ";
+            this._categoryTree.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
+            this._categoryTree.Name = "_categoryTree";
+            this._categoryTree.Size = new System.Drawing.Size(300, 90);
+            this._categoryTree.TabIndex = 5;
             // 
             // _labelLabel
             // 
@@ -649,7 +648,7 @@
         private System.Windows.Forms.Label _typeLabel;
         private System.Windows.Forms.ComboBox _typeComboBox;
         private System.Windows.Forms.Label _categoryLabel;
-        private ConfigCraft.Controls.LargeComboBox _categoryComboBox;
+        private ConfigCraft.Controls.LargeTreeView _categoryTree;
         private System.Windows.Forms.Label _labelLabel;
         private System.Windows.Forms.TextBox _labelTextBox;
         private System.Windows.Forms.Label _descriptionLabel;

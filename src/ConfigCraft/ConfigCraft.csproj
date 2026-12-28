@@ -86,14 +86,17 @@
     <Compile Include="Definitions\DuplicateEntry.cs" />
     <Compile Include="Definitions\FastJsonParser.cs" />
     <Compile Include="Definitions\JsonText.cs" />
+    <Compile Include="Definitions\ListedComment.cs" />
     <Compile Include="Definitions\NameChanges.cs" />
     <Compile Include="Definitions\PropertyReader.cs" />
     <Compile Include="Definitions\SettingDefinition.cs" />
     <Compile Include="Definitions\SettingDefinitionException.cs" />
     <Compile Include="Definitions\SettingDefinitions.cs" />
     <Compile Include="Definitions\SettingDraft.cs" />
+    <Compile Include="Definitions\SettingPlace.cs" />
     <Compile Include="Definitions\UnregisteredSetting.cs" />
     <Compile Include="Definitions\UnregisteredSettings.cs" />
+    <Compile Include="Definitions\WrittenSettings.cs" />
     <Compile Include="Dependencies\ConditionDraft.cs" />
     <Compile Include="Dependencies\DependencyCondition.cs" />
     <Compile Include="Dependencies\DependencyDraft.cs" />

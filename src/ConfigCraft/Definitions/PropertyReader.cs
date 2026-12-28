@@ -120,6 +120,22 @@ namespace ConfigCraft.Definitions
             return values.Cast<string>().ToArray();
         }
 
+        /// <summary>文字列か、文字列だけの配列を読み取ります。文字列なら、それだけの配列にして返します。</summary>
+        public string[] RequiredStringOrStringArray(string name)
+        {
+            object value;
+            _properties.TryGetValue(name, out value);
+            if (value is object[])
+            {
+                return RequiredStringArray(name);
+            }
+            if (!(value is string))
+            {
+                throw new ArgumentException(string.Format("「{0}」に文字列か、文字列の配列を指定してください。", name));
+            }
+            return new[] { RequiredString(name) };
+        }
+
         /// <summary>設定の値を読み取ります。数値で書かれている場合は文字列に直します。なければ null を返します。</summary>
         public string OptionalValue(string name)
         {

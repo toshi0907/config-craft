@@ -307,6 +307,25 @@ namespace ConfigCraft.Tests
                 keys.Where(k => evaluator.GetState(k).IsVisible).ToArray());
         }
 
+        [TestMethod]
+        public void 複数のカテゴリの設定で食い違いと記載済の行を確認できる()
+        {
+            var evaluator = new DependencyEvaluator(_ruleSet, new ConfigDocument());
+            IList<SettingPlace> places = _ruleSet.Definitions.GetPlaces("tree_shared");
+            Assert.AreEqual(2, places.Count);
+            StringAssert.Contains(
+                evaluator.CreatePreviewText(),
+                "tree_b=,\r\n# tree_shared=10, #（下位カテゴリB: 下位カテゴリAで記載済）\r\ntree_shared=10,\r\n");
+
+            evaluator.SetValue(places[1], "30");
+            Assert.IsTrue(places.All(p => evaluator.GetState(p).PreventsSaving));
+
+            evaluator.SetCategoryChecked("下位カテゴリA", false);
+            Assert.IsTrue(evaluator.CanSave);
+            StringAssert.Contains(evaluator.CreatePreviewText(), "tree_shared=30,\r\n");
+            Assert.IsFalse(evaluator.CreatePreviewText().Contains("記載済"));
+        }
+
         private static string GetPath(string name)
         {
             return Path.Combine(Folder, name);

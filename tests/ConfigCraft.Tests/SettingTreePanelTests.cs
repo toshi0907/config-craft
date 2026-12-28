@@ -207,7 +207,7 @@ namespace ConfigCraft.Tests
             _panel.CreateControl();
             Select("（カテゴリなし）");
 
-            _panel.SelectSetting("k900");
+            _panel.SelectSetting(_panel.Source.Definitions.GetPlaces("k900")[0]);
 
             Assert.AreSame(Node("多い"), Tree.SelectedNode);
             Control input = _group.Find("k900").Control;
@@ -216,7 +216,7 @@ namespace ConfigCraft.Tests
 
             _group.SetCategoryChecked("多い", false);
             Select("（カテゴリなし）");
-            _panel.SelectSetting("k900");
+            _panel.SelectSetting(_panel.Source.Definitions.GetPlaces("k900")[0]);
             Assert.AreSame(Node("（カテゴリなし）"), Tree.SelectedNode);
         }
 
@@ -306,7 +306,7 @@ namespace ConfigCraft.Tests
                 Assert.IsTrue(PressKey(Keys.Tab | Keys.Shift));
                 Assert.IsTrue(Check("k0").Focused);
 
-                _panel.SelectSetting("k51");
+                _panel.SelectSetting(_panel.Source.Definitions.GetPlaces("k51")[0]);
                 Assert.IsTrue(Check("k51").Checked);
                 Assert.IsFalse(Check("k51").Enabled);
                 _group.SetSettingChecked("none", false);
