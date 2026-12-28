@@ -447,6 +447,20 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 直接編集で記載済の行の設定の行のカテゴリだけを変えても反映する()
+        {
+            string text = "port=5,\r\n# port=5, #（記録: 通信で記載済）\r\n";
+            Open(text);
+            CollectionAssert.AreEqual(new[] { true, false, true }, GetCategoryChecks());
+
+            text = text.Replace("通信", "監視");
+            _evaluator = _evaluator.Edit(ConfigDocument.Parse(text));
+
+            CollectionAssert.AreEqual(new[] { false, true, true }, GetCategoryChecks());
+            AssertText(text);
+        }
+
+        [TestMethod]
         public void 関係のない直接編集で有効な箇所と隠れた値を変えない()
         {
             Open("port=5,\r\nhost=a,\r\n");

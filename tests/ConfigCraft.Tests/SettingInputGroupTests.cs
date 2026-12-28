@@ -47,13 +47,18 @@ namespace ConfigCraft.Tests
             Create("host=x,\ntls=0,", @"{""target"":""host"",""value"":""auto"",""when"":{""key"":""tls"",""equals"":1}}");
             SettingInput host = _group.Find("host");
             SettingInput mode = _group.Find("mode");
-            host.ValueChanged += (sender, e) => _group.Release(mode);
+            host.ValueChanged += (sender, e) =>
+            {
+                _group.Release(mode);
+                _group.Release(host);
+            };
 
             CheckTls(true);
 
-            Assert.AreEqual("auto", host.Value);
             Assert.IsTrue(_group.CanSave);
             Assert.AreNotSame(mode, _group.Find("mode"));
+            Assert.AreNotSame(host, _group.Find("host"));
+            Assert.AreEqual("auto", _group.Find("host").Value);
         }
 
         [TestMethod]

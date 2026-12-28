@@ -615,7 +615,14 @@ namespace ConfigCraft.Controls
             {
                 _incompleteInputs.Remove(input);
             }
-            ShowAppearance(input, state, true);
+            if (IsLive(input))
+            {
+                ShowAppearance(input, state, true);
+            }
+            else
+            {
+                _incompleteInputs.Remove(input);
+            }
         }
 
         /// <param name="input">入力用 Control。</param>
@@ -662,6 +669,11 @@ namespace ConfigCraft.Controls
             // 入力中の前後の空白を消さないように、変わった時だけ代入する。
             // Value を読むと入力途中の内容が確定し、評価済みの値も変わることがあるため、先に読む。
             string shown = input.Value;
+            if (!IsLive(input))
+            {
+                // 確定した内容を受け取った側が、この Control を破棄した。
+                return;
+            }
             string value = _evaluator.GetValue(_places[input]);
             if (shown != value)
             {

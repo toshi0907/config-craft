@@ -289,8 +289,11 @@ namespace ConfigCraft.Dependencies
             {
                 List<SettingPlace> savedPlaces =
                     _definitions.GetPlaces(definition.Key).Where(previous.IsSaved).ToList();
-                if (savedPlaces.Count > 0
-                    && new HashSet<SettingPlace>(savedPlaces.Skip(1)).SetEquals(written.GetListedPlaces(definition.Key)))
+                // 有効な箇所が1つだけなら、「記載済」の行はない。
+                IEnumerable<SettingPlace> namedPlaces = written.GetNamedPlaces(definition.Key);
+                if (savedPlaces.Count == 1
+                    ? !namedPlaces.Any()
+                    : savedPlaces.Count > 1 && new HashSet<SettingPlace>(savedPlaces).SetEquals(namedPlaces))
                 {
                     // 有効な箇所が1つだけで「記載済」の行がなくても、関係のない編集で、ほかの箇所を有効にしない。
                     keptKeys.Add(definition.Key);

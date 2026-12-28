@@ -15,13 +15,12 @@ namespace ConfigCraft.Definitions
 
         private readonly Dictionary<string, string> _values = new Dictionary<string, string>();
 
-        // 「記載済」の行が表す箇所。
-        private readonly Dictionary<string, HashSet<SettingPlace>> _listedPlaces =
+        // 「記載済」の行が示す箇所。
+        private readonly Dictionary<string, HashSet<SettingPlace>> _namedPlaces =
             new Dictionary<string, HashSet<SettingPlace>>();
 
         public WrittenSettings(IEnumerable<ConfigLine> lines, SettingDefinitions definitions)
         {
-            var namedPlaces = new Dictionary<string, HashSet<SettingPlace>>();
             foreach (ConfigLine line in lines)
             {
                 var entry = line as EntryLine;
@@ -38,13 +37,12 @@ namespace ConfigCraft.Definitions
                 ListedComment listed = ListedComment.Find(line, definitions);
                 if (listed != null)
                 {
-                    Add(_listedPlaces, listed.Place);
-                    Add(namedPlaces, listed.Place);
-                    Add(namedPlaces, listed.MainPlace);
+                    AddNamedPlace(listed.Place);
+                    AddNamedPlace(listed.MainPlace);
                 }
             }
             Places = new HashSet<SettingPlace>(_values.Keys.SelectMany(k =>
-                namedPlaces.ContainsKey(k) ? namedPlaces[k] : (IEnumerable<SettingPlace>)definitions.GetPlaces(k)));
+                _namedPlaces.ContainsKey(k) ? _namedPlaces[k] : (IEnumerable<SettingPlace>)definitions.GetPlaces(k)));
         }
 
         /// <summary>書かれていると見なす箇所。</summary>
@@ -63,20 +61,20 @@ namespace ConfigCraft.Definitions
             return _values.ContainsKey(key);
         }
 
-        /// <summary>「記載済」の行が表す箇所を返します。</summary>
-        public IEnumerable<SettingPlace> GetListedPlaces(string key)
+        /// <summary>「記載済」の行が示す箇所を、設定の行として書いた箇所も含めて返します。「記載済」の行がなければ空です。</summary>
+        public IEnumerable<SettingPlace> GetNamedPlaces(string key)
         {
             HashSet<SettingPlace> places;
-            return _listedPlaces.TryGetValue(key, out places) ? places : (IEnumerable<SettingPlace>)NoPlaces;
+            return _namedPlaces.TryGetValue(key, out places) ? places : (IEnumerable<SettingPlace>)NoPlaces;
         }
 
-        private static void Add(Dictionary<string, HashSet<SettingPlace>> placesByKey, SettingPlace place)
+        private void AddNamedPlace(SettingPlace place)
         {
             HashSet<SettingPlace> places;
-            if (!placesByKey.TryGetValue(place.Key, out places))
+            if (!_namedPlaces.TryGetValue(place.Key, out places))
             {
                 places = new HashSet<SettingPlace>();
-                placesByKey.Add(place.Key, places);
+                _namedPlaces.Add(place.Key, places);
             }
             places.Add(place);
         }
