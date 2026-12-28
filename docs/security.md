@@ -31,7 +31,7 @@ ConfigCraft で扱う設定ファイルには、機密情報が書かれてい�
 - .NET Framework の例外の `Message` には、ファイルの内容が含まれることがあります。そのまま表示してよいのは、ファイルの読み書きの例外（`IOException`、`UnauthorizedAccessException`）だけです。
 - 想定していない例外は、種類と発生した場所だけを表示します（`UnexpectedErrors`）。
 
-入力欄、プレビュー、[未登録の設定を登録する画面](../README.md#未登録の設定の登録-1)、[settings.json](../README.md#settingsjson-の編集-1) と [dependencies.json](../README.md#dependenciesjson-の編集-1) を編集する画面は、値を確かめて編集するための画面なので、値をそのまま表示します。
+入力欄、プレビュー、[未登録の設定を登録する画面](../README.md#未登録の設定の登録)、[settings.json](../README.md#settingsjson-の編集) と [dependencies.json](../README.md#dependenciesjson-の編集) を編集する画面は、値を確かめて編集するための画面なので、値をそのまま表示します。
 
 ### 3. 値を書き込むファイルを限る
 
