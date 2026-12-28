@@ -34,7 +34,7 @@ namespace ConfigCraft.Definitions
         /// </param>
         /// <exception cref="ArgumentException">
         /// キーかカテゴリの名称が重複しているか、カテゴリに、定義にない設定か同じ設定の重複が含まれています。
-        /// 複数のカテゴリに登録した設定の、カテゴリの名称に改行が含まれています。
+        /// 複数のカテゴリに登録した設定の、カテゴリの名称に改行が含まれているか、「記載済」の行が2通りに読める組み合わせがあります。
         /// または、上位カテゴリが定義にないか、循環しています。
         /// </exception>
         public SettingDefinitions(
@@ -358,6 +358,11 @@ namespace ConfigCraft.Definitions
             if (invalid != null)
             {
                 throw new ArgumentException(CreateNewLineError(invalid.Name));
+            }
+            string error = isShared ? ListedComment.FindAmbiguity(categories.Select(c => c.Name)) : null;
+            if (error != null)
+            {
+                throw new ArgumentException(string.Format("設定「{0}」: {1}", definition.Key, error));
             }
             IList<string> names;
             if (isShared && categoryNames != null && categoryNames.TryGetValue(definition.Key, out names))

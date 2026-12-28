@@ -15,11 +15,10 @@ namespace ConfigCraft.Definitions
         private const string Separator = ": ";
         private const string Suffix = "で記載済）";
 
-        private ListedComment(SettingPlace place, SettingPlace mainPlace, string value)
+        private ListedComment(SettingPlace place, SettingPlace mainPlace)
         {
             Place = place;
             MainPlace = mainPlace;
-            Value = value;
         }
 
         /// <summary>この行が表す箇所。</summary>
@@ -27,9 +26,6 @@ namespace ConfigCraft.Definitions
 
         /// <summary>設定の行として書いた箇所。</summary>
         public SettingPlace MainPlace { get; private set; }
-
-        /// <summary>この行に書かれている値。設定の行だけが直されていて、古いことがあります。</summary>
-        public string Value { get; private set; }
 
         /// <summary>「記載済」の行を作成します。</summary>
         /// <param name="place">この行が表す箇所。</param>
@@ -47,6 +43,7 @@ namespace ConfigCraft.Definitions
         /// <summary>
         /// アプリが書いた「記載済」の行なら、その内容を返します。定義にある設定と、その設定を登録したカテゴリの名称に
         /// 一致しない行は、利用者が書いたコメントと見なして null を返します。
+        /// 書かれている値は、手で直されて設定の値として使えないこともあるため、返しません。
         /// </summary>
         public static ListedComment Find(ConfigLine line, SettingDefinitions definitions)
         {
@@ -70,16 +67,51 @@ namespace ConfigCraft.Definitions
                 definitions.Find(key) ?? definitions.Find(FixedDefinition.CreateKey(key, value));
             int start = end + 1 + Prefix.Length;
             int length = text.Length - Suffix.Length - start;
-            return definition == null || length < 0
-                ? null
-                : Find(definitions.GetPlaces(definition.Key), text.Substring(start, length), value);
+            if (definition == null || length < 0)
+            {
+                return null;
+            }
+            IList<SettingPlace> places = definitions.GetPlaces(definition.Key);
+            // 1つのカテゴリだけに登録した設定と、カテゴリのない設定には、「記載済」の行を書かない。
+            return places.Count > 1 ? Find(places, text.Substring(start, length)) : null;
         }
 
-        /// <remarks>名称には「: 」や「で記載済」も使えるため、文字で区切らずに、登録したカテゴリの名称と比べる。</remarks>
-        private static ListedComment Find(IList<SettingPlace> places, string names, string value)
+        /// <summary>
+        /// 1つの設定を登録するカテゴリの名称の中に、「記載済」の行が2通りに読める組み合わせがあれば、その理由を返します。
+        /// なければ null を返します。
+        /// </summary>
+        /// <remarks>「A: B」と「C」の行は、「A」と「B: C」の行と同じ文字になるため、4つがそろうと見分けられない。</remarks>
+        public static string FindAmbiguity(IEnumerable<string> categoryNames)
         {
-            // 「: 」を含む名称の組み合わせでは、2通りに読めることがある。その時は、アプリが書く順に合うものを優先する。
-            ListedComment result = null;
+            var names = new HashSet<string>(categoryNames);
+            foreach (string name in names)
+            {
+                for (int i = name.IndexOf(Separator, StringComparison.Ordinal);
+                    i >= 0;
+                    i = name.IndexOf(Separator, i + 1, StringComparison.Ordinal))
+                {
+                    string start = name.Substring(0, i);
+                    string end = name.Substring(i + Separator.Length);
+                    string other = !names.Contains(start) ? null : names.FirstOrDefault(
+                        n => n != name && end + Separator + n != start && names.Contains(end + Separator + n));
+                    if (other != null)
+                    {
+                        return string.Format(
+                            "カテゴリ「{0}」「{1}」「{2}」「{3}」を同じ設定に登録すると、「記載済」の行がどのカテゴリのものか区別できません。"
+                                + "名称を変えるか、登録するカテゴリを減らしてください。",
+                            name, other, start, end + Separator + other);
+                    }
+                }
+            }
+            return null;
+        }
+
+        /// <remarks>
+        /// 名称には「: 」や「で記載済」も使えるため、文字で区切らずに、登録したカテゴリの名称と比べる。
+        /// 2通りに読める名称の組み合わせは、定義のエラーにしている。
+        /// </remarks>
+        private static ListedComment Find(IList<SettingPlace> places, string names)
+        {
             foreach (SettingPlace place in places)
             {
                 string start = place.Category.Name + Separator;
@@ -89,16 +121,12 @@ namespace ConfigCraft.Definitions
                 }
                 string mainName = names.Substring(start.Length);
                 SettingPlace mainPlace = places.FirstOrDefault(p => p != place && p.Category.Name == mainName);
-                if (mainPlace != null && (result == null || mainPlace.Index < place.Index))
+                if (mainPlace != null)
                 {
-                    result = new ListedComment(place, mainPlace, value);
-                    if (mainPlace.Index < place.Index)
-                    {
-                        break;
-                    }
+                    return new ListedComment(place, mainPlace);
                 }
             }
-            return result;
+            return null;
         }
     }
 }

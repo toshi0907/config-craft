@@ -255,6 +255,15 @@ namespace ConfigCraft.Definitions
                 throw new DefinitionDraftException(
                     invalid, SettingDefinitions.CreateNewLineError(invalid.Name.Trim()));
             }
+            foreach (SettingDraft setting in sharedSettings)
+            {
+                string error = ListedComment.FindAmbiguity(setting.Categories.Select(c => c.Name.Trim()));
+                if (error != null)
+                {
+                    throw new DefinitionDraftException(
+                        setting, string.Format("設定「{0}」: {1}", setting.Key.Trim(), error));
+                }
+            }
             ILookup<CategoryDraft, string> keysByCategory = _settings
                 .SelectMany(s => s.Categories, (s, c) => new { s.CurrentKey, Category = c })
                 .ToLookup(r => r.Category, r => r.CurrentKey);

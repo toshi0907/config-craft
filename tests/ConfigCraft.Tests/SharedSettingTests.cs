@@ -277,6 +277,53 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 記載済の行が2通りに読める名称の組み合わせを拒否する()
+        {
+            const string Json = @"{""categories"":[{""name"":""C""},{""name"":""B: C""},{""name"":""A""},{""name"":""A: B""}],
+                ""settings"":[{""key"":""k"",""type"":""text"",""category"":[""C"",""B: C"",""A""CATEGORY]}]}";
+            var draft = new DefinitionDraft(SettingDefinitions.Parse(Json.Replace("CATEGORY", "")));
+            try
+            {
+                SettingDefinitions.Parse(Json.Replace("CATEGORY", ",\"A: B\""));
+                Assert.Fail("例外が発生しませんでした。");
+            }
+            catch (SettingDefinitionException ex)
+            {
+                StringAssert.Contains(ex.Message, "区別できません");
+            }
+
+            draft.Settings[0].Categories.Add(draft.Categories[3]);
+            try
+            {
+                draft.CreateDefinitions();
+                Assert.Fail("例外が発生しませんでした。");
+            }
+            catch (DefinitionDraftException ex)
+            {
+                Assert.AreSame(draft.Settings[0], ex.Item);
+            }
+        }
+
+        [TestMethod]
+        public void カテゴリが1つ以下の設定では記載済に似たコメントを変えない()
+        {
+            string text = "host=a,\r\n# host=b, #（監視: 通信で記載済）\r\nn=1,\r\n# n=1, #（監視: 通信で記載済）\r\n";
+            Open(SettingDefinitions.Parse(Settings.Replace(
+                "\"category\":\"記録\"}]}", "\"category\":\"記録\"},{\"key\":\"n\",\"type\":\"text\"}]}")), "", text);
+            Assert.IsNull(Place("n", 0).Category);
+            AssertText(text);
+        }
+
+        [TestMethod]
+        public void 記載済の行の値が設定に使えない文字でも定義を差し替えられる()
+        {
+            Open("port=5,\r\n# port=#, #（監視: 通信で記載済）\r\ninterval=1,\r\n");
+            Redefine();
+            Assert.IsFalse(_evaluator.IsModified);
+            AssertText("port=5,\r\n# port=5, #（監視: 通信で記載済）\r\ninterval=1,\r\n");
+        }
+
+        [TestMethod]
         public void 固定値の設定も箇所ごとに切り替える()
         {
             SettingDefinitions definitions = SettingDefinitions.Parse(

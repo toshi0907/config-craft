@@ -1076,7 +1076,8 @@ namespace ConfigCraft.Dependencies
             // 設定の行の箇所がなくなっていれば、仮にほかの箇所を書く。保存する内容を作成する時に、今の状態に合わせて書き直す。
             SettingPlace mainPlace = places.FindSuccessor(listed.MainPlace)
                 ?? _definitions.GetPlaces(place.Key).First(p => p != place);
-            return ListedComment.Create(place, mainPlace, listed.Value);
+            // 値も書き直すため、仮に空にする。元の行の値は、手で直されて、設定の値として使えないことがある。
+            return ListedComment.Create(place, mainPlace, string.Empty);
         }
 
         /// <summary>定義の変更によって、「記載済」の行の値以外の内容が変わるか、行がなくなるかどうか。</summary>
