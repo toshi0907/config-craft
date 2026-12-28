@@ -64,9 +64,19 @@ namespace ConfigCraft.Config
         /// 保存できなかった場合、元のファイルは変更しません。
         /// </summary>
         /// <exception cref="EncoderFallbackException">Shift-JIS で表せない文字があります。</exception>
+        /// <exception cref="IOException">書き込めないか、保存すると、次に開いた時に別の文字コードと取り違えます。</exception>
         public void Save(string path)
         {
-            ShiftJisFile.WriteAllText(path, ToText());
+            string text = ToText();
+            byte[] bytes = ConfigEncoding.EncodeShiftJis(text);
+            // 気付かないうちに文字化けした値を使わないように、開き直しても同じ内容になることを確かめる。
+            if (ConfigEncoding.DecodeAny(bytes) != text)
+            {
+                throw new IOException(
+                    "Shift-JIS で保存すると、次に開いた時に別の文字コードと取り違えて文字化けする内容です。"
+                    + "「# あ」のように、全角のひらがなを含むコメントの行を加えてください。");
+            }
+            SafeFile.WriteAllBytes(path, bytes);
         }
 
         /// <summary>ファイルに書き出す文字列を返します。改行は CRLF です。</summary>

@@ -16,12 +16,24 @@ namespace ConfigCraft.Config
 
         /// <summary>保存できなかった場合、元のファイルは変更しません。</summary>
         /// <exception cref="IOException">
-        /// 書き込めません。書きかけのファイルを削除できなかった場合は、その名前を Message に含みます。
+        /// 書き込めないか、保存すると UTF-8 と区別できず、読み込めなくなります。書きかけのファイルを削除できなかった場合は、その名前を Message に含みます。
         /// </exception>
         /// <exception cref="EncoderFallbackException">Shift-JIS で表せない文字があります。</exception>
         public static void WriteAllText(string path, string text)
         {
-            SafeFile.WriteAllBytes(path, ConfigEncoding.EncodeShiftJis(text));
+            byte[] bytes = ConfigEncoding.EncodeShiftJis(text);
+            try
+            {
+                ConfigEncoding.DecodeShiftJis(bytes);
+            }
+            catch (DecoderFallbackException ex)
+            {
+                throw new IOException(
+                    "Shift-JIS で保存すると、UTF-8 と区別できず、次に読み込めなくなる文字の並びがあります。"
+                    + "表示名や説明などのどれかに、全角のひらがなを加えてください。",
+                    ex);
+            }
+            SafeFile.WriteAllBytes(path, bytes);
         }
     }
 }

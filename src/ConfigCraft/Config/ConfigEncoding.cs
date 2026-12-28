@@ -30,8 +30,8 @@ namespace ConfigCraft.Config
             {
                 long shiftJis = JapaneseEncodingCost.GetShiftJis(bytes);
                 long eucJp = JapaneseEncodingCost.GetEucJp(bytes);
-                // UTF-8 としても読める短い文字列は、既定の Shift-JIS を優先する。
-                bool prefersShiftJis = match == Utf8Match.Ambiguous || shiftJis < eucJp;
+                // UTF-8 か EUC-JP の漢字としても読める半角カタカナは、既定の Shift-JIS を優先する。
+                bool prefersShiftJis = match == Utf8Match.Ambiguous || shiftJis < eucJp || IsLikelyHalfWidthKana(bytes);
                 foreach (Encoding candidate in
                     prefersShiftJis ? new[] { ShiftJis, EucJp } : new[] { EucJp, ShiftJis })
                 {
@@ -124,6 +124,34 @@ namespace ConfigCraft.Config
             return hasTwoByteCharacter && JapaneseEncodingCost.GetShiftJis(bytes) != JapaneseEncodingCost.Invalid
                 ? Utf8Match.Ambiguous
                 : Utf8Match.Yes;
+        }
+
+        /// <summary>
+        /// Shift-JIS なら日本語がすべて半角カタカナになり、EUC-JP ならひらがなも全角のカタカナも含まないかどうかを返します。
+        /// EUC-JP の文章は、ほとんどの場合、かなを含むか、Shift-JIS の半角カタカナにならないバイトを含みます。
+        /// </summary>
+        private static bool IsLikelyHalfWidthKana(byte[] bytes)
+        {
+            foreach (byte value in bytes)
+            {
+                if (value > 0x7F && (value < 0xA1 || value > 0xDF))
+                {
+                    return false;
+                }
+            }
+            string text;
+            if (!TryDecode(EucJp, bytes, out text))
+            {
+                return true;
+            }
+            foreach (char c in text)
+            {
+                if (c >= '\u3041' && c <= '\u30FA')
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         private static Encoding GetStrictEncoding(int codePage)

@@ -162,6 +162,29 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 保存すると読み込めなくなる定義は保存しない()
+        {
+            // 「繧｢」の Shift-JIS のバイト列は、UTF-8 の「ア」と同じになる。
+            Write("settings.json", @"{""settings"":[{""key"":""a"",""type"":""flag"",""label"":""\u7e67\uff62""}]}");
+            byte[] original = File.ReadAllBytes(Path.Combine(_folder, "settings.json"));
+            SettingDefinitions definitions = DefinitionFiles.LoadSettings(_folder);
+            var draft = new DefinitionDraft(definitions);
+            DefinitionUpdate update = DefinitionFiles.PrepareUpdate(
+                _folder, definitions, draft.CreateDefinitions(), draft.KeyChanges);
+            try
+            {
+                update.Save();
+            }
+            catch (DefinitionFileException ex)
+            {
+                StringAssert.Contains(ex.Message, "UTF-8 と区別できず");
+                CollectionAssert.AreEqual(original, File.ReadAllBytes(Path.Combine(_folder, "settings.json")));
+                return;
+            }
+            Assert.Fail("DefinitionFileException が発生しませんでした。");
+        }
+
+        [TestMethod]
         public void 使用中で開けないファイルを通知する()
         {
             Write("settings.json", Settings);
