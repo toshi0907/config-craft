@@ -66,23 +66,31 @@ namespace ConfigCraft
                         DefinitionFiles.DependenciesFileName),
                     null);
             }
+            // 片方だけを変えた後で気付かないように、どちらのファイルも変える前に、両方の内容を保存できることを確かめる。
+            byte[] settings = null;
+            byte[] dependencies = null;
+            Write(DefinitionFiles.SettingsFileName, () => settings = ShiftJisFile.GetBytes(_settingsJson));
+            if (_dependenciesJson != null)
+            {
+                Write(DefinitionFiles.DependenciesFileName, () => dependencies = ShiftJisFile.GetBytes(_dependenciesJson));
+            }
             string settingsPath = Path.Combine(_folder, DefinitionFiles.SettingsFileName);
             byte[] original = null;
             Write(DefinitionFiles.SettingsFileName, () =>
             {
-                original = _dependenciesJson != null && File.Exists(settingsPath)
+                original = dependencies != null && File.Exists(settingsPath)
                     ? File.ReadAllBytes(settingsPath)
                     : null;
-                ShiftJisFile.WriteAllText(settingsPath, _settingsJson);
+                SafeFile.WriteAllBytes(settingsPath, settings);
             });
-            if (_dependenciesJson == null)
+            if (dependencies == null)
             {
                 return;
             }
             try
             {
-                Write(DefinitionFiles.DependenciesFileName, () => ShiftJisFile.WriteAllText(
-                    Path.Combine(_folder, DefinitionFiles.DependenciesFileName), _dependenciesJson));
+                Write(DefinitionFiles.DependenciesFileName, () => SafeFile.WriteAllBytes(
+                    Path.Combine(_folder, DefinitionFiles.DependenciesFileName), dependencies));
             }
             catch (DefinitionFileException ex)
             {

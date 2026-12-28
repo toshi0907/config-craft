@@ -185,6 +185,39 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 依存関係ファイルを保存できない内容なら設定定義ファイルを書き換えない()
+        {
+            foreach (string value in new[] { "\\u7e67\\uff62", "\\u2764" })
+            {
+                Write("settings.json", @"{""settings"":[{""key"":""a"",""type"":""flag""},{""key"":""b"",""type"":""text""}]}");
+                Write("dependencies.json",
+                    @"{""dependencies"":[{""target"":""b"",""when"":{""key"":""a"",""equals"":1},""value"":""" + value + @"""}]}");
+                string path = Path.Combine(_folder, "settings.json");
+                // 書き換えてから元に戻した場合も見つける。
+                var time = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+                File.SetLastWriteTimeUtc(path, time);
+                DependencyDraft dependencies = DefinitionFiles.LoadDependencyDraft(_folder, DefinitionFiles.LoadSettings(_folder));
+                Assert.AreEqual(1, dependencies.Rules.Count);
+
+                SettingDefinitions definitions = DefinitionFiles.LoadSettings(_folder);
+                var draft = new DefinitionDraft(definitions);
+                draft.Settings.Single(s => s.Key == "a").Key = "c";
+                DefinitionUpdate update = DefinitionFiles.PrepareUpdate(
+                    _folder, definitions, draft.CreateDefinitions(), draft.KeyChanges);
+                try
+                {
+                    update.Save();
+                    Assert.Fail("DefinitionFileException が発生しませんでした。");
+                }
+                catch (DefinitionFileException ex)
+                {
+                    StringAssert.Contains(ex.Message, "dependencies.json");
+                    Assert.AreEqual(time, File.GetLastWriteTimeUtc(path));
+                }
+            }
+        }
+
+        [TestMethod]
         public void 使用中で開けないファイルを通知する()
         {
             Write("settings.json", Settings);

@@ -21,6 +21,14 @@ namespace ConfigCraft.Config
         /// <exception cref="EncoderFallbackException">Shift-JIS で表せない文字があります。</exception>
         public static void WriteAllText(string path, string text)
         {
+            SafeFile.WriteAllBytes(path, GetBytes(text));
+        }
+
+        /// <summary>ファイルに書き込むバイト列を返します。書き込んだ後に読み込めることは確認済みです。</summary>
+        /// <exception cref="IOException">保存すると UTF-8 と区別できず、読み込めなくなります。</exception>
+        /// <exception cref="EncoderFallbackException">Shift-JIS で表せない文字があります。</exception>
+        public static byte[] GetBytes(string text)
+        {
             byte[] bytes = ConfigEncoding.EncodeShiftJis(text);
             try
             {
@@ -33,7 +41,7 @@ namespace ConfigCraft.Config
                     + "表示名や説明などのどれかに、全角のひらがなを加えてください。",
                     ex);
             }
-            SafeFile.WriteAllBytes(path, bytes);
+            return bytes;
         }
     }
 }
