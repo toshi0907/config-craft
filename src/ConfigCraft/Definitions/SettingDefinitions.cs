@@ -289,6 +289,10 @@ namespace ConfigCraft.Definitions
             {
                 Add(properties, "required", true);
             }
+            if (!item.IsCheckedInitially)
+            {
+                Add(properties, "checked", false);
+            }
             return properties;
         }
 
@@ -403,12 +407,14 @@ namespace ConfigCraft.Definitions
             string label = reader.OptionalString("label");
             string description = reader.OptionalString("description");
             string initialValue = reader.OptionalValue("default");
-            // 行を書くかどうかだけの設定に未入力はないため、読まずに残し、RejectUnread で誤りとして通知する。
+            // 行を書くかどうかだけの設定に、未入力と、値とは別のチェックはないため、読まずに残し、
+            // RejectUnread で誤りとして通知する。
             bool isRequired = type != "fixed" && reader.OptionalBoolean("required");
+            bool isChecked = type == "fixed" || reader.OptionalBoolean("checked", true);
             switch (type)
             {
                 case "flag":
-                    return new FlagDefinition(key, label, description, initialValue, isRequired);
+                    return new FlagDefinition(key, label, description, initialValue, isRequired, isChecked);
                 case "number":
                     return new NumberDefinition(
                         key,
@@ -419,13 +425,16 @@ namespace ConfigCraft.Definitions
                         label,
                         description,
                         initialValue,
-                        isRequired);
+                        isRequired,
+                        isChecked);
                 case "text":
                     return new TextDefinition(
-                        key, reader.OptionalInteger("maxLength"), label, description, initialValue, isRequired);
+                        key, reader.OptionalInteger("maxLength"),
+                        label, description, initialValue, isRequired, isChecked);
                 case "choice":
                     return new ChoiceDefinition(
-                        key, reader.RequiredStringArray("options"), label, description, initialValue, isRequired);
+                        key, reader.RequiredStringArray("options"),
+                        label, description, initialValue, isRequired, isChecked);
                 case "fixed":
                     string fixedValue = reader.OptionalValue("value");
                     if (fixedValue == null)

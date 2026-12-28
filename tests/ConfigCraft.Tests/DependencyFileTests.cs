@@ -122,7 +122,7 @@ namespace ConfigCraft.Tests
         public void 条件を組み合わせて読み込める()
         {
             var evaluator = CreateEvaluator(
-                "level=3,",
+                "level=3,\nmode=fast,\ntls=0,",
                 @"{""target"":""host"",""disable"":true,""when"":{""any"":[
                     {""key"":""mode"",""notEquals"":""fast""},
                     {""all"":[{""key"":""tls"",""equals"":1},{""key"":""level"",""min"":2,""max"":4}]}]}}");

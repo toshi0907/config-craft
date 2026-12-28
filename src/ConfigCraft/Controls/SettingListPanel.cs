@@ -18,6 +18,9 @@ namespace ConfigCraft.Controls
         private const int Spacing = 6;
         private const int Indent = 20;
 
+        // 設定のチェックボックスと表示名の間隔。
+        private const int CheckSpacing = 2;
+
         // エラーのアイコンを表示するために、入力欄の右に空ける幅。
         private const int ErrorIconSpace = 20;
 
@@ -53,7 +56,8 @@ namespace ConfigCraft.Controls
         // 一番上に見えている行の番号。
         private int _topRow;
 
-        // 入力欄の左端の位置と高さ、必須の印の大きさ。
+        // 設定のチェックボックスのために空ける幅、入力欄の左端の位置と高さ、必須の印の大きさ。
+        private int _checkWidth;
         private int _inputLeft;
         private int _inputHeight;
         private Size _requiredMarkSize;
@@ -131,7 +135,7 @@ namespace ConfigCraft.Controls
             UpdateRows();
         }
 
-        /// <summary>カテゴリのチェックで隠れた行を取り除いて並べ直し、必須の印を合わせます。</summary>
+        /// <summary>カテゴリのチェックで隠れた行を取り除いて並べ直し、必須の印とチェックを合わせます。</summary>
         internal void UpdateRows()
         {
             Row top = _topRow < _rows.Count ? _rows[_topRow] : null;
@@ -170,15 +174,21 @@ namespace ConfigCraft.Controls
             {
                 return false;
             }
-            SelectRow(row);
+            SelectRow(row, false);
             return true;
         }
 
-        /// <summary>操作できる最初の入力欄を選びます。</summary>
+        /// <summary>操作できる最初の入力欄を選びます。チェックを外した設定が先頭にあれば、そのチェックボックスを選びます。</summary>
         /// <returns>選べれば true。</returns>
         internal bool SelectFirstInput()
         {
-            return SelectNextRow(-1, true);
+            Row row = FindNextRow(-1, 1);
+            if (row == null)
+            {
+                return false;
+            }
+            SelectRow(row, false);
+            return true;
         }
 
         protected override void Dispose(bool disposing)
@@ -213,8 +223,8 @@ namespace ConfigCraft.Controls
         {
             if ((keyData & Keys.KeyCode) == Keys.Tab && (keyData & (Keys.Control | Keys.Alt)) == Keys.None)
             {
-                Row focused = _shownRows.FirstOrDefault(r => r.Input.ContainsFocus);
-                if (focused != null && SelectNextRow(focused.Index, (keyData & Keys.Shift) == Keys.None))
+                Row focused = _shownRows.FirstOrDefault(r => r.ContainsFocus);
+                if (focused != null && SelectNext(focused, (keyData & Keys.Shift) == Keys.None))
                 {
                     return true;
                 }
@@ -269,10 +279,14 @@ namespace ConfigCraft.Controls
         {
             _inputHeight = MeasureInputHeight();
             _requiredMarkSize = MeasureText("*", 0);
+            using (var checkBox = new CheckBox { AutoSize = true, Font = Font })
+            {
+                _checkWidth = checkBox.PreferredSize.Width + CheckSpacing;
+            }
             int nameWidth = GetWidestRows(_allRows.Where(r => r.Setting != null), Font.Height * 16)
                 .Select(r => r.Level * Indent + MeasureText(r.Setting.Label, Font.Height * 16).Width)
                 .DefaultIfEmpty().Max();
-            _inputLeft = Spacing * 2 + nameWidth + _requiredMarkSize.Width;
+            _inputLeft = Spacing * 2 + _checkWidth + nameWidth + _requiredMarkSize.Width;
             // 幅が足りない時は、入力欄をつぶさずに横にスクロールさせる。チェックボックスの四角と余白の幅も加える。
             int categoryWidth = GetWidestRows(_allRows.Where(r => r.Category != null), int.MaxValue)
                 .Select(r => r.Level * Indent + MeasureText(r.Category.Name, 0).Width + Font.Height * 2 + Spacing * 2)
@@ -319,7 +333,7 @@ namespace ConfigCraft.Controls
 
         private Size MeasureName(Row row)
         {
-            int available = _inputLeft - Spacing * 2 - row.Level * Indent - _requiredMarkSize.Width;
+            int available = _inputLeft - Spacing * 2 - row.Level * Indent - _checkWidth - _requiredMarkSize.Width;
             return MeasureText(row.Setting.Label, Math.Max(Font.Height, available));
         }
 
@@ -389,7 +403,7 @@ namespace ConfigCraft.Controls
             // 入力の途中でスクロールしても続けられるように、操作している入力欄は残し、見えない所に置く。
             List<Row> hiddenRows = _shownRows
                 .Where(r => !IsListed(r) || r.Index < _topRow || r.Index >= bottom).ToList();
-            Row focused = hiddenRows.FirstOrDefault(r => IsListed(r) && r.Input.ContainsFocus);
+            Row focused = hiddenRows.FirstOrDefault(r => IsListed(r) && r.ContainsFocus);
             hiddenRows.Remove(focused);
             CommitPendingInputs(hiddenRows);
             if (_arrangesAgain)
@@ -411,13 +425,13 @@ namespace ConfigCraft.Controls
                 {
                     CreateControls(row);
                 }
-                UpdateRequiredMark(row);
+                UpdateMarks(row);
                 PlaceRow(row, y);
                 y += GetHeight(row) + Spacing;
             }
             if (focused != null)
             {
-                UpdateRequiredMark(focused);
+                UpdateMarks(focused);
             }
             // 幅が狭くて折り返しても、すべて見えるようにする。
             _emptyLabel.SetBounds(0, 0, _content.Width, Font.Height * 5);
@@ -443,13 +457,20 @@ namespace ConfigCraft.Controls
             // 表示名が画面に収まらないほど高い行では、入力欄が隠れないように、中央ではなく上にそろえる。
             bool isOversized = height > _content.Height - Spacing * 2;
             int inputTop = isOversized ? top : top + (height - row.Input.Height) / 2;
-            row.Input.TabIndex = Math.Max(0, row.Index - _topRow);
+            int tabIndex = Math.Max(0, row.Index - _topRow) * 2;
+            row.Input.TabIndex = tabIndex + 1;
             if (row.Name == null)
             {
                 row.Input.Location = new Point(left, inputTop);
                 return;
             }
-            row.Name.Location = new Point(left, top + (height - row.Name.Height) / 2);
+            if (row.Check != null)
+            {
+                row.Check.TabIndex = tabIndex;
+                row.Check.Location = new Point(left, isOversized ? top : top + (height - row.Check.Height) / 2);
+            }
+            // チェックボックスのない固定値の設定も、表示名の位置をそろえる。
+            row.Name.Location = new Point(left + _checkWidth, top + (height - row.Name.Height) / 2);
             row.RequiredMark.Location = new Point(row.Name.Right, row.Name.Top);
             // CheckBox は文字がなく、幅を広げると余白のクリックでも切り替わるため、広げない。
             int width = row.Input is CheckBox
@@ -492,10 +513,33 @@ namespace ConfigCraft.Controls
             }
             _content.Controls.AddRange(new[] { row.Name, row.RequiredMark, row.Input });
             FitCheckBox(row.Input as CheckBox);
+            if (!(definition is FixedDefinition))
+            {
+                CreateSettingCheckBox(row);
+            }
             if (definition.Description != null)
             {
                 SetToolTip(row, definition.Description);
             }
+        }
+
+        private void CreateSettingCheckBox(Row row)
+        {
+            string key = row.Setting.Key;
+            var checkBox = new CheckBox
+            {
+                AccessibleName = row.Setting.Label + "を書く",
+                AutoSize = true,
+                Checked = _source.IsSettingChecked(key),
+                Name = key + ".Check"
+            };
+            SettingInputGroup source = _source;
+            checkBox.CheckedChanged += (sender, e) => source.SetSettingChecked(key, checkBox.Checked);
+            checkBox.Enter += OnInputEnter;
+            row.Check = checkBox;
+            _content.Controls.Add(checkBox);
+            FitCheckBox(checkBox);
+            _toolTip.SetToolTip(checkBox, "チェックを外すと、この設定をファイルに書きません。");
         }
 
         private void CreateCategoryCheckBox(Row row)
@@ -541,11 +585,19 @@ namespace ConfigCraft.Controls
                 row.Name.Dispose();
                 row.RequiredMark.Dispose();
             }
+            if (row.Check != null)
+            {
+                row.Check.Enter -= OnInputEnter;
+                _toolTip.SetToolTip(row.Check, null);
+                _content.Controls.Remove(row.Check);
+                row.Check.Dispose();
+            }
             // 設定の入力欄がすでに破棄されていても、画面からは取り除く。
             _content.Controls.Remove(row.Input);
             row.Input.Dispose();
             row.SettingInput = null;
             row.Input = null;
+            row.Check = null;
             row.Name = null;
             row.RequiredMark = null;
         }
@@ -558,13 +610,18 @@ namespace ConfigCraft.Controls
             }
         }
 
-        private void UpdateRequiredMark(Row row)
+        private void UpdateMarks(Row row)
         {
             if (row.Setting != null)
             {
                 SettingState state = _source.GetState(row.Setting.Key);
                 // 無効な設定は未入力でもエラーにならないため、必須として見せない。
                 row.RequiredMark.Visible = state.IsEnabled && state.IsRequired;
+                if (row.Check != null)
+                {
+                    row.Check.Checked = _source.IsSettingChecked(row.Setting.Key);
+                    row.Check.Enabled = state.IsEnabled;
+                }
             }
             else
             {
@@ -609,34 +666,61 @@ namespace ConfigCraft.Controls
             }
         }
 
-        private void SelectRow(Row row)
+        /// <summary>行が見えるようにスクロールし、その入力欄かチェックボックスを選びます。</summary>
+        /// <param name="row">選ぶ行。</param>
+        /// <param name="prefersCheck">チェックボックスを優先するなら true。値を入力できない設定では、常にチェックボックスを選びます。</param>
+        private void SelectRow(Row row, bool prefersCheck)
         {
             EnsureVisible(row);
             if (row.Input != null)
             {
-                row.Input.Select();
+                bool selectsCheck = row.Check != null && (prefersCheck || !CanInput(row));
+                (selectsCheck ? row.Check : row.Input).Select();
             }
         }
 
-        private bool SelectNextRow(int index, bool forward)
+        private bool CanInput(Row row)
         {
-            int step = forward ? 1 : -1;
+            return row.Setting == null || _source.GetState(row.Setting.Key).CanInput;
+        }
+
+        /// <summary>操作できる次の行を返します。なければ null を返します。</summary>
+        private Row FindNextRow(int index, int step)
+        {
             for (int i = index + step; i >= 0 && i < _rows.Count; i += step)
             {
                 Row row = _rows[i];
                 if (row.Setting == null || _source.GetState(row.Setting.Key).IsEnabled)
                 {
-                    SelectRow(row);
-                    return true;
+                    return row;
                 }
             }
-            return false;
+            return null;
+        }
+
+        /// <summary>設定の行ではチェックボックス、入力欄の順に、次に操作できるものを選びます。</summary>
+        private bool SelectNext(Row focused, bool forward)
+        {
+            // 同じ行の中で移る。
+            bool isCheckFocused = focused.Check != null && focused.Check.ContainsFocus;
+            if (focused.Check != null && isCheckFocused == forward && (!forward || CanInput(focused)))
+            {
+                SelectRow(focused, !forward);
+                return true;
+            }
+            Row row = FindNextRow(focused.Index, forward ? 1 : -1);
+            if (row == null)
+            {
+                return false;
+            }
+            SelectRow(row, forward);
+            return true;
         }
 
         private void OnInputEnter(object sender, EventArgs e)
         {
             // 一部だけ見えている行を操作し始めたら、すべて見えるようにする。
-            Row row = _shownRows.FirstOrDefault(r => r.Input == sender);
+            Row row = _shownRows.FirstOrDefault(r => r.Input == sender || r.Check == sender);
             if (row != null && !_arranging && IsListed(row))
             {
                 EnsureVisible(row);
@@ -699,6 +783,14 @@ namespace ConfigCraft.Controls
 
             /// <summary>設定の入力欄か、カテゴリの CheckBox。</summary>
             public Control Input { get; set; }
+
+            /// <summary>設定のチェックボックス。カテゴリの行と、固定値の設定では null。</summary>
+            public CheckBox Check { get; set; }
+
+            public bool ContainsFocus
+            {
+                get { return Input.ContainsFocus || (Check != null && Check.ContainsFocus); }
+            }
         }
 
         /// <summary>横だけをスクロールする領域。縦のホイールの操作は、一覧のスクロールに使います。</summary>

@@ -71,6 +71,7 @@
             this._initialValueCheckBox = new System.Windows.Forms.CheckBox();
             this._initialValueTextBox = new System.Windows.Forms.TextBox();
             this._requiredCheckBox = new System.Windows.Forms.CheckBox();
+            this._settingCheckedCheckBox = new System.Windows.Forms.CheckBox();
             this._saveButton = new System.Windows.Forms.Button();
             this._cancelButton = new System.Windows.Forms.Button();
             ((System.ComponentModel.ISupportInitialize)(this._splitContainer)).BeginInit();
@@ -275,11 +276,13 @@
             this._settingPanel.Controls.Add(this._initialValueCheckBox, 0, 12);
             this._settingPanel.Controls.Add(this._initialValueTextBox, 1, 12);
             this._settingPanel.Controls.Add(this._requiredCheckBox, 1, 13);
+            this._settingPanel.Controls.Add(this._settingCheckedCheckBox, 1, 14);
             this._settingPanel.Dock = System.Windows.Forms.DockStyle.Top;
             this._settingPanel.Location = new System.Drawing.Point(0, 0);
             this._settingPanel.Name = "_settingPanel";
             this._settingPanel.Padding = new System.Windows.Forms.Padding(6);
-            this._settingPanel.RowCount = 14;
+            this._settingPanel.RowCount = 15;
+            this._settingPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this._settingPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this._settingPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this._settingPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
@@ -509,6 +512,14 @@
             this._requiredCheckBox.Text = "必須にする";
             this._requiredCheckBox.UseVisualStyleBackColor = true;
             // 
+            // _settingCheckedCheckBox
+            // 
+            this._settingCheckedCheckBox.AutoSize = true;
+            this._settingCheckedCheckBox.Name = "_settingCheckedCheckBox";
+            this._settingCheckedCheckBox.TabIndex = 27;
+            this._settingCheckedCheckBox.Text = "新しいファイルでは、最初からチェックを付ける";
+            this._settingCheckedCheckBox.UseVisualStyleBackColor = true;
+            // 
             // _dialogButtonPanel
             // 
             this._dialogButtonPanel.AutoSize = true;
@@ -621,6 +632,7 @@
         private System.Windows.Forms.CheckBox _initialValueCheckBox;
         private System.Windows.Forms.TextBox _initialValueTextBox;
         private System.Windows.Forms.CheckBox _requiredCheckBox;
+        private System.Windows.Forms.CheckBox _settingCheckedCheckBox;
         private System.Windows.Forms.Button _saveButton;
         private System.Windows.Forms.Button _cancelButton;
     }

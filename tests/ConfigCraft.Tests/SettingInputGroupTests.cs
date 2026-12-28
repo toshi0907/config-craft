@@ -27,7 +27,7 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void 値を変えると別のControlの有効と無効が切り替わる()
         {
-            Create("host=x,", @"{""target"":""host"",""disable"":true,""when"":{""key"":""tls"",""equals"":1}}");
+            Create("host=x,\ntls=0,", @"{""target"":""host"",""disable"":true,""when"":{""key"":""tls"",""equals"":1}}");
             Control host = _group.Find("host").Control;
             Assert.IsTrue(host.Enabled);
 
@@ -353,7 +353,7 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void 反映の途中で例外が出ても自動設定した値を失わない()
         {
-            Create("size=2,", @"{""target"":""size"",""value"":4,""when"":{""key"":""level"",""equals"":7}}");
+            Create("size=2,\nlevel=0,", @"{""target"":""size"",""value"":4,""when"":{""key"":""level"",""equals"":7}}");
             Control level = _group.Find("level").Control;
             bool fails = true;
             level.EnabledChanged += (sender, e) =>
@@ -383,7 +383,7 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void 定義の反映で例外が出ても自動設定した値を失わない()
         {
-            Create("mode=fast,", @"{""target"":""mode"",""options"":[""off"",""fast""],""value"":""off"",
+            Create("tls=0,\nmode=fast,", @"{""target"":""mode"",""options"":[""off"",""fast""],""value"":""off"",
                                      ""when"":{""key"":""tls"",""equals"":1}}");
             var mode = (ComboBox)_group.Find("mode").Control;
             // 選択肢の並びが変わるため、値の自動設定より前の、定義の反映で発生する。
@@ -416,7 +416,7 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void 途中で終わった値の表示をやり直す()
         {
-            Create("mode=fast,", @"{""target"":""mode"",""value"":""safe"",""when"":{""key"":""tls"",""equals"":1}}");
+            Create("tls=0,\nmode=fast,", @"{""target"":""mode"",""value"":""safe"",""when"":{""key"":""tls"",""equals"":1}}");
             var mode = (ComboBox)_group.Find("mode").Control;
             bool interrupted = false;
             mode.SelectedIndexChanged += (sender, e) =>
@@ -440,7 +440,7 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void 途中で終わった定義の反映をやり直す()
         {
-            Create("mode=fast,", @"{""target"":""mode"",""options"":[""fast"",""off""],
+            Create("tls=0,\nmode=fast,", @"{""target"":""mode"",""options"":[""fast"",""off""],
                                      ""when"":{""key"":""tls"",""equals"":1}}");
             var mode = (ComboBox)_group.Find("mode").Control;
             // 定義の反映の中で発生するイベントで選択肢を消し、反映が途中で終わった状態を作る。

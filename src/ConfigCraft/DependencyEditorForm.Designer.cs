@@ -53,6 +53,8 @@
             this._maximumTextBox = new System.Windows.Forms.TextBox();
             this._assignedValueCheckBox = new System.Windows.Forms.CheckBox();
             this._assignedValueComboBox = new System.Windows.Forms.ComboBox();
+            this._assignedCheckedCheckBox = new System.Windows.Forms.CheckBox();
+            this._assignedCheckedComboBox = new System.Windows.Forms.ComboBox();
             this._kindLabel = new System.Windows.Forms.Label();
             this._kindComboBox = new System.Windows.Forms.ComboBox();
             this._sourceLabel = new System.Windows.Forms.Label();
@@ -61,6 +63,8 @@
             this._comparisonComboBox = new System.Windows.Forms.ComboBox();
             this._valueLabel = new System.Windows.Forms.Label();
             this._valueComboBox = new System.Windows.Forms.ComboBox();
+            this._checkedLabel = new System.Windows.Forms.Label();
+            this._checkedComboBox = new System.Windows.Forms.ComboBox();
             this._saveButton = new System.Windows.Forms.Button();
             this._cancelButton = new System.Windows.Forms.Button();
             ((System.ComponentModel.ISupportInitialize)(this._splitContainer)).BeginInit();
@@ -190,11 +194,14 @@
             this._rulePanel.Controls.Add(this._maximumTextBox, 1, 6);
             this._rulePanel.Controls.Add(this._assignedValueCheckBox, 0, 7);
             this._rulePanel.Controls.Add(this._assignedValueComboBox, 1, 7);
+            this._rulePanel.Controls.Add(this._assignedCheckedCheckBox, 0, 8);
+            this._rulePanel.Controls.Add(this._assignedCheckedComboBox, 1, 8);
             this._rulePanel.Dock = System.Windows.Forms.DockStyle.Top;
             this._rulePanel.Location = new System.Drawing.Point(0, 0);
             this._rulePanel.Name = "_rulePanel";
             this._rulePanel.Padding = new System.Windows.Forms.Padding(6);
-            this._rulePanel.RowCount = 8;
+            this._rulePanel.RowCount = 9;
+            this._rulePanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this._rulePanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this._rulePanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this._rulePanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
@@ -319,6 +326,23 @@
             this._assignedValueComboBox.Size = new System.Drawing.Size(300, 20);
             this._assignedValueComboBox.TabIndex = 13;
             // 
+            // _assignedCheckedCheckBox
+            // 
+            this._assignedCheckedCheckBox.AutoSize = true;
+            this._assignedCheckedCheckBox.Name = "_assignedCheckedCheckBox";
+            this._assignedCheckedCheckBox.TabIndex = 14;
+            this._assignedCheckedCheckBox.Text = "チェックを1度だけ変える";
+            this._assignedCheckedCheckBox.UseVisualStyleBackColor = true;
+            // 
+            // _assignedCheckedComboBox
+            // 
+            this._assignedCheckedComboBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
+            this._assignedCheckedComboBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this._assignedCheckedComboBox.FormattingEnabled = true;
+            this._assignedCheckedComboBox.Name = "_assignedCheckedComboBox";
+            this._assignedCheckedComboBox.Size = new System.Drawing.Size(300, 20);
+            this._assignedCheckedComboBox.TabIndex = 15;
+            // 
             // _conditionPanel
             // 
             this._conditionPanel.AutoSize = true;
@@ -334,11 +358,14 @@
             this._conditionPanel.Controls.Add(this._comparisonComboBox, 1, 2);
             this._conditionPanel.Controls.Add(this._valueLabel, 0, 3);
             this._conditionPanel.Controls.Add(this._valueComboBox, 1, 3);
+            this._conditionPanel.Controls.Add(this._checkedLabel, 0, 4);
+            this._conditionPanel.Controls.Add(this._checkedComboBox, 1, 4);
             this._conditionPanel.Dock = System.Windows.Forms.DockStyle.Top;
             this._conditionPanel.Location = new System.Drawing.Point(0, 0);
             this._conditionPanel.Name = "_conditionPanel";
             this._conditionPanel.Padding = new System.Windows.Forms.Padding(6);
-            this._conditionPanel.RowCount = 4;
+            this._conditionPanel.RowCount = 5;
+            this._conditionPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this._conditionPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this._conditionPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this._conditionPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
@@ -411,6 +438,23 @@
             this._valueComboBox.Name = "_valueComboBox";
             this._valueComboBox.Size = new System.Drawing.Size(300, 20);
             this._valueComboBox.TabIndex = 7;
+            // 
+            // _checkedLabel
+            // 
+            this._checkedLabel.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            this._checkedLabel.AutoSize = true;
+            this._checkedLabel.Name = "_checkedLabel";
+            this._checkedLabel.TabIndex = 8;
+            this._checkedLabel.Text = "状態";
+            // 
+            // _checkedComboBox
+            // 
+            this._checkedComboBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
+            this._checkedComboBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this._checkedComboBox.FormattingEnabled = true;
+            this._checkedComboBox.Name = "_checkedComboBox";
+            this._checkedComboBox.Size = new System.Drawing.Size(300, 20);
+            this._checkedComboBox.TabIndex = 9;
             // 
             // _dialogButtonPanel
             // 
@@ -506,6 +550,8 @@
         private System.Windows.Forms.TextBox _maximumTextBox;
         private System.Windows.Forms.CheckBox _assignedValueCheckBox;
         private System.Windows.Forms.ComboBox _assignedValueComboBox;
+        private System.Windows.Forms.CheckBox _assignedCheckedCheckBox;
+        private System.Windows.Forms.ComboBox _assignedCheckedComboBox;
         private System.Windows.Forms.Label _kindLabel;
         private System.Windows.Forms.ComboBox _kindComboBox;
         private System.Windows.Forms.Label _sourceLabel;
@@ -514,6 +560,8 @@
         private System.Windows.Forms.ComboBox _comparisonComboBox;
         private System.Windows.Forms.Label _valueLabel;
         private System.Windows.Forms.ComboBox _valueComboBox;
+        private System.Windows.Forms.Label _checkedLabel;
+        private System.Windows.Forms.ComboBox _checkedComboBox;
         private System.Windows.Forms.Button _saveButton;
         private System.Windows.Forms.Button _cancelButton;
     }

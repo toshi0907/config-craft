@@ -16,7 +16,7 @@ namespace ConfigCraft.Dependencies
         public abstract IEnumerable<SettingDefinition> ReferencedDefinitions { get; }
 
         /// <summary>条件を満たすかどうかを返します。</summary>
-        /// <param name="getValue">キーから値を返す関数。無効な設定には空文字列を返します。</param>
+        /// <param name="getValue">キーから値を返す関数。無効な設定と、チェックを外した設定には null を返します。</param>
         public abstract bool IsSatisfied(Func<string, string> getValue);
     }
 
@@ -94,10 +94,10 @@ namespace ConfigCraft.Dependencies
             get { return new[] { Definition }; }
         }
 
-        /// <remarks>数字の設定の値が空や数字以外なら、どの値とも一致せず、大小の条件も満たしません。</remarks>
+        /// <remarks>設定ファイルに書かない設定の値は、空として比べます。数字の設定の値が空や数字以外なら、どの値とも一致せず、大小の条件も満たしません。</remarks>
         public override bool IsSatisfied(Func<string, string> getValue)
         {
-            string actual = getValue(Definition.Key);
+            string actual = getValue(Definition.Key) ?? string.Empty;
             decimal number = 0;
             bool isComparable = !_isNumber || NumberDefinition.TryParse(actual, out number);
             switch (Comparison)
@@ -118,6 +118,47 @@ namespace ConfigCraft.Dependencies
         private bool IsEqual(string actual, decimal number)
         {
             return _isNumber ? number == _number : actual == Value;
+        }
+    }
+
+    /// <summary>
+    /// 1つの設定を、設定ファイルに書くかどうかを調べる条件。
+    /// チェックを外した設定のほか、無効な設定と、カテゴリのチェックが外れて非表示の設定も、書かないものとして扱います。
+    /// </summary>
+    public sealed class CheckedCondition : DependencyCondition
+    {
+        /// <param name="definition">調べる設定の定義。</param>
+        /// <param name="isChecked">書く時に満たすなら true、書かない時に満たすなら false。</param>
+        /// <exception cref="ArgumentException">固定値の設定です。行を書くかどうかは、値を比べる条件で調べられます。</exception>
+        public CheckedCondition(SettingDefinition definition, bool isChecked)
+        {
+            if (definition == null)
+            {
+                throw new ArgumentNullException("definition");
+            }
+            if (definition is FixedDefinition)
+            {
+                throw new ArgumentException(string.Format(
+                    "「{0}」は fixed の設定のため、「checked」は使えません。値が 1 か 0 かを比べてください。", definition.Key));
+            }
+            Definition = definition;
+            IsChecked = isChecked;
+        }
+
+        /// <summary>調べる設定の定義。</summary>
+        public SettingDefinition Definition { get; private set; }
+
+        /// <summary>書く時に満たすなら true、書かない時に満たすなら false。</summary>
+        public bool IsChecked { get; private set; }
+
+        public override IEnumerable<SettingDefinition> ReferencedDefinitions
+        {
+            get { return new[] { Definition }; }
+        }
+
+        public override bool IsSatisfied(Func<string, string> getValue)
+        {
+            return getValue(Definition.Key) != null == IsChecked;
         }
     }
 

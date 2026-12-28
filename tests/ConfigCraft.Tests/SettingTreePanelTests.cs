@@ -54,12 +54,13 @@ namespace ConfigCraft.Tests
             ShowTree();
 
             AssertRows("p", "[子1]", "c1", "[孫]", "g", "[子2]", "c2");
-            int step = Name("c1").Left - Category("子1").Left;
+            int step = Check("c1").Left - Category("子1").Left;
             Assert.IsTrue(step > 0);
-            Assert.AreEqual(Name("p").Left, Category("子1").Left);
+            Assert.AreEqual(Check("p").Left, Category("子1").Left);
+            Assert.IsTrue(Name("p").Left >= Check("p").Right);
             Assert.AreEqual(Category("子1").Left, Category("子2").Left);
             Assert.AreEqual(Category("子1").Left + step, Category("孫").Left);
-            Assert.AreEqual(Category("孫").Left + step, Name("g").Left);
+            Assert.AreEqual(Category("孫").Left + step, Check("g").Left);
             Assert.IsTrue(_group.Find("g").Control.Left > Name("g").Right);
             Assert.AreEqual(_group.Find("p").Control.Left, _group.Find("g").Control.Left);
 
@@ -266,6 +267,59 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 設定のチェックを外すと入力欄を無効にして書かない()
+        {
+            ShowTree();
+            Select("子1");
+            Control input = _group.Find("c1").Control;
+            Assert.IsTrue(Check("c1").Checked);
+            string text = _group.CreatePreviewText();
+            StringAssert.Contains(text, "c1=");
+
+            Check("c1").Checked = false;
+            Assert.IsFalse(input.Enabled);
+            Assert.IsTrue(Check("c1").Enabled);
+            Assert.IsFalse(_group.CreatePreviewText().Contains("c1="));
+
+            _group.SetSettingChecked("c1", true);
+            Assert.IsTrue(Check("c1").Checked);
+            Assert.IsTrue(input.Enabled);
+            Assert.AreEqual(text, _group.CreatePreviewText());
+        }
+
+        [TestMethod]
+        public void 無効な設定はチェックも操作できない()
+        {
+            ShowMany(60);
+            _group.SetCategoryChecked("多い", true);
+            _group.SetSettingChecked("k0", false);
+            using (var form = new Form { ClientSize = new Size(500, 200) })
+            {
+                _panel.Dock = DockStyle.Fill;
+                form.Controls.Add(_panel);
+                form.Show();
+                // 値を入力できない設定は、チェックボックスを選び、次に移る時は入力欄を飛ばす。
+                _panel.SelectFirstInput();
+                Assert.IsTrue(Check("k0").Focused);
+                Assert.IsTrue(PressKey(Keys.Tab));
+                Assert.IsTrue(Check("k1").Focused);
+                Assert.IsTrue(PressKey(Keys.Tab | Keys.Shift));
+                Assert.IsTrue(Check("k0").Focused);
+
+                _panel.SelectSetting("k51");
+                Assert.IsTrue(Check("k51").Checked);
+                Assert.IsFalse(Check("k51").Enabled);
+                _group.SetSettingChecked("none", false);
+                // チェックを外した設定の値は、条件の中では空のまま変わらない。
+                Assert.IsFalse(Check("k51").Enabled);
+                _group.SetSettingChecked("none", true);
+                _group.Find("none").Value = "x";
+                Assert.IsTrue(Check("k51").Enabled);
+                form.Controls.Remove(_panel);
+            }
+        }
+
+        [TestMethod]
         public void Tabキーで見えていない行の入力欄にも移る()
         {
             using (var form = new Form { ClientSize = new Size(500, 200) })
@@ -280,6 +334,9 @@ namespace ConfigCraft.Tests
 
                 for (int i = 1; i < 100; i++)
                 {
+                    // 行ごとに、チェックボックス、入力欄の順に移る。
+                    Assert.IsTrue(PressKey(Keys.Tab));
+                    Assert.IsTrue(Check("k" + (i == 51 ? 52 : i)).Focused);
                     Assert.IsTrue(PressKey(Keys.Tab));
                     // 無効な設定は飛ばす。
                     i += i == 51 ? 1 : 0;
@@ -289,6 +346,8 @@ namespace ConfigCraft.Tests
                 }
                 for (int i = 98; i >= 0; i--)
                 {
+                    Assert.IsTrue(PressKey(Keys.Tab | Keys.Shift));
+                    Assert.IsTrue(Check(FocusedKey).Focused);
                     Assert.IsTrue(PressKey(Keys.Tab | Keys.Shift));
                     i -= i == 51 ? 1 : 0;
                     Assert.AreEqual("k" + i, FocusedKey);
@@ -636,7 +695,7 @@ namespace ConfigCraft.Tests
             {
                 return _group.Definitions.Items.Select(d => d.Key)
                     .Where(k => _panel.Controls.Find(k + ".Label", true).Length > 0)
-                    .SingleOrDefault(k => _group.Find(k).Control.Focused);
+                    .SingleOrDefault(k => _group.Find(k).Control.Focused || Check(k).Focused);
             }
         }
 
@@ -672,7 +731,8 @@ namespace ConfigCraft.Tests
 
         private bool PressKey(Keys key)
         {
-            Control focused = _group.Find(FocusedKey).Control;
+            string focusedKey = FocusedKey;
+            Control focused = Check(focusedKey).Focused ? Check(focusedKey) : _group.Find(focusedKey).Control;
             return (bool)typeof(Control).GetMethod("ProcessDialogKey", BindingFlags.Instance | BindingFlags.NonPublic)
                 .Invoke(focused, new object[] { key });
         }
@@ -693,6 +753,11 @@ namespace ConfigCraft.Tests
         private CheckBox Category(string name)
         {
             return (CheckBox)_panel.Controls.Find(name + ".Category", true).Single();
+        }
+
+        private CheckBox Check(string key)
+        {
+            return (CheckBox)_panel.Controls.Find(key + ".Check", true).Single();
         }
 
         private Label Name(string key)

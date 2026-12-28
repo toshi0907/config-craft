@@ -47,8 +47,10 @@ namespace ConfigCraft.Tests
         {
             DependencyEvaluator edited = Edit("host=x,\nopt=1,\ntls=1,\nlevel=1,\n", "tls=1,\nlevel=1,\n");
 
-            Assert.AreEqual("tls=1,\r\nlevel=1,\r\nhost=h0,\r\n", edited.CreatePreviewText());
+            Assert.AreEqual("tls=1,\r\nlevel=1,\r\n", edited.CreatePreviewText());
             Assert.IsTrue(edited.IsModified);
+            Assert.IsFalse(edited.IsSettingChecked("host"));
+            Assert.AreEqual("h0", edited.GetValue("host"));
         }
 
         [TestMethod]

@@ -289,7 +289,7 @@ namespace ConfigCraft.Tests
             Open("other.txt", "port=2,\r\n");
 
             Assert.AreEqual("2", _tree.Source.Find("port").Value);
-            Assert.AreEqual("port=2,\r\nname=,\r\n", _preview.Text);
+            Assert.AreEqual("port=2,\r\n", _preview.Text);
         }
 
         [TestMethod]
@@ -427,14 +427,15 @@ namespace ConfigCraft.Tests
             _tree.Source.Find("name").Control.Text = "a";
             Assert.AreEqual("無題* - ConfigCraft", _form.Text);
 
-            // ファイルにない設定が初期値で補われただけでは、変更ありにしない。
+            // ファイルにない設定は加えず、変更ありにもしない。
             Open("app.txt", "port=1,\r\n");
-            Assert.AreEqual("port=1,\r\nname=,\r\n", _preview.Text);
+            Assert.AreEqual("port=1,\r\n", _preview.Text);
             Assert.AreEqual("app.txt - ConfigCraft", _form.Text);
 
-            _tree.Source.Find("name").Control.Text = "a";
+            _tree.Source.SetSettingChecked("name", true);
+            Assert.AreEqual("port=1,\r\nname=,\r\n", _preview.Text);
             Assert.AreEqual("app.txt* - ConfigCraft", _form.Text);
-            _tree.Source.Find("name").Control.Text = "";
+            _tree.Source.SetSettingChecked("name", false);
             Assert.AreEqual("app.txt - ConfigCraft", _form.Text);
 
             _tree.Source.SetCategoryChecked("通信", true);
@@ -638,7 +639,10 @@ namespace ConfigCraft.Tests
 
             Assert.AreEqual(0, _dialogs.Errors.Count);
             Assert.AreEqual(0, _dialogs.ConfirmedNames.Count);
-            AssertEditing("app.txt*", "server=b,\r\nport=25,\r\nadded=x,\r\nname=,\r\n");
+            // ファイルに書かれていない設定は、加えたものも、チェックが外れた状態にする。
+            AssertEditing("app.txt*", "server=b,\r\nport=25,\r\n");
+            Assert.AreEqual("x", _tree.Source.GetValue("added"));
+            Assert.IsFalse(_tree.Source.IsSettingChecked("added"));
             Assert.AreEqual("b", _tree.Source.Find("server").Control.Text);
 
             // 以後に作る設定ファイルも、新しい定義で表示する。

@@ -97,7 +97,7 @@ namespace ConfigCraft.Tests
             Assert.AreEqual("80", evaluator.GetValue("port"));
             Assert.AreEqual("", evaluator.GetValue("name"));
             Assert.AreEqual("localhost", evaluator.GetValue("host"));
-            Assert.AreEqual("port=80,\r\nname=,\r\nhost=localhost,\r\n", evaluator.CreatePreviewText());
+            Assert.AreEqual("port=80,\r\nname=,\r\n", evaluator.CreatePreviewText());
         }
 
         [TestMethod]
@@ -119,7 +119,7 @@ namespace ConfigCraft.Tests
             var c = new TextDefinition("c");
             var evaluator = Create(
                 new SettingDefinitions(new SettingDefinition[] { a, b, c }),
-                "c=1,",
+                "a=,\nb=,\nc=1,",
                 new DependencyRule(
                     b, new ComparisonCondition(c, ComparisonOperator.Equal, "1"), requires: true));
 
@@ -129,7 +129,7 @@ namespace ConfigCraft.Tests
             Assert.AreEqual(evaluator.GetState("b").Error, state.Error);
             Assert.IsFalse(state.PreventsSaving);
             Assert.IsTrue(evaluator.CanSave);
-            Assert.AreEqual("c=1,\r\na=,\r\nb=,\r\n", evaluator.CreateDocument().ToText());
+            Assert.AreEqual("a=,\r\nb=,\r\nc=1,\r\n", evaluator.CreateDocument().ToText());
 
             evaluator.SetValue("a", "x");
             Assert.IsTrue(evaluator.GetState("a").IsRequired);
@@ -251,7 +251,7 @@ namespace ConfigCraft.Tests
                         new DependencyRule(b, disabling, disables: true),
                         new DependencyRule(d, disabling, disables: true)
                     }),
-                ConfigDocument.Parse("# 注釈\nb=99,\n\nother=z,\na=0,\n"));
+                ConfigDocument.Parse("# 注釈\nb=99,\n\nother=z,\na=0,\nc=,\nd=,\n"));
             Assert.IsFalse(evaluator.CanSave);
 
             evaluator.SetValue("a", "1");

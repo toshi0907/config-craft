@@ -10,7 +10,7 @@ using ConfigCraft.Dependencies;
 namespace ConfigCraft.Controls
 {
     /// <summary>
-    /// 定義されたすべての設定の値とカテゴリのチェックを持ち、必要な設定の入力用 Control を作成します。
+    /// 定義されたすべての設定の値とチェック、カテゴリのチェックを持ち、必要な設定の入力用 Control を作成します。
     /// 設定が多くても使えるように、Control は <see cref="Find"/> で求められた設定の分だけを作成し、
     /// いらなくなったら <see cref="Release"/> で破棄します。値は Control がなくても保持します。
     /// 値やチェックが変わるたびに、依存関係と表示の切り替えを、作成した Control に反映します。
@@ -36,6 +36,9 @@ namespace ConfigCraft.Controls
 
         // 切り替えたが、まだ評価できていないカテゴリのチェック。
         private readonly Dictionary<string, bool> _requestedChecks = new Dictionary<string, bool>();
+
+        // 切り替えたが、まだ評価できていない設定のチェック。
+        private readonly Dictionary<string, bool> _requestedSettingChecks = new Dictionary<string, bool>();
 
         // 定義か値の表示が例外で終わり、表示し直す必要がある Control。
         private readonly HashSet<SettingInput> _incompleteInputs = new HashSet<SettingInput>();
@@ -151,6 +154,23 @@ namespace ConfigCraft.Controls
             input.Control.Dispose();
         }
 
+        /// <summary>設定がチェックされているかどうかを返します。無効な設定でも、保持している状態を返します。</summary>
+        public bool IsSettingChecked(string key)
+        {
+            bool isChecked;
+            return _requestedSettingChecks.TryGetValue(key, out isChecked) ? isChecked : _evaluator.IsSettingChecked(key);
+        }
+
+        /// <summary>設定のチェックを切り替えます。外すと、値を残したまま操作できなくし、保存しません。</summary>
+        public void SetSettingChecked(string key, bool isChecked)
+        {
+            if (IsSettingChecked(key) != isChecked)
+            {
+                _requestedSettingChecks[key] = isChecked;
+                Update(null);
+            }
+        }
+
         /// <summary>カテゴリがチェックされているかどうかを返します。上位のカテゴリのチェックは含めません。</summary>
         public bool IsCategoryChecked(string name)
         {
@@ -232,7 +252,7 @@ namespace ConfigCraft.Controls
             }
         }
 
-        /// <summary>現在の値で保存する内容を作成します。無効な設定と、非表示の設定は含めません。</summary>
+        /// <summary>現在の値で保存する内容を作成します。無効な設定、非表示の設定、チェックを外した設定は含めません。</summary>
         /// <exception cref="InvalidOperationException">保存できない値があります。</exception>
         public ConfigDocument CreateDocument()
         {
@@ -334,8 +354,17 @@ namespace ConfigCraft.Controls
             return _byKey.TryGetValue(input.Key, out live) && live == input;
         }
 
-        private void AcceptCategoryChecks()
+        private void AcceptChecks()
         {
+            foreach (KeyValuePair<string, bool> request in _requestedSettingChecks.ToArray())
+            {
+                if (request.Value != _evaluator.IsSettingChecked(request.Key))
+                {
+                    _previewOutdated = true;
+                    Evaluate(() => _evaluator.SetSettingChecked(request.Key, request.Value));
+                    _changedWhileReflecting = true;
+                }
+            }
             foreach (KeyValuePair<string, bool> request in _requestedChecks.ToArray())
             {
                 if (request.Value != _evaluator.IsCategoryChecked(request.Key))
@@ -347,16 +376,24 @@ namespace ConfigCraft.Controls
             }
         }
 
+        private void ClearRequestedChecks()
+        {
+            _requestedChecks.Clear();
+            _requestedSettingChecks.Clear();
+        }
+
         /// <summary>すべての Control の変更を評価し、結果を反映します。</summary>
         /// <param name="changed">値が変わった Control。特定の Control の変更によらない場合は null。</param>
         private void Update(SettingInput changed)
         {
             // 反映中は、まだ反映していない古い表示を変更と見なさない。
-            // 入力途中の内容を確定して OnValueChanged で取り込み、カテゴリのチェックも取り込む。それ以外の評価は済んでいる。
+            // 入力途中の内容を確定して OnValueChanged で取り込み、カテゴリと設定のチェックも取り込む。それ以外の評価は済んでいる。
             if (_reflecting)
             {
                 CommitPendingInputs();
-                AcceptCategoryChecks();
+                AcceptChecks();
+                // 残しておくと、依存関係で変わったチェックを、次の評価で元に戻してしまう。
+                ClearRequestedChecks();
                 return;
             }
 
@@ -385,9 +422,9 @@ namespace ConfigCraft.Controls
                     {
                         SetValue(edit.Key, edit.Value);
                     }
-                    AcceptCategoryChecks();
+                    AcceptChecks();
                 }));
-                _requestedChecks.Clear();
+                ClearRequestedChecks();
                 Reflect();
             }
             finally
@@ -550,7 +587,7 @@ namespace ConfigCraft.Controls
         /// <param name="blinks">新しいエラーに気付けるように、アイコンを点滅させるかどうか。</param>
         private void ShowAppearance(SettingInput input, SettingState state, bool blinks)
         {
-            Show(() => input.Control.Enabled = state.IsEnabled);
+            Show(() => input.Control.Enabled = state.CanInput);
             Show(() => input.Control.Visible = state.IsVisible);
             Show(() => ShowError(input, state.Error, blinks));
         }

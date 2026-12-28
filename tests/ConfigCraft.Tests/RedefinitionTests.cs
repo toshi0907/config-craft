@@ -44,6 +44,7 @@ namespace ConfigCraft.Tests
             Assert.AreEqual("m", _evaluator.GetValue("name"));
             Assert.IsFalse(_evaluator.IsModified);
 
+            _evaluator.SetSettingChecked("name", true);
             _evaluator.SetValue("name", "edited");
             Redefine(d => d.Settings[2].InitialValue = "z");
             Assert.AreEqual("edited", _evaluator.GetValue("name"));
@@ -90,7 +91,7 @@ namespace ConfigCraft.Tests
             Open("host=a,\r\n");
             Redefine(d => d.Settings[2].Key = "title");
             Assert.IsFalse(_evaluator.IsModified);
-            AssertText("host=a,\r\ntitle=n,\r\n");
+            AssertText("host=a,\r\n");
         }
 
         [TestMethod]
@@ -110,7 +111,7 @@ namespace ConfigCraft.Tests
             // 引き継ぐ値があれば、キーが重複しないように片方だけを残す。
             Open("other=1,\r\nhost=a,\r\n");
             Redefine(d => d.Settings[0].Key = "other");
-            AssertText("other=a,\r\nname=n,\r\n");
+            AssertText("other=a,\r\n");
             Assert.IsTrue(_evaluator.IsModified);
         }
 
@@ -130,6 +131,7 @@ namespace ConfigCraft.Tests
 
             // 開いた後の保存で加わった設定も残す。
             Open("host=a,\r\n");
+            _evaluator.SetSettingChecked("name", true);
             _evaluator.MarkAsSaved();
             Redefine(d => d.Remove(d.Settings[2]));
             Assert.IsFalse(_evaluator.IsModified);
@@ -194,6 +196,7 @@ namespace ConfigCraft.Tests
 
             // 開いた後の保存で加わり、元の行がない場合。
             Open("host=a,\r\n");
+            _evaluator.SetSettingChecked("name", true);
             _evaluator.MarkAsSaved();
             _evaluator.SetValue("name", "b,c");
             Redefine(d => d.Remove(d.Settings[2]));

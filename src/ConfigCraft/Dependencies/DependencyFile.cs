@@ -99,9 +99,14 @@ namespace ConfigCraft.Dependencies
                 // 固定値の設定に未入力はないため、読まずに残し、RejectUnread で誤りとして通知する。
                 !(target is FixedDefinition) && reader.OptionalBoolean("require"),
                 ParseDefinition(reader, target),
-                reader.OptionalValue("value"));
+                reader.OptionalValue("value"),
+                // 固定値の設定のチェックは「value」で変えるため、同じく読まずに残す。
+                !(target is FixedDefinition) && reader.Contains("checked")
+                    ? reader.OptionalBoolean("checked")
+                    : (bool?)null);
             reader.RejectUnread();
-            if (!rule.Disables && !rule.Requires && rule.Definition == null && rule.AssignedValue == null)
+            if (!rule.Disables && !rule.Requires && rule.Definition == null
+                && rule.AssignedValue == null && rule.AssignedChecked == null)
             {
                 throw new ArgumentException("対象をどう変えるかが指定されていません。");
             }
@@ -166,6 +171,10 @@ namespace ConfigCraft.Dependencies
                     conditions.Add(new ComparisonCondition(
                         source, comparison.Key, reader.OptionalValue(comparison.Value)));
                 }
+            }
+            if (reader.Contains("checked"))
+            {
+                conditions.Add(new CheckedCondition(source, reader.OptionalBoolean("checked")));
             }
             if (conditions.Count == 0)
             {

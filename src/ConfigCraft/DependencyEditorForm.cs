@@ -23,8 +23,14 @@ namespace ConfigCraft
         // 「種類」に並べる名前。ConditionKind の順序に合わせる。
         private static readonly string[] KindNames =
         {
-            "設定の値を比べる", "中の条件をすべて満たす", "中の条件のいずれかを満たす"
+            "設定の値を比べる", "中の条件をすべて満たす", "中の条件のいずれかを満たす", "設定ファイルに書くかどうかを調べる"
         };
+
+        // 条件の「状態」に並べる名前。書く、書かないの順に並べる。
+        private static readonly string[] CheckedNames = { "書く", "書かない" };
+
+        // 「チェックを1度だけ変える」に並べる名前。付ける、外すの順に並べる。
+        private static readonly string[] AssignedCheckedNames = { "付ける", "外す" };
 
         // 「比べ方」に並べる名前。ComparisonOperator の順序に合わせる。
         private static readonly string[] ComparisonNames =
@@ -77,6 +83,8 @@ namespace ConfigCraft
             _combinationComboBox.Items.AddRange(CombinationNames);
             _kindComboBox.Items.AddRange(KindNames);
             _comparisonComboBox.Items.AddRange(ComparisonNames);
+            _checkedComboBox.Items.AddRange(CheckedNames);
+            _assignedCheckedComboBox.Items.AddRange(AssignedCheckedNames);
             _treeView.TextSelector = GetNodeText;
             _treeView.AfterSelect += (sender, e) => ShowSelectedItem();
             BindInputs();
@@ -188,6 +196,13 @@ namespace ConfigCraft
             });
             _assignedValueComboBox.TextChanged += (sender, e) =>
                 EditItem<DependencyRuleDraft>(r => r.AssignedValue = _assignedValueComboBox.Text);
+            _assignedCheckedCheckBox.CheckedChanged += (sender, e) => EditItem<DependencyRuleDraft>(r =>
+            {
+                r.HasAssignedChecked = _assignedCheckedCheckBox.Checked;
+                UpdateRuleInputs(r);
+            });
+            _assignedCheckedComboBox.SelectedIndexChanged += (sender, e) =>
+                EditItem<DependencyRuleDraft>(r => r.AssignedChecked = _assignedCheckedComboBox.SelectedIndex == 0);
 
             _kindComboBox.SelectedIndexChanged += (sender, e) => EditItem<ConditionDraft>(c =>
             {
@@ -203,6 +218,8 @@ namespace ConfigCraft
                 c.Comparison = (ComparisonOperator)_comparisonComboBox.SelectedIndex);
             _valueComboBox.TextChanged += (sender, e) =>
                 EditItem<ConditionDraft>(c => c.Value = _valueComboBox.Text);
+            _checkedComboBox.SelectedIndexChanged += (sender, e) =>
+                EditItem<ConditionDraft>(c => c.IsChecked = _checkedComboBox.SelectedIndex == 0);
         }
 
         /// <summary>入力欄の変更を、選んでいる項目に反映します。項目を表示するための変更は無視します。</summary>
@@ -251,14 +268,18 @@ namespace ConfigCraft
                 _maximumTextBox.Text = rule.Maximum;
                 _assignedValueCheckBox.Checked = rule.HasAssignedValue;
                 ShowValue(_assignedValueComboBox, target, rule.AssignedValue);
+                _assignedCheckedCheckBox.Checked = rule.HasAssignedChecked;
+                _assignedCheckedComboBox.SelectedIndex = rule.AssignedChecked ? 0 : 1;
 
-                // 行を書くかどうかだけの設定に、未入力はない。
+                // 行を書くかどうかだけの設定に、未入力と、値とは別のチェックはない。
+                _assignedCheckedCheckBox.Visible = _assignedCheckedComboBox.Visible = !(target is FixedDefinition);
                 _requiresCheckBox.Visible = !(target is FixedDefinition);
                 _optionsCheckBox.Visible = _optionsTextBox.Visible = target is ChoiceDefinition;
                 _minimumLabel.Visible = _minimumTextBox.Visible = target is NumberDefinition;
                 _maximumLabel.Visible = _maximumTextBox.Visible = target is NumberDefinition;
                 _optionsTextBox.Enabled = rule.HasOptions;
                 _assignedValueComboBox.Enabled = rule.HasAssignedValue;
+                _assignedCheckedComboBox.Enabled = rule.HasAssignedChecked;
             });
         }
 
@@ -271,9 +292,12 @@ namespace ConfigCraft
                 SelectKey(_sourceComboBox, condition.Key);
                 _comparisonComboBox.SelectedIndex = (int)condition.Comparison;
                 ShowValue(_valueComboBox, FindDefinition(condition.Key), condition.Value);
+                _checkedComboBox.SelectedIndex = condition.IsChecked ? 0 : 1;
+                _sourceLabel.Visible = _sourceComboBox.Visible = !condition.IsGroup;
+                _checkedLabel.Visible = _checkedComboBox.Visible = condition.Kind == ConditionKind.Checked;
                 foreach (Control control in new Control[]
                 {
-                    _sourceLabel, _sourceComboBox, _comparisonLabel, _comparisonComboBox, _valueLabel, _valueComboBox
+                    _comparisonLabel, _comparisonComboBox, _valueLabel, _valueComboBox
                 })
                 {
                     control.Visible = condition.Kind == ConditionKind.Comparison;
@@ -369,7 +393,7 @@ namespace ConfigCraft
             foreach (ConditionDraft condition in parent.Children)
             {
                 LargeTreeNode node = parentNode.Add(condition);
-                if (condition.Kind != ConditionKind.Comparison)
+                if (condition.IsGroup)
                 {
                     AddConditionNodes(node, condition);
                 }
@@ -389,9 +413,13 @@ namespace ConfigCraft
                     string.Join("、", GetEffectNames(rule).DefaultIfEmpty("（未指定）")));
             }
             var condition = (ConditionDraft)node.Tag;
-            if (condition.Kind != ConditionKind.Comparison)
+            if (condition.IsGroup)
             {
                 return condition.Kind == ConditionKind.All ? "【すべて満たす】" : "【いずれかを満たす】";
+            }
+            if (condition.Kind == ConditionKind.Checked)
+            {
+                return GetSettingName(condition.Key) + (condition.IsChecked ? " を書く" : " を書かない");
             }
             return string.Format(
                 "{0} {1} {2}",
@@ -430,6 +458,10 @@ namespace ConfigCraft
             {
                 yield return "値";
             }
+            if (rule.HasAssignedChecked && !(target is FixedDefinition))
+            {
+                yield return "チェック";
+            }
         }
 
         private void OnAddRuleButtonClick(object sender, EventArgs e)
@@ -441,7 +473,7 @@ namespace ConfigCraft
         private void OnAddConditionButtonClick(object sender, EventArgs e)
         {
             var condition = SelectedItem as ConditionDraft;
-            if (condition != null && condition.Kind == ConditionKind.Comparison)
+            if (condition != null && !condition.IsGroup)
             {
                 ShowChangedItem(_draft.AddCondition(condition.Parent, condition));
             }
