@@ -56,7 +56,7 @@ namespace ConfigCraft.Tests
 
             _group.SetCategoryChecked("通信", true);
             Assert.AreEqual("x", _group.Find("host").Control.Text);
-            AssertSavedKeys("host", "other", "name", "tls");
+            AssertSavedKeys("host", "other", "name");
         }
 
         [TestMethod]
@@ -170,7 +170,7 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void 自動設定の反映中に切り替えたチェックを失わない()
         {
-            Create("tls=0,\nsize=3,", @"{""target"":""level"",""value"":4,""when"":{""key"":""tls"",""equals"":1}}");
+            Create("tls=0,\nhost=,\nsize=3,\nname=,", @"{""target"":""level"",""value"":4,""when"":{""key"":""tls"",""equals"":1}}");
             _group.Find("level").ValueChanged += (sender, e) => _group.SetCategoryChecked("詳細&他", false);
 
             ((CheckBox)_group.Find("tls").Control).CheckState = CheckState.Checked;

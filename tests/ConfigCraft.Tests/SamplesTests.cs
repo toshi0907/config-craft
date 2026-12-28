@@ -68,6 +68,7 @@ namespace ConfigCraft.Tests
             Assert.IsTrue(items.Any(d => d.Label != d.Key && d.Description != null));
             Assert.IsTrue(items.Any(d => d.Label == d.Key && d.Description == null));
             Assert.IsTrue(items.Any(d => d.IsRequired));
+            Assert.IsTrue(items.Any(d => !d.IsCheckedInitially));
             Assert.AreEqual("0.50", _ruleSet.Definitions.Find("number_decimal").InitialValue);
 
             Assert.IsTrue(_ruleSet.Definitions.Categories.Any(c => c.IsCheckedInitially));
@@ -85,11 +86,15 @@ namespace ConfigCraft.Tests
             Assert.IsTrue(_ruleSet.Rules.Any(r => r.Definition is ChoiceDefinition));
             Assert.IsTrue(_ruleSet.Rules.Any(r => r.Definition is NumberDefinition));
             Assert.IsTrue(_ruleSet.Rules.Any(r => r.AssignedValue != null));
+            Assert.IsTrue(_ruleSet.Rules.Any(r => r.AssignedChecked != null));
 
             DependencyCondition[] conditions = _ruleSet.Rules.SelectMany(r => Flatten(r.Condition)).ToArray();
             CollectionAssert.AreEquivalent(
                 Enum.GetValues(typeof(ComparisonOperator)),
                 conditions.OfType<ComparisonCondition>().Select(c => c.Comparison).Distinct().ToArray());
+            CollectionAssert.AreEquivalent(
+                new[] { false, true },
+                conditions.OfType<CheckedCondition>().Select(c => c.IsChecked).Distinct().ToArray());
             CollectionAssert.AreEquivalent(
                 Enum.GetValues(typeof(ConditionCombination)),
                 conditions.OfType<CompositeCondition>().Select(c => c.Combination).Distinct().ToArray());
@@ -218,6 +223,21 @@ namespace ConfigCraft.Tests
             Assert.IsFalse(evaluator.GetState("any_target").IsRequired);
             evaluator.SetValue("dep_name", "a");
             Assert.IsTrue(evaluator.GetState("any_target").IsRequired);
+        }
+
+        [TestMethod]
+        public void 設定のチェックで無効の切り替えとチェックの自動設定を確認できる()
+        {
+            var evaluator = new DependencyEvaluator(_ruleSet, new ConfigDocument());
+            Assert.IsFalse(evaluator.IsSettingChecked("text_unchecked"));
+            Assert.IsFalse(evaluator.IsSettingChecked("check_target"));
+            Assert.IsFalse(evaluator.GetState("check_disable").IsEnabled);
+
+            evaluator.SetSettingChecked("check_source", true);
+
+            Assert.IsTrue(evaluator.IsSettingChecked("check_target"));
+            Assert.AreEqual("自動でオン", evaluator.GetValue("check_target"));
+            Assert.IsTrue(evaluator.GetState("check_disable").CanInput);
         }
 
         [TestMethod]

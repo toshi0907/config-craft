@@ -38,6 +38,7 @@ namespace ConfigCraft.Definitions
             Options = string.Empty;
             FixedValue = string.Empty;
             Type = SettingType.Text;
+            IsCheckedInitially = true;
         }
 
         internal SettingDraft(SettingDefinition definition)
@@ -49,6 +50,7 @@ namespace ConfigCraft.Definitions
             HasInitialValue = definition.SpecifiedInitialValue != null;
             InitialValue = definition.SpecifiedInitialValue ?? string.Empty;
             IsRequired = definition.IsRequired;
+            IsCheckedInitially = definition.IsCheckedInitially;
 
             var number = definition as NumberDefinition;
             var text = definition as TextDefinition;
@@ -127,6 +129,9 @@ namespace ConfigCraft.Definitions
 
         public bool IsRequired { get; set; }
 
+        /// <summary>新しいファイルで、設定のチェックを最初から付けるかどうか。</summary>
+        public bool IsCheckedInitially { get; set; }
+
         /// <summary>最小値。空なら制限なし。</summary>
         public string Minimum { get; set; }
 
@@ -158,7 +163,8 @@ namespace ConfigCraft.Definitions
             switch (Type)
             {
                 case SettingType.Flag:
-                    definition = new FlagDefinition(Key, label, Description, initialValue, IsRequired);
+                    definition = new FlagDefinition(
+                        Key, label, Description, initialValue, IsRequired, IsCheckedInitially);
                     break;
                 case SettingType.Number:
                     definition = new NumberDefinition(
@@ -170,18 +176,21 @@ namespace ConfigCraft.Definitions
                         label,
                         Description,
                         initialValue,
-                        IsRequired);
+                        IsRequired,
+                        IsCheckedInitially);
                     break;
                 case SettingType.Text:
                     definition = new TextDefinition(
-                        Key, ParseInteger("最大文字数", MaxLength), label, Description, initialValue, IsRequired);
+                        Key, ParseInteger("最大文字数", MaxLength),
+                        label, Description, initialValue, IsRequired, IsCheckedInitially);
                     break;
                 case SettingType.Fixed:
                     definition = new FixedDefinition(Key, FixedValue, label, Description, initialValue);
                     break;
                 default:
                     definition = new ChoiceDefinition(
-                        Key, SplitOptions(Options), label, Description, initialValue, IsRequired);
+                        Key, SplitOptions(Options),
+                        label, Description, initialValue, IsRequired, IsCheckedInitially);
                     break;
             }
             string error = definition.Validate(definition.InitialValue);

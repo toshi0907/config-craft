@@ -189,6 +189,8 @@ namespace ConfigCraft
             BindSetting(_fixedValueTextBox, (s, text) => s.FixedValue = text);
             _requiredCheckBox.CheckedChanged += (sender, e) =>
                 EditItem<SettingDraft>(s => s.IsRequired = _requiredCheckBox.Checked);
+            _settingCheckedCheckBox.CheckedChanged += (sender, e) =>
+                EditItem<SettingDraft>(s => s.IsCheckedInitially = _settingCheckedCheckBox.Checked);
             _initialValueCheckBox.CheckedChanged += (sender, e) => EditItem<SettingDraft>(s =>
             {
                 s.HasInitialValue = _initialValueCheckBox.Checked;
@@ -276,6 +278,7 @@ namespace ConfigCraft
             // 「\n」だけの改行は、そのままでは改行して表示されない。
             _descriptionTextBox.Text = setting.Description.Replace("\r\n", "\n").Replace("\n", "\r\n");
             _requiredCheckBox.Checked = setting.IsRequired;
+            _settingCheckedCheckBox.Checked = setting.IsCheckedInitially;
             _initialValueCheckBox.Checked = setting.HasInitialValue;
             _initialValueTextBox.Text = setting.InitialValue;
             _minimumTextBox.Text = setting.Minimum;
@@ -303,8 +306,8 @@ namespace ConfigCraft
             _maxLengthLabel.Visible = _maxLengthTextBox.Visible = setting.Type == SettingType.Text;
             _optionsLabel.Visible = _optionsTextBox.Visible = setting.Type == SettingType.Choice;
             _fixedValueLabel.Visible = _fixedValueTextBox.Visible = setting.Type == SettingType.Fixed;
-            // 行を書くかどうかだけの設定に、未入力はない。
-            _requiredCheckBox.Visible = setting.Type != SettingType.Fixed;
+            // 行を書くかどうかだけの設定に、未入力と、値とは別のチェックはない。
+            _requiredCheckBox.Visible = _settingCheckedCheckBox.Visible = setting.Type != SettingType.Fixed;
             _initialValueTextBox.Enabled = setting.HasInitialValue;
             _settingPanel.ResumeLayout();
         }

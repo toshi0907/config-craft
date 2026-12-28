@@ -65,7 +65,7 @@ namespace ConfigCraft.Tests
             Open("opt=123,\r\nopt=999,\r\n");
             AssertValues("1", "0", "0");
             Assert.IsFalse(_evaluator.IsModified);
-            AssertText("opt=123,\r\nopt=999,\r\nname=,\r\n");
+            AssertText("opt=123,\r\nopt=999,\r\n");
 
             // 設定が1つもないファイルでは初期値にする。
             Open("# c\r\n");
@@ -119,7 +119,7 @@ namespace ConfigCraft.Tests
                 {""target"":""opt=234"",""when"":{""key"":""opt=123"",""equals"":1},""disable"":true},
                 {""target"":""opt=x=1;y"",""when"":{""key"":""name"",""equals"":""a""},""value"":1}]}",
                 definitions);
-            _evaluator = new DependencyEvaluator(ruleSet, ConfigDocument.Parse("opt=234,\r\n"));
+            _evaluator = new DependencyEvaluator(ruleSet, ConfigDocument.Parse("opt=234,\r\nname=,\r\n"));
             // 行が1つもないカテゴリは、オフで開く。
             _evaluator.SetCategoryChecked("分類", true);
             _evaluator.SetValue("opt=123", "1");
@@ -154,7 +154,7 @@ namespace ConfigCraft.Tests
                 var checkBox = (CheckBox)group.Find("opt=234").Control;
                 Assert.IsFalse(checkBox.Checked);
                 checkBox.CheckState = CheckState.Checked;
-                Assert.AreEqual("opt=123,\r\nopt=234,\r\nname=,\r\n", group.CreateDocument().ToText());
+                Assert.AreEqual("opt=123,\r\nopt=234,\r\n", group.CreateDocument().ToText());
             }
         }
 

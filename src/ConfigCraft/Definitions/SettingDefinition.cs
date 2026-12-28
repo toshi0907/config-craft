@@ -20,6 +20,7 @@ namespace ConfigCraft.Definitions
         /// 定義に合うかどうかはここでは検査しません。
         /// </param>
         /// <param name="isRequired">依存関係によらず、常に必須かどうか。</param>
+        /// <param name="isCheckedInitially">新しいファイルで、設定のチェックを最初から付けるかどうか。</param>
         /// <param name="fixedValue">値も含めて設定を区別する場合の、固定値。キーだけで区別する場合は null。</param>
         protected SettingDefinition(
             string key,
@@ -27,6 +28,7 @@ namespace ConfigCraft.Definitions
             string description,
             string initialValue,
             bool isRequired,
+            bool isCheckedInitially = true,
             string fixedValue = null)
         {
             EntryKey = EntryLine.NormalizeKey(key);
@@ -39,6 +41,7 @@ namespace ConfigCraft.Definitions
             Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
             SpecifiedInitialValue = initialValue == null ? null : EntryLine.NormalizeValue(initialValue, "初期値");
             IsRequired = isRequired;
+            IsCheckedInitially = isCheckedInitially;
         }
 
         /// <summary>
@@ -64,6 +67,12 @@ namespace ConfigCraft.Definitions
 
         /// <summary>依存関係によらず、常に必須かどうか。</summary>
         public bool IsRequired { get; private set; }
+
+        /// <summary>
+        /// 新しいファイルで、設定のチェックを最初から付けるかどうか。チェックを外した設定は、設定ファイルに書きません。
+        /// 固定値の設定は、値が行を書くかどうかを表すため、常に true です。
+        /// </summary>
+        public bool IsCheckedInitially { get; private set; }
 
         /// <summary>指定された初期値。なければ null。</summary>
         public string SpecifiedInitialValue { get; private set; }
@@ -95,8 +104,9 @@ namespace ConfigCraft.Definitions
             string label = null,
             string description = null,
             string initialValue = null,
-            bool isRequired = false)
-            : base(key, label, description, initialValue, isRequired)
+            bool isRequired = false,
+            bool isCheckedInitially = true)
+            : base(key, label, description, initialValue, isRequired, isCheckedInitially)
         {
         }
 
@@ -128,7 +138,7 @@ namespace ConfigCraft.Definitions
             string label = null,
             string description = null,
             string initialValue = null)
-            : base(key, label, description, initialValue, false, EntryLine.NormalizeValue(fixedValue, "固定値"))
+            : base(key, label, description, initialValue, false, true, EntryLine.NormalizeValue(fixedValue, "固定値"))
         {
             FixedValue = EntryLine.NormalizeValue(fixedValue, "固定値");
         }
@@ -181,8 +191,9 @@ namespace ConfigCraft.Definitions
             string label = null,
             string description = null,
             string initialValue = null,
-            bool isRequired = false)
-            : base(key, label, description, initialValue, isRequired)
+            bool isRequired = false,
+            bool isCheckedInitially = true)
+            : base(key, label, description, initialValue, isRequired, isCheckedInitially)
         {
             if (decimalPlaces < 0 || decimalPlaces > MaxDecimalPlaces)
             {
@@ -227,7 +238,8 @@ namespace ConfigCraft.Definitions
         public NumberDefinition WithRange(decimal minimum, decimal maximum)
         {
             return new NumberDefinition(
-                Key, minimum, maximum, Step, DecimalPlaces, Label, Description, SpecifiedInitialValue, IsRequired);
+                Key, minimum, maximum, Step, DecimalPlaces,
+                Label, Description, SpecifiedInitialValue, IsRequired, IsCheckedInitially);
         }
 
         /// <summary>設定ファイルの値を数字として読み取ります。正確に表せない桁数の値は読み取りません。</summary>
@@ -309,14 +321,16 @@ namespace ConfigCraft.Definitions
         /// <param name="description">設定の説明。ない場合は null。</param>
         /// <param name="initialValue">初期値。空にする場合は null。</param>
         /// <param name="isRequired">依存関係によらず、常に必須かどうか。</param>
+        /// <param name="isCheckedInitially">新しいファイルで、設定のチェックを最初から付けるかどうか。</param>
         public TextDefinition(
             string key,
             int? maxLength = null,
             string label = null,
             string description = null,
             string initialValue = null,
-            bool isRequired = false)
-            : base(key, label, description, initialValue, isRequired)
+            bool isRequired = false,
+            bool isCheckedInitially = true)
+            : base(key, label, description, initialValue, isRequired, isCheckedInitially)
         {
             if (maxLength < 1)
             {
@@ -354,8 +368,9 @@ namespace ConfigCraft.Definitions
             string label = null,
             string description = null,
             string initialValue = null,
-            bool isRequired = false)
-            : base(key, label, description, initialValue, isRequired)
+            bool isRequired = false,
+            bool isCheckedInitially = true)
+            : base(key, label, description, initialValue, isRequired, isCheckedInitially)
         {
             if (options == null)
             {
@@ -385,7 +400,8 @@ namespace ConfigCraft.Definitions
         /// <summary>選択肢だけを変えた定義を作成します。指定された初期値は、選択肢になくてもそのまま引き継ぎます。</summary>
         public ChoiceDefinition WithOptions(IEnumerable<string> options)
         {
-            return new ChoiceDefinition(Key, options, Label, Description, SpecifiedInitialValue, IsRequired);
+            return new ChoiceDefinition(
+                Key, options, Label, Description, SpecifiedInitialValue, IsRequired, IsCheckedInitially);
         }
 
         public override string Validate(string value)

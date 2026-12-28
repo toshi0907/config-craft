@@ -153,7 +153,9 @@ namespace ConfigCraft.Dependencies
                 Minimum = ToText(reader.OptionalNumber("min")),
                 Maximum = ToText(reader.OptionalNumber("max")),
                 HasAssignedValue = reader.Contains("value"),
-                AssignedValue = reader.OptionalValue("value") ?? string.Empty
+                AssignedValue = reader.OptionalValue("value") ?? string.Empty,
+                HasAssignedChecked = reader.Contains("checked"),
+                AssignedChecked = reader.OptionalBoolean("checked", true)
             };
             if (rule.HasOptions)
             {
@@ -203,6 +205,13 @@ namespace ConfigCraft.Dependencies
                     Value = reader.OptionalValue(c.Value)
                 })
                 .ToList();
+            if (reader.Contains("checked"))
+            {
+                comparisons.Add(new ConditionDraft(ConditionKind.Checked)
+                {
+                    Key = key, IsChecked = reader.OptionalBoolean("checked")
+                });
+            }
             // 1つにまとめて書かれた「min」と「max」などは、すべて満たす条件として分ける。
             if (comparisons.Count > 1 && parent.Kind != ConditionKind.All)
             {
@@ -257,6 +266,10 @@ namespace ConfigCraft.Dependencies
                 {
                     properties.Add("value", CreateValue(target, rule.AssignedValue));
                 }
+                if (rule.HasAssignedChecked && !(target is FixedDefinition))
+                {
+                    properties.Add("checked", rule.AssignedChecked);
+                }
                 return new KeyValuePair<Dictionary<string, object>, DependencyRule>(
                     properties, DependencyFile.ParseRule(new PropertyReader(properties), Definitions));
             }
@@ -279,7 +292,7 @@ namespace ConfigCraft.Dependencies
 
         private Dictionary<string, object> CreateConditionProperties(ConditionDraft condition)
         {
-            if (condition.Kind != ConditionKind.Comparison)
+            if (condition.IsGroup)
             {
                 if (condition.Children.Count == 0)
                 {
@@ -299,11 +312,16 @@ namespace ConfigCraft.Dependencies
             {
                 throw new DefinitionDraftException(condition, "条件に使う設定を選んでください。");
             }
-            var properties = new Dictionary<string, object>
+            var properties = new Dictionary<string, object> { { "key", definition.Key } };
+            if (condition.Kind == ConditionKind.Checked)
             {
-                { "key", definition.Key },
-                { DependencyFile.ComparisonNames[condition.Comparison], CreateValue(definition, condition.Value) }
-            };
+                properties.Add("checked", condition.IsChecked);
+            }
+            else
+            {
+                properties.Add(
+                    DependencyFile.ComparisonNames[condition.Comparison], CreateValue(definition, condition.Value));
+            }
             try
             {
                 DependencyFile.ParseCondition(new PropertyReader(properties), Definitions);

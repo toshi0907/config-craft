@@ -51,6 +51,10 @@
       "label": "text（最大 10 文字）", "description": "11 文字目からは入力できません。"
     },
     {
+      "key": "text_unchecked", "type": "text", "category": "種類と入力の制限", "checked": false, "default": "書く時の値",
+      "label": "text（最初はチェックなし）", "description": "checked に false を指定しているため、左のチェックボックスにチェックを付けるまで、ファイルに書きません。"
+    },
+    {
       "key": "choice_basic", "type": "choice", "category": "種類と入力の制限",
       "options": ["auto", "manual", "off"],
       "label": "choice", "description": "初期値の指定がないため、先頭の選択肢 auto になります。"
@@ -132,6 +136,18 @@
     {
       "key": "priority_target", "type": "text", "category": "依存関係",
       "label": "規則の優先順位", "description": "モードを fast にすると「1番目の規則」、スイッチを 1 にすると「2番目の規則」になります。モードが fast の間は、スイッチを 1 にしても変わりません。"
+    },
+    {
+      "key": "check_source", "type": "text", "category": "依存関係", "checked": false,
+      "label": "【条件】チェック", "description": "左のチェックボックスで、下の設定の状態を変えるための、条件に使う設定です。"
+    },
+    {
+      "key": "check_target", "type": "text", "category": "依存関係", "checked": false,
+      "label": "checked", "description": "「【条件】チェック」にチェックを付けた時に、チェックが付き、値が「自動でオン」になります。その後は変更できます。"
+    },
+    {
+      "key": "check_disable", "type": "text", "category": "依存関係",
+      "label": "disable（チェックが条件）", "description": "「【条件】チェック」にチェックが付いていない間、無効になります。"
     },
 
     {

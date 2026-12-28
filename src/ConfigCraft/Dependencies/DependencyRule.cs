@@ -15,14 +15,18 @@ namespace ConfigCraft.Dependencies
         /// <param name="requires">対象を必須にするかどうか。</param>
         /// <param name="definition">選択肢や数字の範囲を変えた、対象の定義。変えない場合は null。</param>
         /// <param name="assignedValue">条件を満たした時に対象へ設定する値。設定しない場合は null。</param>
-        /// <exception cref="ArgumentException">条件が対象自身を参照しているか、変更後の定義のキーか種類が対象と異なります。</exception>
+        /// <param name="assignedChecked">条件を満たした時に、対象のチェックを付けるか外すか。変えない場合は null。</param>
+        /// <exception cref="ArgumentException">
+        /// 条件が対象自身を参照しているか、変更後の定義のキーか種類が対象と異なるか、固定値の設定のチェックを変えようとしています。
+        /// </exception>
         public DependencyRule(
             SettingDefinition target,
             DependencyCondition condition,
             bool disables = false,
             bool requires = false,
             SettingDefinition definition = null,
-            string assignedValue = null)
+            string assignedValue = null,
+            bool? assignedChecked = null)
         {
             if (target == null)
             {
@@ -46,12 +50,18 @@ namespace ConfigCraft.Dependencies
                 throw new ArgumentException(
                     string.Format("「{0}」とキーか種類が異なる定義には変えられません。", target.Key));
             }
+            if (assignedChecked != null && target is FixedDefinition)
+            {
+                throw new ArgumentException(string.Format(
+                    "「{0}」は fixed の設定のため、チェックは値で変えてください。", target.Key));
+            }
             Target = target;
             Condition = condition;
             Disables = disables;
             Requires = requires;
             Definition = definition;
             AssignedValue = assignedValue == null ? null : EntryLine.NormalizeValue(assignedValue, "自動設定する値");
+            AssignedChecked = assignedChecked;
         }
 
         /// <summary>効果を与える対象の設定の定義。</summary>
@@ -70,5 +80,8 @@ namespace ConfigCraft.Dependencies
 
         /// <summary>条件を満たした時に対象へ設定する値。設定しない場合は null。</summary>
         public string AssignedValue { get; private set; }
+
+        /// <summary>条件を満たした時に、対象のチェックを付けるか外すか。変えない場合は null。</summary>
+        public bool? AssignedChecked { get; private set; }
     }
 }

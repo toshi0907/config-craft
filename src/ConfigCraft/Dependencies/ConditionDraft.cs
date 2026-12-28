@@ -13,7 +13,10 @@ namespace ConfigCraft.Dependencies
         All,
 
         /// <summary>中の条件のいずれかを満たす。</summary>
-        Any
+        Any,
+
+        /// <summary>1つの設定を、設定ファイルに書くかどうかを調べる。</summary>
+        Checked
     }
 
     /// <summary>
@@ -25,19 +28,29 @@ namespace ConfigCraft.Dependencies
         {
             Kind = kind;
             Value = string.Empty;
+            IsChecked = true;
             Items = new List<ConditionDraft>();
             Children = Items.AsReadOnly();
         }
 
         public ConditionKind Kind { get; set; }
 
-        /// <summary>値を比べる設定のキー。まだ選んでいなければ null。</summary>
+        /// <summary>ほかの条件を組み合わせる種類かどうか。</summary>
+        public bool IsGroup
+        {
+            get { return Kind == ConditionKind.All || Kind == ConditionKind.Any; }
+        }
+
+        /// <summary>値かチェックを調べる設定のキー。まだ選んでいなければ null。</summary>
         public string Key { get; set; }
 
         public ComparisonOperator Comparison { get; set; }
 
         /// <summary>比べる相手の値。</summary>
         public string Value { get; set; }
+
+        /// <summary>設定ファイルに書く時に満たすなら true、書かない時に満たすなら false。</summary>
+        public bool IsChecked { get; set; }
 
         /// <summary>組み合わせる条件。</summary>
         public ReadOnlyCollection<ConditionDraft> Children { get; private set; }

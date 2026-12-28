@@ -13,6 +13,7 @@
             Minimum = string.Empty;
             Maximum = string.Empty;
             AssignedValue = string.Empty;
+            AssignedChecked = true;
         }
 
         /// <summary>対象の設定のキー。まだ選んでいなければ null。</summary>
@@ -44,5 +45,11 @@
 
         /// <summary>条件を満たした時に設定する値。</summary>
         public string AssignedValue { get; set; }
+
+        /// <summary>条件を満たした時に、対象のチェックを変えるかどうか。</summary>
+        public bool HasAssignedChecked { get; set; }
+
+        /// <summary>条件を満たした時に、対象のチェックを付けるか外すか。</summary>
+        public bool AssignedChecked { get; set; }
     }
 }

@@ -30,6 +30,8 @@
     },
     { "target": "priority_target", "when": { "key": "dep_mode", "equals": "fast" }, "value": "1番目の規則" },
     { "target": "priority_target", "when": { "key": "dep_switch", "equals": 1 }, "value": "2番目の規則" },
+    { "target": "check_target", "when": { "key": "check_source", "checked": true }, "checked": true, "value": "自動でオン" },
+    { "target": "check_disable", "when": { "key": "check_source", "checked": false }, "disable": true },
     { "target": "category_value", "when": { "key": "hidden_flag", "equals": 1 }, "value": "表示された" }
   ]
 }
