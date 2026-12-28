@@ -320,51 +320,33 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
-        public void 開いた時の文字コードのまま保存する()
+        public void 開いた時の文字コードによらずShiftJISで保存する()
         {
-            foreach (int codePage in new[] { 932, 51932 })
+            foreach (int codePage in new[] { 932, 51932, 65001 })
             {
-                Encoding encoding = Encoding.GetEncoding(codePage);
-                Open("app.txt", "name=日本語,\r\n", encoding);
+                Open("app.txt", "name=日本語,\r\n", Encoding.GetEncoding(codePage));
                 Assert.AreEqual("日本語", _tree.Source.Find("name").Value);
+                // 文字コードが変わるだけでは、変更ありにしない。
+                Assert.AreEqual("app.txt - ConfigCraft", _form.Text);
 
                 _tree.Source.Find("name").Control.Text = "設定";
                 Assert.IsTrue(_form.SaveFile());
-                Assert.AreEqual("name=設定,\r\n", Read("app.txt", encoding));
+                Assert.AreEqual("name=設定,\r\n", Read("app.txt"));
 
-                // 別名で保存した後も変えない。
                 _dialogs.PathToSave = GetPath("copy.txt");
                 Assert.IsTrue(_form.SaveFileAs());
-                Assert.AreEqual("name=設定,\r\n", Read("copy.txt", encoding));
-                _tree.Source.Find("name").Control.Text = "変更";
-                Assert.IsTrue(_form.SaveFile());
-                Assert.AreEqual("name=変更,\r\n", Read("copy.txt", encoding));
+                Assert.AreEqual("name=設定,\r\n", Read("copy.txt"));
             }
         }
 
         [TestMethod]
-        public void 前に開いたファイルの文字コードを引き継がない()
+        public void 新規作成したファイルをShiftJISで保存する()
         {
-            Encoding shiftJis = Encoding.GetEncoding(932);
-            Open("app.txt", "name=日本語,\r\n", shiftJis);
             _form.CreateNewFile();
             _tree.Source.Find("name").Control.Text = "新規";
             _dialogs.PathToSave = GetPath("new.txt");
             Assert.IsTrue(_form.SaveFile());
-            Assert.AreEqual("host=,\r\nname=新規,\r\n", Read("new.txt", new UTF8Encoding(false, true)));
-
-            Open("app.txt", "name=日本語,\r\n", shiftJis);
-            Open("other.txt", "name=b,\r\n");
-            _tree.Source.Find("name").Control.Text = "別";
-            Assert.IsTrue(_form.SaveFile());
-            Assert.AreEqual("name=別,\r\n", Read("other.txt", new UTF8Encoding(false, true)));
-
-            // 開けなかったファイルの文字コードにも変えない。
-            Open("broken.txt", "日本語\r\n", shiftJis);
-            Assert.AreEqual(1, _dialogs.Errors.Count);
-            _tree.Source.Find("name").Control.Text = "続き";
-            Assert.IsTrue(_form.SaveFile());
-            Assert.AreEqual("name=続き,\r\n", Read("other.txt", new UTF8Encoding(false, true)));
+            Assert.AreEqual("host=,\r\nname=新規,\r\n", Read("new.txt"));
         }
 
         [TestMethod]
@@ -376,32 +358,13 @@ namespace ConfigCraft.Tests
 
             Assert.IsFalse(_form.SaveFile());
 
-            StringAssert.Contains(_dialogs.Errors.Single(), "「name」に、ファイルの文字コード（Shift-JIS）で保存できない文字");
-            Assert.AreEqual("name=日本語,\r\n", Read("app.txt", shiftJis));
+            StringAssert.Contains(_dialogs.Errors.Single(), "「name」に、Shift-JIS で保存できない文字");
+            Assert.AreEqual("name=日本語,\r\n", Read("app.txt"));
             AssertEditing("app.txt*", "name=caf\u00E9,\r\n");
 
             _tree.Source.Find("name").Control.Text = "喫茶";
             Assert.IsTrue(_form.SaveFile());
-            Assert.AreEqual("name=喫茶,\r\n", Read("app.txt", shiftJis));
-        }
-
-        [TestMethod]
-        public void 設定定義ファイルを編集しても文字コードを維持する()
-        {
-            WriteSettings();
-            Encoding shiftJis = Encoding.GetEncoding(932);
-            Open("app.txt", "name=日本語,\r\n", shiftJis);
-            _dialogs.EditSettings = editor =>
-            {
-                Select(editor, "name");
-                GetInput<TextBox>(editor, "_keyTextBox").Text = "title";
-                Assert.IsTrue(editor.SaveDefinitions());
-            };
-            _form.EditDefinitions();
-
-            Assert.IsTrue(_form.SaveFile());
-
-            Assert.AreEqual("title=日本語,\r\n", Read("app.txt", shiftJis));
+            Assert.AreEqual("name=喫茶,\r\n", Read("app.txt"));
         }
 
         [TestMethod]
@@ -841,24 +804,33 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
-        public void 記載済の行に保存できない文字があれば行を知らせる()
+        public void コメントに保存できない文字があれば行を知らせる()
+        {
+            const string Text = "port=1,\r\n# 説明\u2764\r\nname=日本語,\r\n";
+            Open("app.txt", Text, new UTF8Encoding(false));
+
+            Assert.IsFalse(_form.SaveFile());
+
+            StringAssert.Contains(_dialogs.Errors.Single(), "2行目のコメントに、Shift-JIS で保存できない");
+            Assert.AreEqual(Text, File.ReadAllText(GetPath("app.txt"), Encoding.UTF8));
+        }
+
+        [TestMethod]
+        public void 設定定義ファイルにShiftJISで表せない文字があれば保存しない()
         {
             WriteSettings();
+            string original = Read("settings.json");
             _dialogs.EditSettings = editor =>
             {
-                Select(editor, "name");
-                ClickCategory(editor, 0);
-                ClickCategory(editor, 1);
                 var tree = GetInput<LargeTreeView>(editor, "_treeView");
                 tree.SelectedNode = tree.Nodes[0];
                 GetInput<TextBox>(editor, "_categoryNameTextBox").Text = "通信\u2764";
-                Assert.IsTrue(editor.SaveDefinitions());
+                Assert.IsFalse(editor.SaveDefinitions());
             };
-            Open("app.txt", "# 説明のコメント\r\nport=1,\r\nname=日本語の値,\r\n", Encoding.GetEncoding(932));
             _form.EditDefinitions();
 
-            Assert.IsFalse(_form.SaveFile());
-            StringAssert.Contains(_dialogs.Errors.Single(), "3行目のコメントに、ファイルの文字コード（Shift-JIS）で保存できない");
+            StringAssert.Contains(_dialogs.Errors.Single(), "Shift-JIS で保存できない文字");
+            Assert.AreEqual(original, Read("settings.json"));
         }
 
         [TestMethod]
@@ -986,13 +958,13 @@ namespace ConfigCraft.Tests
                 Assert.AreEqual(Rule, Read("dependencies.json"));
                 File.Delete(GetPath("dependencies.json"));
 
-                File.WriteAllText(GetPath("settings.json"), settings.Replace("\"name\", \"type\"", "\"x\", \"type\""));
+                File.WriteAllText(GetPath("settings.json"), settings.Replace("\"name\", \"type\"", "\"x\", \"type\""), Encoding.GetEncoding(932));
                 Assert.AreNotEqual(settings, Read("settings.json"));
                 Assert.IsFalse(editor.SaveDependencies());
                 StringAssert.Contains(_dialogs.Errors.Last(), "「settings.json」がほかで変えられた");
                 Assert.IsFalse(File.Exists(GetPath("dependencies.json")));
 
-                File.WriteAllText(GetPath("settings.json"), settings);
+                File.WriteAllText(GetPath("settings.json"), settings, Encoding.GetEncoding(932));
                 Assert.IsTrue(editor.SaveDependencies());
                 Assert.IsTrue(editor.SaveDependencies());
             };
@@ -1006,7 +978,8 @@ namespace ConfigCraft.Tests
             WriteSettings();
             File.WriteAllText(
                 GetPath("settings.json"),
-                Read("settings.json").Replace("\"name\", \"type\"", "\"x\", \"type\""));
+                Read("settings.json").Replace("\"name\", \"type\"", "\"x\", \"type\""),
+                Encoding.GetEncoding(932));
             int count = 0;
             _dialogs.EditDependencies = editor =>
             {
@@ -1438,7 +1411,7 @@ namespace ConfigCraft.Tests
         {
             var draft = new DefinitionDraft(_tree.Source.Definitions);
             draft.Categories[1].Patterns = string.Join("\r\n", patterns);
-            File.WriteAllText(GetPath("settings.json"), draft.CreateDefinitions().ToJson());
+            File.WriteAllText(GetPath("settings.json"), draft.CreateDefinitions().ToJson(), Encoding.GetEncoding(932));
         }
 
         private void EditPreview(string text)
@@ -1464,7 +1437,7 @@ namespace ConfigCraft.Tests
 
         private void WriteSettings()
         {
-            File.WriteAllText(GetPath("settings.json"), _tree.Source.Definitions.ToJson());
+            File.WriteAllText(GetPath("settings.json"), _tree.Source.Definitions.ToJson(), Encoding.GetEncoding(932));
         }
 
         private static T GetInput<T>(Form editor, string name) where T : Control
@@ -1549,17 +1522,12 @@ namespace ConfigCraft.Tests
 
         private string Read(string name)
         {
-            return File.ReadAllText(GetPath(name));
-        }
-
-        private string Read(string name, Encoding encoding)
-        {
-            return File.ReadAllText(GetPath(name), encoding);
+            return File.ReadAllText(GetPath(name), Encoding.GetEncoding(932));
         }
 
         private void Open(string name, string text)
         {
-            Open(name, text, new UTF8Encoding(false));
+            Open(name, text, Encoding.GetEncoding(932));
         }
 
         private void Open(string name, string text, Encoding encoding)

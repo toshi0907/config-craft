@@ -109,14 +109,14 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
-        public void BOMなしのUTF8で保存して読み込める()
+        public void ShiftJISで保存して読み込める()
         {
             WithTempFile(path =>
             {
                 ConfigDocument.Parse("名前=テスト,").Save(path);
 
                 CollectionAssert.AreEqual(
-                    new UTF8Encoding(false).GetBytes("名前=テスト,\r\n"),
+                    Encoding.GetEncoding(932).GetBytes("名前=テスト,\r\n"),
                     File.ReadAllBytes(path));
                 Assert.AreEqual("名前=テスト,\r\n", ConfigDocument.Load(path).ToText());
             });

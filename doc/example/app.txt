@@ -1,14 +1,14 @@
-# å—ä»˜ã‚·ã‚¹ãƒ†ãƒ ã®è¨­å®š
-app_name=å—ä»˜ã‚·ã‚¹ãƒ†ãƒ ,
+# ó•tƒVƒXƒeƒ€‚Ìİ’è
+app_name=ó•tƒVƒXƒeƒ€,
 mode=standard,
 
-# é€šä¿¡
+# ’ÊM
 host=server.example.com,
 port=8443,
 timeout=60,
 use_proxy=0,
 
-# ãƒ­ã‚°
+# ƒƒO
 log_enabled=1,
 log_level=info,
 

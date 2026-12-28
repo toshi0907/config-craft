@@ -2,6 +2,7 @@
 using System.IO;
 using System.Linq;
 using System.Text;
+using ConfigCraft.Definitions;
 using ConfigCraft.Dependencies;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -117,17 +118,47 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
-        public void UTF8でないファイルを通知する()
+        public void ShiftJISでないファイルを通知する()
         {
-            // Shift_JIS の「あ」。
-            byte[] invalid = { 0x82, 0xA0 };
+            var invalids = new[]
+            {
+                // UTF-8 の「あい」。Shift-JIS としても読めるため、文字化けしたまま読み込まないようにする。
+                new byte[] { 0xE3, 0x81, 0x82, 0xE3, 0x81, 0x84 },
+                // UTF-8 の BOM。
+                new byte[] { 0xEF, 0xBB, 0xBF },
+                // 2バイト目が正しくない。
+                new byte[] { 0x82, 0x20 }
+            };
+            foreach (byte[] invalid in invalids)
+            {
+                WriteBytes("settings.json", invalid.Concat(Encoding.ASCII.GetBytes(Settings)).ToArray());
+                StringAssert.Contains(AssertError("settings.json"), "Shift-JIS ではありません");
 
-            File.WriteAllBytes(Path.Combine(_folder, "settings.json"), invalid);
-            StringAssert.Contains(AssertError("settings.json"), "UTF-8");
+                Write("settings.json", Settings);
+                WriteBytes("dependencies.json", invalid.Concat(Encoding.ASCII.GetBytes(Dependencies)).ToArray());
+                StringAssert.Contains(AssertError("dependencies.json"), "Shift-JIS ではありません");
+                File.Delete(Path.Combine(_folder, "dependencies.json"));
+            }
+        }
 
-            Write("settings.json", Settings);
-            File.WriteAllBytes(Path.Combine(_folder, "dependencies.json"), invalid);
-            StringAssert.Contains(AssertError("dependencies.json"), "UTF-8");
+        [TestMethod]
+        public void ShiftJISで読み書きする()
+        {
+            // 「ﾃｽ」は UTF-8 としても、「表」の2バイト目は「\」としても読めるバイト列になる。
+            foreach (string label in new[] { "ﾃｽ", "表示名" })
+            {
+                Write("settings.json", @"{""settings"":[{""key"":""a"",""type"":""flag"",""label"":""" + label + @"""}]}");
+                SettingDefinitions definitions = DefinitionFiles.LoadSettings(_folder);
+                Assert.AreEqual(label, definitions.Find("a").Label);
+
+                var draft = new DefinitionDraft(definitions);
+                DefinitionFiles.PrepareUpdate(
+                    _folder, definitions, draft.CreateDefinitions(), draft.KeyChanges).Save();
+
+                StringAssert.Contains(
+                    File.ReadAllText(Path.Combine(_folder, "settings.json"), Encoding.GetEncoding(932)), label);
+                Assert.AreEqual(label, DefinitionFiles.LoadSettings(_folder).Find("a").Label);
+            }
         }
 
         [TestMethod]
@@ -164,7 +195,12 @@ namespace ConfigCraft.Tests
 
         private void Write(string name, string text)
         {
-            File.WriteAllText(Path.Combine(_folder, name), text, new UTF8Encoding(false));
+            File.WriteAllText(Path.Combine(_folder, name), text, Encoding.GetEncoding(932));
+        }
+
+        private void WriteBytes(string name, byte[] bytes)
+        {
+            File.WriteAllBytes(Path.Combine(_folder, name), bytes);
         }
 
         private string AssertError(string fileName)

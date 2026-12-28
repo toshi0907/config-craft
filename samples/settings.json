@@ -1,200 +1,200 @@
 {
   "categories": [
-    { "name": "ç¨®é¡ã¨å…¥åŠ›ã®åˆ¶é™", "patterns": ["^(flag|number|text|choice|fixed)_", "(?i)^NEW_OPTION$"] },
-    { "name": "ä¾å­˜é–¢ä¿‚", "checked": true, "patterns": ["^new_(level|option)"] },
-    { "name": "æœ€åˆã¯ã‚ªãƒ•ã®ã‚«ãƒ†ã‚´ãƒª", "checked": false },
-    { "name": "è¨­å®šã®ãªã„ã‚«ãƒ†ã‚´ãƒª" },
-    { "name": "ä¸Šä½ã‚«ãƒ†ã‚´ãƒª" },
-    { "name": "ä¸‹ä½ã‚«ãƒ†ã‚´ãƒªA", "parent": "ä¸Šä½ã‚«ãƒ†ã‚´ãƒª" },
-    { "name": "Aã®ä¸‹ä½ã‚«ãƒ†ã‚´ãƒª", "parent": "ä¸‹ä½ã‚«ãƒ†ã‚´ãƒªA" },
-    { "name": "ä¸‹ä½ã‚«ãƒ†ã‚´ãƒªB", "parent": "ä¸Šä½ã‚«ãƒ†ã‚´ãƒª" }
+    { "name": "í—Ş‚Æ“ü—Í‚Ì§ŒÀ", "patterns": ["^(flag|number|text|choice|fixed)_", "(?i)^NEW_OPTION$"] },
+    { "name": "ˆË‘¶ŠÖŒW", "checked": true, "patterns": ["^new_(level|option)"] },
+    { "name": "Å‰‚ÍƒIƒt‚ÌƒJƒeƒSƒŠ", "checked": false },
+    { "name": "İ’è‚Ì‚È‚¢ƒJƒeƒSƒŠ" },
+    { "name": "ãˆÊƒJƒeƒSƒŠ" },
+    { "name": "‰ºˆÊƒJƒeƒSƒŠA", "parent": "ãˆÊƒJƒeƒSƒŠ" },
+    { "name": "A‚Ì‰ºˆÊƒJƒeƒSƒŠ", "parent": "‰ºˆÊƒJƒeƒSƒŠA" },
+    { "name": "‰ºˆÊƒJƒeƒSƒŠB", "parent": "ãˆÊƒJƒeƒSƒŠ" }
   ],
   "settings": [
     {
-      "key": "flag_basic", "type": "flag", "category": "ç¨®é¡ã¨å…¥åŠ›ã®åˆ¶é™",
-      "label": "flag", "description": "ãƒã‚§ãƒƒã‚¯ã‚’ä»˜ã‘ã‚‹ã¨ 1ã€å¤–ã™ã¨ 0 ã«ãªã‚Šã¾ã™ã€‚åˆæœŸå€¤ã®æŒ‡å®šãŒãªã„ãŸã‚ã€æœ€åˆã¯ 0 ã§ã™ã€‚"
+      "key": "flag_basic", "type": "flag", "category": "í—Ş‚Æ“ü—Í‚Ì§ŒÀ",
+      "label": "flag", "description": "ƒ`ƒFƒbƒN‚ğ•t‚¯‚é‚Æ 1AŠO‚·‚Æ 0 ‚É‚È‚è‚Ü‚·B‰Šú’l‚Ìw’è‚ª‚È‚¢‚½‚ßAÅ‰‚Í 0 ‚Å‚·B"
     },
     {
-      "key": "flag_on", "type": "flag", "category": "ç¨®é¡ã¨å…¥åŠ›ã®åˆ¶é™", "default": 1,
-      "label": "flagï¼ˆåˆæœŸå€¤ 1ï¼‰", "description": "default ã« 1 ã‚’æŒ‡å®šã—ã¦ã„ã‚‹ãŸã‚ã€æœ€åˆã‹ã‚‰ãƒã‚§ãƒƒã‚¯ãŒä»˜ã„ã¦ã„ã¾ã™ã€‚"
+      "key": "flag_on", "type": "flag", "category": "í—Ş‚Æ“ü—Í‚Ì§ŒÀ", "default": 1,
+      "label": "flagi‰Šú’l 1j", "description": "default ‚É 1 ‚ğw’è‚µ‚Ä‚¢‚é‚½‚ßAÅ‰‚©‚çƒ`ƒFƒbƒN‚ª•t‚¢‚Ä‚¢‚Ü‚·B"
     },
     {
-      "key": "number_basic", "type": "number", "category": "ç¨®é¡ã¨å…¥åŠ›ã®åˆ¶é™",
-      "label": "numberï¼ˆåˆ¶é™ãªã—ï¼‰", "description": "ç¯„å›²ã€åˆ»ã¿å¹…ã€å°æ•°æ¡æ•°ã‚’çœç•¥ã—ãŸæ•°å­—ã§ã™ã€‚è² ã®æ•°ã‚‚å…¥åŠ›ã§ãã¾ã™ã€‚"
+      "key": "number_basic", "type": "number", "category": "í—Ş‚Æ“ü—Í‚Ì§ŒÀ",
+      "label": "numberi§ŒÀ‚È‚µj", "description": "”ÍˆÍA‚İ•A¬”Œ…”‚ğÈ—ª‚µ‚½”š‚Å‚·B•‰‚Ì”‚à“ü—Í‚Å‚«‚Ü‚·B"
     },
     {
-      "key": "number_range", "type": "number", "category": "ç¨®é¡ã¨å…¥åŠ›ã®åˆ¶é™",
+      "key": "number_range", "type": "number", "category": "í—Ş‚Æ“ü—Í‚Ì§ŒÀ",
       "min": 1, "max": 65535, "default": 8080,
-      "label": "numberï¼ˆ1ï½65535ï¼‰", "description": "ç¯„å›²å¤–ã®æ•°å­—ã‚’å…¥åŠ›ã™ã‚‹ã¨ã€ç¢ºå®šã—ãŸæ™‚ã«ç¯„å›²å†…ã®å€¤ã«ç›´ã‚Šã¾ã™ã€‚"
+      "label": "numberi1`65535j", "description": "”ÍˆÍŠO‚Ì”š‚ğ“ü—Í‚·‚é‚ÆAŠm’è‚µ‚½‚É”ÍˆÍ“à‚Ì’l‚É’¼‚è‚Ü‚·B"
     },
     {
-      "key": "number_step", "type": "number", "category": "ç¨®é¡ã¨å…¥åŠ›ã®åˆ¶é™",
+      "key": "number_step", "type": "number", "category": "í—Ş‚Æ“ü—Í‚Ì§ŒÀ",
       "min": 0, "max": 100, "step": 5, "default": 50,
-      "label": "numberï¼ˆåˆ»ã¿å¹… 5ï¼‰", "description": "ä¸Šä¸‹ã®ãƒœã‚¿ãƒ³ã§ 5 ãšã¤å¤‰ã‚ã‚Šã¾ã™ã€‚"
+      "label": "numberi‚İ• 5j", "description": "ã‰º‚Ìƒ{ƒ^ƒ“‚Å 5 ‚¸‚Â•Ï‚í‚è‚Ü‚·B"
     },
     {
-      "key": "number_decimal", "type": "number", "category": "ç¨®é¡ã¨å…¥åŠ›ã®åˆ¶é™",
+      "key": "number_decimal", "type": "number", "category": "í—Ş‚Æ“ü—Í‚Ì§ŒÀ",
       "min": -10, "max": 10, "step": 0.25, "decimalPlaces": 2, "default": "0.50",
-      "label": "numberï¼ˆå°æ•° 2 æ¡ï¼‰", "description": "ä¸Šä¸‹ã®ãƒœã‚¿ãƒ³ã§ 0.25 ãšã¤å¤‰ã‚ã‚Šã¾ã™ã€‚-10 ã‹ã‚‰ 10 ã¾ã§å…¥åŠ›ã§ãã¾ã™ã€‚"
+      "label": "numberi¬” 2 Œ…j", "description": "ã‰º‚Ìƒ{ƒ^ƒ“‚Å 0.25 ‚¸‚Â•Ï‚í‚è‚Ü‚·B-10 ‚©‚ç 10 ‚Ü‚Å“ü—Í‚Å‚«‚Ü‚·B"
     },
     {
-      "key": "number_min_only", "type": "number", "category": "ç¨®é¡ã¨å…¥åŠ›ã®åˆ¶é™", "min": 10,
-      "label": "numberï¼ˆ10 ä»¥ä¸Šã€åˆæœŸå€¤ãªã—ï¼‰", "description": "åˆæœŸå€¤ã®æŒ‡å®šãŒãªã„ãŸã‚ã€ç¯„å›²å†…ã§ 0 ã«æœ€ã‚‚è¿‘ã„ 10 ã«ãªã‚Šã¾ã™ã€‚"
+      "key": "number_min_only", "type": "number", "category": "í—Ş‚Æ“ü—Í‚Ì§ŒÀ", "min": 10,
+      "label": "numberi10 ˆÈãA‰Šú’l‚È‚µj", "description": "‰Šú’l‚Ìw’è‚ª‚È‚¢‚½‚ßA”ÍˆÍ“à‚Å 0 ‚ÉÅ‚à‹ß‚¢ 10 ‚É‚È‚è‚Ü‚·B"
     },
     {
-      "key": "text_basic", "type": "text", "category": "ç¨®é¡ã¨å…¥åŠ›ã®åˆ¶é™",
-      "label": "textï¼ˆåˆ¶é™ãªã—ï¼‰", "description": "ã€Œ=ã€ã‚’å«ã‚€æ–‡å­—ã‚‚å…¥åŠ›ã§ãã¾ã™ã€‚ã€Œ,ã€ã‹ã€Œ#ã€ã‚’å«ã‚€æ–‡å­—ã‚’å…¥åŠ›ã™ã‚‹ã¨ã‚¨ãƒ©ãƒ¼ã«ãªã‚Šã€ç›´ã™ã¾ã§ä¿å­˜ã§ãã¾ã›ã‚“ã€‚"
+      "key": "text_basic", "type": "text", "category": "í—Ş‚Æ“ü—Í‚Ì§ŒÀ",
+      "label": "texti§ŒÀ‚È‚µj", "description": "u=v‚ğŠÜ‚Ş•¶š‚à“ü—Í‚Å‚«‚Ü‚·Bu,v‚©u#v‚ğŠÜ‚Ş•¶š‚ğ“ü—Í‚·‚é‚ÆƒGƒ‰[‚É‚È‚èA’¼‚·‚Ü‚Å•Û‘¶‚Å‚«‚Ü‚¹‚ñB"
     },
     {
-      "key": "text_max_length", "type": "text", "category": "ç¨®é¡ã¨å…¥åŠ›ã®åˆ¶é™",
-      "maxLength": 10, "default": "æœ€å¤§10æ–‡å­—",
-      "label": "textï¼ˆæœ€å¤§ 10 æ–‡å­—ï¼‰", "description": "11 æ–‡å­—ç›®ã‹ã‚‰ã¯å…¥åŠ›ã§ãã¾ã›ã‚“ã€‚"
+      "key": "text_max_length", "type": "text", "category": "í—Ş‚Æ“ü—Í‚Ì§ŒÀ",
+      "maxLength": 10, "default": "Å‘å10•¶š",
+      "label": "textiÅ‘å 10 •¶šj", "description": "11 •¶š–Ú‚©‚ç‚Í“ü—Í‚Å‚«‚Ü‚¹‚ñB"
     },
     {
-      "key": "text_unchecked", "type": "text", "category": "ç¨®é¡ã¨å…¥åŠ›ã®åˆ¶é™", "checked": false, "default": "æ›¸ãæ™‚ã®å€¤",
-      "label": "textï¼ˆæœ€åˆã¯ãƒã‚§ãƒƒã‚¯ãªã—ï¼‰", "description": "checked ã« false ã‚’æŒ‡å®šã—ã¦ã„ã‚‹ãŸã‚ã€å·¦ã®ãƒã‚§ãƒƒã‚¯ãƒœãƒƒã‚¯ã‚¹ã«ãƒã‚§ãƒƒã‚¯ã‚’ä»˜ã‘ã‚‹ã¾ã§ã€ãƒ•ã‚¡ã‚¤ãƒ«ã«æ›¸ãã¾ã›ã‚“ã€‚"
+      "key": "text_unchecked", "type": "text", "category": "í—Ş‚Æ“ü—Í‚Ì§ŒÀ", "checked": false, "default": "‘‚­‚Ì’l",
+      "label": "textiÅ‰‚Íƒ`ƒFƒbƒN‚È‚µj", "description": "checked ‚É false ‚ğw’è‚µ‚Ä‚¢‚é‚½‚ßA¶‚Ìƒ`ƒFƒbƒNƒ{ƒbƒNƒX‚Éƒ`ƒFƒbƒN‚ğ•t‚¯‚é‚Ü‚ÅAƒtƒ@ƒCƒ‹‚É‘‚«‚Ü‚¹‚ñB"
     },
     {
-      "key": "choice_basic", "type": "choice", "category": "ç¨®é¡ã¨å…¥åŠ›ã®åˆ¶é™",
+      "key": "choice_basic", "type": "choice", "category": "í—Ş‚Æ“ü—Í‚Ì§ŒÀ",
       "options": ["auto", "manual", "off"],
-      "label": "choice", "description": "åˆæœŸå€¤ã®æŒ‡å®šãŒãªã„ãŸã‚ã€å…ˆé ­ã®é¸æŠè‚¢ auto ã«ãªã‚Šã¾ã™ã€‚"
+      "label": "choice", "description": "‰Šú’l‚Ìw’è‚ª‚È‚¢‚½‚ßAæ“ª‚Ì‘I‘ğˆ auto ‚É‚È‚è‚Ü‚·B"
     },
     {
-      "key": "choice_default", "type": "choice", "category": "ç¨®é¡ã¨å…¥åŠ›ã®åˆ¶é™",
-      "options": ["å°", "ä¸­", "å¤§"], "default": "ä¸­",
-      "label": "choiceï¼ˆåˆæœŸå€¤ ä¸­ï¼‰", "description": "default ã«ã€å…ˆé ­ã§ã¯ãªã„é¸æŠè‚¢ã‚’æŒ‡å®šã—ã¦ã„ã¾ã™ã€‚"
+      "key": "choice_default", "type": "choice", "category": "í—Ş‚Æ“ü—Í‚Ì§ŒÀ",
+      "options": ["¬", "’†", "‘å"], "default": "’†",
+      "label": "choicei‰Šú’l ’†j", "description": "default ‚ÉAæ“ª‚Å‚Í‚È‚¢‘I‘ğˆ‚ğw’è‚µ‚Ä‚¢‚Ü‚·B"
     },
     {
-      "key": "fixed_option", "type": "fixed", "value": "123", "category": "ç¨®é¡ã¨å…¥åŠ›ã®åˆ¶é™", "default": 1,
-      "label": "fixedï¼ˆ123ã€åˆæœŸå€¤ 1ï¼‰", "description": "ãƒã‚§ãƒƒã‚¯ã‚’ä»˜ã‘ã‚‹ã¨ fixed_option=123, ã®è¡Œã‚’æ›¸ãã€å¤–ã™ã¨è¡Œã‚’å–ã‚Šé™¤ãã¾ã™ã€‚"
+      "key": "fixed_option", "type": "fixed", "value": "123", "category": "í—Ş‚Æ“ü—Í‚Ì§ŒÀ", "default": 1,
+      "label": "fixedi123A‰Šú’l 1j", "description": "ƒ`ƒFƒbƒN‚ğ•t‚¯‚é‚Æ fixed_option=123, ‚Ìs‚ğ‘‚«AŠO‚·‚Æs‚ğæ‚èœ‚«‚Ü‚·B"
     },
     {
-      "key": "fixed_option", "type": "fixed", "value": "234", "category": "ç¨®é¡ã¨å…¥åŠ›ã®åˆ¶é™",
-      "label": "fixedï¼ˆ234ï¼‰", "description": "ä¸Šã®è¨­å®šã¨åŒã˜ã‚­ãƒ¼ã§ã€å€¤ã ã‘ãŒé•ã„ã¾ã™ã€‚ãã‚Œãã‚Œåˆ¥ã«åˆ‡ã‚Šæ›¿ãˆã‚‰ã‚Œã¾ã™ã€‚"
+      "key": "fixed_option", "type": "fixed", "value": "234", "category": "í—Ş‚Æ“ü—Í‚Ì§ŒÀ",
+      "label": "fixedi234j", "description": "ã‚Ìİ’è‚Æ“¯‚¶ƒL[‚ÅA’l‚¾‚¯‚ªˆá‚¢‚Ü‚·B‚»‚ê‚¼‚ê•Ê‚ÉØ‚è‘Ö‚¦‚ç‚ê‚Ü‚·B"
     },
 
     {
-      "key": "dep_switch", "type": "flag", "category": "ä¾å­˜é–¢ä¿‚",
-      "label": "ã€æ¡ä»¶ã€‘ã‚¹ã‚¤ãƒƒãƒ", "description": "ä¸‹ã®è¨­å®šã®çŠ¶æ…‹ã‚’å¤‰ãˆã‚‹ãŸã‚ã®ã€æ¡ä»¶ã«ä½¿ã†è¨­å®šã§ã™ã€‚"
+      "key": "dep_switch", "type": "flag", "category": "ˆË‘¶ŠÖŒW",
+      "label": "yğŒzƒXƒCƒbƒ`", "description": "‰º‚Ìİ’è‚Ìó‘Ô‚ğ•Ï‚¦‚é‚½‚ß‚ÌAğŒ‚Ég‚¤İ’è‚Å‚·B"
     },
     {
-      "key": "dep_level", "type": "number", "category": "ä¾å­˜é–¢ä¿‚", "min": 0, "max": 100, "step": 10, "default": 30,
-      "label": "ã€æ¡ä»¶ã€‘ãƒ¬ãƒ™ãƒ«", "description": "ä¸‹ã®è¨­å®šã®çŠ¶æ…‹ã‚’å¤‰ãˆã‚‹ãŸã‚ã®ã€æ¡ä»¶ã«ä½¿ã†è¨­å®šã§ã™ã€‚"
+      "key": "dep_level", "type": "number", "category": "ˆË‘¶ŠÖŒW", "min": 0, "max": 100, "step": 10, "default": 30,
+      "label": "yğŒzƒŒƒxƒ‹", "description": "‰º‚Ìİ’è‚Ìó‘Ô‚ğ•Ï‚¦‚é‚½‚ß‚ÌAğŒ‚Ég‚¤İ’è‚Å‚·B"
     },
     {
-      "key": "dep_mode", "type": "choice", "category": "ä¾å­˜é–¢ä¿‚",
+      "key": "dep_mode", "type": "choice", "category": "ˆË‘¶ŠÖŒW",
       "options": ["standard", "fast", "safe"],
-      "label": "ã€æ¡ä»¶ã€‘ãƒ¢ãƒ¼ãƒ‰", "description": "ä¸‹ã®è¨­å®šã®çŠ¶æ…‹ã‚’å¤‰ãˆã‚‹ãŸã‚ã®ã€æ¡ä»¶ã«ä½¿ã†è¨­å®šã§ã™ã€‚"
+      "label": "yğŒzƒ‚[ƒh", "description": "‰º‚Ìİ’è‚Ìó‘Ô‚ğ•Ï‚¦‚é‚½‚ß‚ÌAğŒ‚Ég‚¤İ’è‚Å‚·B"
     },
     {
-      "key": "dep_name", "type": "text", "category": "ä¾å­˜é–¢ä¿‚",
-      "label": "ã€æ¡ä»¶ã€‘åå‰", "description": "ä¸‹ã®è¨­å®šã®çŠ¶æ…‹ã‚’å¤‰ãˆã‚‹ãŸã‚ã®ã€æ¡ä»¶ã«ä½¿ã†è¨­å®šã§ã™ã€‚"
+      "key": "dep_name", "type": "text", "category": "ˆË‘¶ŠÖŒW",
+      "label": "yğŒz–¼‘O", "description": "‰º‚Ìİ’è‚Ìó‘Ô‚ğ•Ï‚¦‚é‚½‚ß‚ÌAğŒ‚Ég‚¤İ’è‚Å‚·B"
     },
     {
-      "key": "disable_target", "type": "text", "category": "ä¾å­˜é–¢ä¿‚", "required": true, "default": "æœ‰åŠ¹",
-      "label": "disable", "description": "ã‚¹ã‚¤ãƒƒãƒãŒ 0 ã®é–“ã€ç„¡åŠ¹ã«ãªã‚Šã¾ã™ã€‚å¿…é ˆã§ã™ãŒã€ç„¡åŠ¹ãªé–“ã¯ã€Œ*ã€ã‚’ä»˜ã‘ã¾ã›ã‚“ã€‚"
+      "key": "disable_target", "type": "text", "category": "ˆË‘¶ŠÖŒW", "required": true, "default": "—LŒø",
+      "label": "disable", "description": "ƒXƒCƒbƒ`‚ª 0 ‚ÌŠÔA–³Œø‚É‚È‚è‚Ü‚·B•K{‚Å‚·‚ªA–³Œø‚ÈŠÔ‚Íu*v‚ğ•t‚¯‚Ü‚¹‚ñB"
     },
     {
-      "key": "disable_chain", "type": "text", "category": "ä¾å­˜é–¢ä¿‚",
-      "label": "disableï¼ˆé€£é–ï¼‰", "description": "ã€Œdisableã€ã®å€¤ãŒç©ºã®é–“ã€ç„¡åŠ¹ã«ãªã‚Šã¾ã™ã€‚ç„¡åŠ¹ãªè¨­å®šã®å€¤ã¯ç©ºã¨ã—ã¦æ‰±ã†ãŸã‚ã€ã€Œdisableã€ã¨ä¸€ç·’ã«ç„¡åŠ¹ã«ãªã‚Šã¾ã™ã€‚"
+      "key": "disable_chain", "type": "text", "category": "ˆË‘¶ŠÖŒW",
+      "label": "disablei˜A½j", "description": "udisablev‚Ì’l‚ª‹ó‚ÌŠÔA–³Œø‚É‚È‚è‚Ü‚·B–³Œø‚Èİ’è‚Ì’l‚Í‹ó‚Æ‚µ‚Äˆµ‚¤‚½‚ßAudisablev‚Æˆê‚É–³Œø‚É‚È‚è‚Ü‚·B"
     },
     {
-      "key": "require_target", "type": "text", "category": "ä¾å­˜é–¢ä¿‚",
-      "label": "require", "description": "ãƒ¢ãƒ¼ãƒ‰ãŒ standard ä»¥å¤–ã®é–“ã€å¿…é ˆã«ãªã‚Šã¾ã™ã€‚"
+      "key": "require_target", "type": "text", "category": "ˆË‘¶ŠÖŒW",
+      "label": "require", "description": "ƒ‚[ƒh‚ª standard ˆÈŠO‚ÌŠÔA•K{‚É‚È‚è‚Ü‚·B"
     },
     {
-      "key": "options_target", "type": "choice", "category": "ä¾å­˜é–¢ä¿‚",
+      "key": "options_target", "type": "choice", "category": "ˆË‘¶ŠÖŒW",
       "options": ["low", "medium", "high"], "default": "high",
-      "label": "options", "description": "ãƒ¢ãƒ¼ãƒ‰ãŒ safe ã®é–“ã€é¸æŠè‚¢ãŒ low ã¨ medium ã ã‘ã«ãªã‚Šã¾ã™ã€‚"
+      "label": "options", "description": "ƒ‚[ƒh‚ª safe ‚ÌŠÔA‘I‘ğˆ‚ª low ‚Æ medium ‚¾‚¯‚É‚È‚è‚Ü‚·B"
     },
     {
-      "key": "range_target", "type": "number", "category": "ä¾å­˜é–¢ä¿‚",
+      "key": "range_target", "type": "number", "category": "ˆË‘¶ŠÖŒW",
       "min": 0, "max": 1000, "step": 50, "default": 500,
-      "label": "minãƒ»max", "description": "ç¯„å›²ã¯ 0ï½1000 ã§ã™ã€‚ãƒ¬ãƒ™ãƒ«ãŒ 80 ä»¥ä¸Šã®é–“ã¯ 0ï½100ã€20 ä»¥ä¸‹ã®é–“ã¯ 600ï½900 ã«å¤‰ã‚ã‚Šã¾ã™ã€‚"
+      "label": "minEmax", "description": "”ÍˆÍ‚Í 0`1000 ‚Å‚·BƒŒƒxƒ‹‚ª 80 ˆÈã‚ÌŠÔ‚Í 0`100A20 ˆÈ‰º‚ÌŠÔ‚Í 600`900 ‚É•Ï‚í‚è‚Ü‚·B"
     },
     {
-      "key": "value_target", "type": "text", "category": "ä¾å­˜é–¢ä¿‚",
-      "label": "value", "description": "ã‚¹ã‚¤ãƒƒãƒã‚’ 1 ã«ã—ãŸæ™‚ã«ã€Œè‡ªå‹•è¨­å®šã€ã«ãªã‚Šã¾ã™ã€‚ãã®å¾Œã¯å¤‰æ›´ã§ãã¾ã™ã€‚"
+      "key": "value_target", "type": "text", "category": "ˆË‘¶ŠÖŒW",
+      "label": "value", "description": "ƒXƒCƒbƒ`‚ğ 1 ‚É‚µ‚½‚Éu©“®İ’èv‚É‚È‚è‚Ü‚·B‚»‚ÌŒã‚Í•ÏX‚Å‚«‚Ü‚·B"
     },
     {
-      "key": "value_chain", "type": "text", "category": "ä¾å­˜é–¢ä¿‚",
-      "label": "valueï¼ˆé€£é–ï¼‰", "description": "ã€Œvalueã€ã®å€¤ãŒã€Œè‡ªå‹•è¨­å®šã€ã«ãªã£ãŸæ™‚ã«ã€Œé€£é–ã—ã¦è¨­å®šã€ã«ãªã‚Šã¾ã™ã€‚"
+      "key": "value_chain", "type": "text", "category": "ˆË‘¶ŠÖŒW",
+      "label": "valuei˜A½j", "description": "uvaluev‚Ì’l‚ªu©“®İ’èv‚É‚È‚Á‚½‚Éu˜A½‚µ‚Äİ’èv‚É‚È‚è‚Ü‚·B"
     },
     {
-      "key": "all_target", "type": "text", "category": "ä¾å­˜é–¢ä¿‚",
-      "label": "all", "description": "ã‚¹ã‚¤ãƒƒãƒãŒ 1 ã§ã€ãƒ¬ãƒ™ãƒ«ãŒ 50 ä»¥ä¸Š 70 ä»¥ä¸‹ã®é–“ã€ç„¡åŠ¹ã«ãªã‚Šã¾ã™ã€‚"
+      "key": "all_target", "type": "text", "category": "ˆË‘¶ŠÖŒW",
+      "label": "all", "description": "ƒXƒCƒbƒ`‚ª 1 ‚ÅAƒŒƒxƒ‹‚ª 50 ˆÈã 70 ˆÈ‰º‚ÌŠÔA–³Œø‚É‚È‚è‚Ü‚·B"
     },
     {
-      "key": "any_target", "type": "text", "category": "ä¾å­˜é–¢ä¿‚",
-      "label": "anyï¼ˆå…¥ã‚Œå­ï¼‰", "description": "ãƒ¢ãƒ¼ãƒ‰ãŒ fast ã‹ã€ã‚¹ã‚¤ãƒƒãƒãŒ 1 ã§åå‰ãŒç©ºã§ãªã„é–“ã€å¿…é ˆã«ãªã‚Šã¾ã™ã€‚"
+      "key": "any_target", "type": "text", "category": "ˆË‘¶ŠÖŒW",
+      "label": "anyi“ü‚êqj", "description": "ƒ‚[ƒh‚ª fast ‚©AƒXƒCƒbƒ`‚ª 1 ‚Å–¼‘O‚ª‹ó‚Å‚È‚¢ŠÔA•K{‚É‚È‚è‚Ü‚·B"
     },
     {
-      "key": "combined_target", "type": "choice", "category": "ä¾å­˜é–¢ä¿‚",
-      "options": ["è‡ªç”±A", "è‡ªç”±B", "é™å®š"],
-      "label": "è¤‡æ•°ã®åŠ¹æœ", "description": "ãƒ¢ãƒ¼ãƒ‰ãŒ safe ã®é–“ã€é¸æŠè‚¢ãŒã€Œé™å®šã€ã ã‘ã®å¿…é ˆã®è¨­å®šã«ãªã‚Šã¾ã™ã€‚å€¤ã‚‚è‡ªå‹•ã§ã€Œé™å®šã€ã«ãªã‚Šã¾ã™ã€‚"
+      "key": "combined_target", "type": "choice", "category": "ˆË‘¶ŠÖŒW",
+      "options": ["©—RA", "©—RB", "ŒÀ’è"],
+      "label": "•¡”‚ÌŒø‰Ê", "description": "ƒ‚[ƒh‚ª safe ‚ÌŠÔA‘I‘ğˆ‚ªuŒÀ’èv‚¾‚¯‚Ì•K{‚Ìİ’è‚É‚È‚è‚Ü‚·B’l‚à©“®‚ÅuŒÀ’èv‚É‚È‚è‚Ü‚·B"
     },
     {
-      "key": "priority_target", "type": "text", "category": "ä¾å­˜é–¢ä¿‚",
-      "label": "è¦å‰‡ã®å„ªå…ˆé †ä½", "description": "ãƒ¢ãƒ¼ãƒ‰ã‚’ fast ã«ã™ã‚‹ã¨ã€Œ1ç•ªç›®ã®è¦å‰‡ã€ã€ã‚¹ã‚¤ãƒƒãƒã‚’ 1 ã«ã™ã‚‹ã¨ã€Œ2ç•ªç›®ã®è¦å‰‡ã€ã«ãªã‚Šã¾ã™ã€‚ãƒ¢ãƒ¼ãƒ‰ãŒ fast ã®é–“ã¯ã€ã‚¹ã‚¤ãƒƒãƒã‚’ 1 ã«ã—ã¦ã‚‚å¤‰ã‚ã‚Šã¾ã›ã‚“ã€‚"
+      "key": "priority_target", "type": "text", "category": "ˆË‘¶ŠÖŒW",
+      "label": "‹K‘¥‚Ì—Dæ‡ˆÊ", "description": "ƒ‚[ƒh‚ğ fast ‚É‚·‚é‚Æu1”Ô–Ú‚Ì‹K‘¥vAƒXƒCƒbƒ`‚ğ 1 ‚É‚·‚é‚Æu2”Ô–Ú‚Ì‹K‘¥v‚É‚È‚è‚Ü‚·Bƒ‚[ƒh‚ª fast ‚ÌŠÔ‚ÍAƒXƒCƒbƒ`‚ğ 1 ‚É‚µ‚Ä‚à•Ï‚í‚è‚Ü‚¹‚ñB"
     },
     {
-      "key": "check_source", "type": "text", "category": "ä¾å­˜é–¢ä¿‚", "checked": false,
-      "label": "ã€æ¡ä»¶ã€‘ãƒã‚§ãƒƒã‚¯", "description": "å·¦ã®ãƒã‚§ãƒƒã‚¯ãƒœãƒƒã‚¯ã‚¹ã§ã€ä¸‹ã®è¨­å®šã®çŠ¶æ…‹ã‚’å¤‰ãˆã‚‹ãŸã‚ã®ã€æ¡ä»¶ã«ä½¿ã†è¨­å®šã§ã™ã€‚"
+      "key": "check_source", "type": "text", "category": "ˆË‘¶ŠÖŒW", "checked": false,
+      "label": "yğŒzƒ`ƒFƒbƒN", "description": "¶‚Ìƒ`ƒFƒbƒNƒ{ƒbƒNƒX‚ÅA‰º‚Ìİ’è‚Ìó‘Ô‚ğ•Ï‚¦‚é‚½‚ß‚ÌAğŒ‚Ég‚¤İ’è‚Å‚·B"
     },
     {
-      "key": "check_target", "type": "text", "category": "ä¾å­˜é–¢ä¿‚", "checked": false,
-      "label": "checked", "description": "ã€Œã€æ¡ä»¶ã€‘ãƒã‚§ãƒƒã‚¯ã€ã«ãƒã‚§ãƒƒã‚¯ã‚’ä»˜ã‘ãŸæ™‚ã«ã€ãƒã‚§ãƒƒã‚¯ãŒä»˜ãã€å€¤ãŒã€Œè‡ªå‹•ã§ã‚ªãƒ³ã€ã«ãªã‚Šã¾ã™ã€‚ãã®å¾Œã¯å¤‰æ›´ã§ãã¾ã™ã€‚"
+      "key": "check_target", "type": "text", "category": "ˆË‘¶ŠÖŒW", "checked": false,
+      "label": "checked", "description": "uyğŒzƒ`ƒFƒbƒNv‚Éƒ`ƒFƒbƒN‚ğ•t‚¯‚½‚ÉAƒ`ƒFƒbƒN‚ª•t‚«A’l‚ªu©“®‚ÅƒIƒ“v‚É‚È‚è‚Ü‚·B‚»‚ÌŒã‚Í•ÏX‚Å‚«‚Ü‚·B"
     },
     {
-      "key": "check_disable", "type": "text", "category": "ä¾å­˜é–¢ä¿‚",
-      "label": "disableï¼ˆãƒã‚§ãƒƒã‚¯ãŒæ¡ä»¶ï¼‰", "description": "ã€Œã€æ¡ä»¶ã€‘ãƒã‚§ãƒƒã‚¯ã€ã«ãƒã‚§ãƒƒã‚¯ãŒä»˜ã„ã¦ã„ãªã„é–“ã€ç„¡åŠ¹ã«ãªã‚Šã¾ã™ã€‚"
-    },
-
-    {
-      "key": "hidden_required", "type": "text", "category": "æœ€åˆã¯ã‚ªãƒ•ã®ã‚«ãƒ†ã‚´ãƒª", "required": true,
-      "label": "éè¡¨ç¤ºã®é–“ã¯æ¤œæŸ»ã—ãªã„å¿…é ˆã®è¨­å®š", "description": "ã‚«ãƒ†ã‚´ãƒªã®ãƒã‚§ãƒƒã‚¯ã‚’ä»˜ã‘ã‚‹ã¨ã€æœªå…¥åŠ›ã®ã‚¨ãƒ©ãƒ¼ã‚’è¡¨ç¤ºã—ã¾ã™ã€‚"
-    },
-    {
-      "key": "hidden_flag", "type": "flag", "category": "æœ€åˆã¯ã‚ªãƒ•ã®ã‚«ãƒ†ã‚´ãƒª", "default": 1,
-      "label": "éè¡¨ç¤ºã®é–“ã¯å€¤ãŒç©ºã«ãªã‚‹æ¡ä»¶", "description": "ã‚«ãƒ†ã‚´ãƒªã®ãƒã‚§ãƒƒã‚¯ã‚’ä»˜ã‘ã‚‹ã¨æ¡ä»¶ã‚’æº€ãŸã—ã€ã€Œã‚«ãƒ†ã‚´ãƒªã®åˆ‡ã‚Šæ›¿ãˆã«ã‚ˆã‚‹ valueã€ã®å€¤ã‚’è¨­å®šã—ã¾ã™ã€‚"
+      "key": "check_disable", "type": "text", "category": "ˆË‘¶ŠÖŒW",
+      "label": "disableiƒ`ƒFƒbƒN‚ªğŒj", "description": "uyğŒzƒ`ƒFƒbƒNv‚Éƒ`ƒFƒbƒN‚ª•t‚¢‚Ä‚¢‚È‚¢ŠÔA–³Œø‚É‚È‚è‚Ü‚·B"
     },
 
     {
-      "key": "tree_top", "type": "text", "category": "ä¸Šä½ã‚«ãƒ†ã‚´ãƒª",
-      "label": "ä¸Šä½ã‚«ãƒ†ã‚´ãƒªã®è¨­å®š", "description": "ã€Œä¸Šä½ã‚«ãƒ†ã‚´ãƒªã€ã®ãƒã‚§ãƒƒã‚¯ã‚’å¤–ã™ã¨ã€ä¸‹ä½ã®ã‚«ãƒ†ã‚´ãƒªã¨ä¸€ç·’ã«æ¶ˆãˆã¾ã™ã€‚"
+      "key": "hidden_required", "type": "text", "category": "Å‰‚ÍƒIƒt‚ÌƒJƒeƒSƒŠ", "required": true,
+      "label": "”ñ•\¦‚ÌŠÔ‚ÍŒŸ¸‚µ‚È‚¢•K{‚Ìİ’è", "description": "ƒJƒeƒSƒŠ‚Ìƒ`ƒFƒbƒN‚ğ•t‚¯‚é‚ÆA–¢“ü—Í‚ÌƒGƒ‰[‚ğ•\¦‚µ‚Ü‚·B"
     },
     {
-      "key": "tree_a", "type": "text", "category": "ä¸‹ä½ã‚«ãƒ†ã‚´ãƒªA",
-      "label": "ä¸‹ä½ã‚«ãƒ†ã‚´ãƒªAã®è¨­å®š", "description": "ã€Œä¸‹ä½ã‚«ãƒ†ã‚´ãƒªAã€ã‹ã€Œä¸Šä½ã‚«ãƒ†ã‚´ãƒªã€ã®ãƒã‚§ãƒƒã‚¯ã‚’å¤–ã™ã¨æ¶ˆãˆã¾ã™ã€‚"
+      "key": "hidden_flag", "type": "flag", "category": "Å‰‚ÍƒIƒt‚ÌƒJƒeƒSƒŠ", "default": 1,
+      "label": "”ñ•\¦‚ÌŠÔ‚Í’l‚ª‹ó‚É‚È‚éğŒ", "description": "ƒJƒeƒSƒŠ‚Ìƒ`ƒFƒbƒN‚ğ•t‚¯‚é‚ÆğŒ‚ğ–‚½‚µAuƒJƒeƒSƒŠ‚ÌØ‚è‘Ö‚¦‚É‚æ‚é valuev‚Ì’l‚ğİ’è‚µ‚Ü‚·B"
+    },
+
+    {
+      "key": "tree_top", "type": "text", "category": "ãˆÊƒJƒeƒSƒŠ",
+      "label": "ãˆÊƒJƒeƒSƒŠ‚Ìİ’è", "description": "uãˆÊƒJƒeƒSƒŠv‚Ìƒ`ƒFƒbƒN‚ğŠO‚·‚ÆA‰ºˆÊ‚ÌƒJƒeƒSƒŠ‚Æˆê‚ÉÁ‚¦‚Ü‚·B"
     },
     {
-      "key": "tree_a_child", "type": "text", "category": "Aã®ä¸‹ä½ã‚«ãƒ†ã‚´ãƒª",
-      "label": "Aã®ä¸‹ä½ã‚«ãƒ†ã‚´ãƒªã®è¨­å®š", "description": "ã€ŒAã®ä¸‹ä½ã‚«ãƒ†ã‚´ãƒªã€ã‹ã€ãã®ä¸Šä½ã®ã©ã‚Œã‹ã®ãƒã‚§ãƒƒã‚¯ã‚’å¤–ã™ã¨æ¶ˆãˆã¾ã™ã€‚"
+      "key": "tree_a", "type": "text", "category": "‰ºˆÊƒJƒeƒSƒŠA",
+      "label": "‰ºˆÊƒJƒeƒSƒŠA‚Ìİ’è", "description": "u‰ºˆÊƒJƒeƒSƒŠAv‚©uãˆÊƒJƒeƒSƒŠv‚Ìƒ`ƒFƒbƒN‚ğŠO‚·‚ÆÁ‚¦‚Ü‚·B"
     },
     {
-      "key": "tree_b", "type": "text", "category": "ä¸‹ä½ã‚«ãƒ†ã‚´ãƒªB",
-      "label": "ä¸‹ä½ã‚«ãƒ†ã‚´ãƒªBã®è¨­å®š", "description": "ã€Œä¸‹ä½ã‚«ãƒ†ã‚´ãƒªAã€ã®ãƒã‚§ãƒƒã‚¯ã‚’å¤–ã—ã¦ã‚‚æ¶ˆãˆã¾ã›ã‚“ã€‚"
+      "key": "tree_a_child", "type": "text", "category": "A‚Ì‰ºˆÊƒJƒeƒSƒŠ",
+      "label": "A‚Ì‰ºˆÊƒJƒeƒSƒŠ‚Ìİ’è", "description": "uA‚Ì‰ºˆÊƒJƒeƒSƒŠv‚©A‚»‚ÌãˆÊ‚Ì‚Ç‚ê‚©‚Ìƒ`ƒFƒbƒN‚ğŠO‚·‚ÆÁ‚¦‚Ü‚·B"
     },
     {
-      "key": "tree_shared", "type": "number", "category": ["ä¸‹ä½ã‚«ãƒ†ã‚´ãƒªA", "ä¸‹ä½ã‚«ãƒ†ã‚´ãƒªB"], "default": 10,
-      "label": "è¤‡æ•°ã®ã‚«ãƒ†ã‚´ãƒªã®è¨­å®š", "description": "ã€Œä¸‹ä½ã‚«ãƒ†ã‚´ãƒªAã€ã¨ã€Œä¸‹ä½ã‚«ãƒ†ã‚´ãƒªBã€ã®ä¸¡æ–¹ã«ç™»éŒ²ã—ã¦ã„ã¾ã™ã€‚å€¤ã¯åˆ¥ã€…ã«æŒã¡ã¾ã™ã€‚ä¸¡æ–¹ã‚’ä½¿ã£ã¦ã„ã¦å€¤ãŒé•ã†é–“ã¯ã€ä¿å­˜ã§ãã¾ã›ã‚“ã€‚"
+      "key": "tree_b", "type": "text", "category": "‰ºˆÊƒJƒeƒSƒŠB",
+      "label": "‰ºˆÊƒJƒeƒSƒŠB‚Ìİ’è", "description": "u‰ºˆÊƒJƒeƒSƒŠAv‚Ìƒ`ƒFƒbƒN‚ğŠO‚µ‚Ä‚àÁ‚¦‚Ü‚¹‚ñB"
+    },
+    {
+      "key": "tree_shared", "type": "number", "category": ["‰ºˆÊƒJƒeƒSƒŠA", "‰ºˆÊƒJƒeƒSƒŠB"], "default": 10,
+      "label": "•¡”‚ÌƒJƒeƒSƒŠ‚Ìİ’è", "description": "u‰ºˆÊƒJƒeƒSƒŠAv‚Æu‰ºˆÊƒJƒeƒSƒŠBv‚Ì—¼•û‚É“o˜^‚µ‚Ä‚¢‚Ü‚·B’l‚Í•ÊX‚É‚¿‚Ü‚·B—¼•û‚ğg‚Á‚Ä‚¢‚Ä’l‚ªˆá‚¤ŠÔ‚ÍA•Û‘¶‚Å‚«‚Ü‚¹‚ñB"
     },
 
     {
       "key": "required_text", "type": "text", "required": true,
-      "label": "å¿…é ˆï¼ˆåˆæœŸå€¤ãªã—ï¼‰", "description": "æœªå…¥åŠ›ã®é–“ã¯ã‚¨ãƒ©ãƒ¼ã‚’è¡¨ç¤ºã—ã¾ã™ãŒã€ä¿å­˜ã¯ã§ãã¾ã™ã€‚"
+      "label": "•K{i‰Šú’l‚È‚µj", "description": "–¢“ü—Í‚ÌŠÔ‚ÍƒGƒ‰[‚ğ•\¦‚µ‚Ü‚·‚ªA•Û‘¶‚Í‚Å‚«‚Ü‚·B"
     },
     {
       "key": "required_number", "type": "number", "required": true, "min": 1, "max": 10, "default": 5,
-      "label": "å¿…é ˆï¼ˆåˆæœŸå€¤ã‚ã‚Šï¼‰", "description": "åˆæœŸå€¤ãŒå…¥ã‚‹ãŸã‚ã€æœ€åˆã‹ã‚‰ã‚¨ãƒ©ãƒ¼ã«ã¯ãªã‚Šã¾ã›ã‚“ã€‚"
+      "label": "•K{i‰Šú’l‚ ‚èj", "description": "‰Šú’l‚ª“ü‚é‚½‚ßAÅ‰‚©‚çƒGƒ‰[‚É‚Í‚È‚è‚Ü‚¹‚ñB"
     },
     {
       "key": "category_value", "type": "text",
-      "label": "ã‚«ãƒ†ã‚´ãƒªã®åˆ‡ã‚Šæ›¿ãˆã«ã‚ˆã‚‹ value", "description": "ã€Œæœ€åˆã¯ã‚ªãƒ•ã®ã‚«ãƒ†ã‚´ãƒªã€ã«ãƒã‚§ãƒƒã‚¯ã‚’ä»˜ã‘ã‚‹ã¨ã€Œè¡¨ç¤ºã•ã‚ŒãŸã€ã«ãªã‚Šã¾ã™ã€‚"
+      "label": "ƒJƒeƒSƒŠ‚ÌØ‚è‘Ö‚¦‚É‚æ‚é value", "description": "uÅ‰‚ÍƒIƒt‚ÌƒJƒeƒSƒŠv‚Éƒ`ƒFƒbƒN‚ğ•t‚¯‚é‚Æu•\¦‚³‚ê‚½v‚É‚È‚è‚Ü‚·B"
     },
     {
       "key": "long_label", "type": "text",
-      "label": "é•·ã„è¡¨ç¤ºåã®æŠ˜ã‚Šè¿”ã—ã‚’ç¢ºèªã™ã‚‹ãŸã‚ã®ã€ã¨ã¦ã‚‚é•·ã„åå‰ã‚’ä»˜ã‘ãŸã‚«ãƒ†ã‚´ãƒªã®ãªã„è¨­å®š", "description": "è¡¨ç¤ºåãŒå…¥åŠ›æ¬„ã«é‡ãªã‚‰ãšã€æŠ˜ã‚Šè¿”ã—ã¦è¡¨ç¤ºã•ã‚Œã¾ã™ã€‚"
+      "label": "’·‚¢•\¦–¼‚ÌÜ‚è•Ô‚µ‚ğŠm”F‚·‚é‚½‚ß‚ÌA‚Æ‚Ä‚à’·‚¢–¼‘O‚ğ•t‚¯‚½ƒJƒeƒSƒŠ‚Ì‚È‚¢İ’è", "description": "•\¦–¼‚ª“ü—Í—“‚Éd‚È‚ç‚¸AÜ‚è•Ô‚µ‚Ä•\¦‚³‚ê‚Ü‚·B"
     },
     { "key": "key_only", "type": "text" }
   ]

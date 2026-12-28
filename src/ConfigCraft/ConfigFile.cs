@@ -60,7 +60,7 @@ namespace ConfigCraft
             }
             if (ex is DecoderFallbackException)
             {
-                return "文字コードが UTF-8、Shift-JIS、EUC-JP のどれでもありません。UTF-8 で保存し直してください。";
+                return "文字コードが Shift-JIS、UTF-8、EUC-JP のどれでもありません。Shift-JIS で保存し直してください。";
             }
             if (ex is ConfigFormatException || ex is IOException || ex is UnauthorizedAccessException)
             {
@@ -69,10 +69,10 @@ namespace ConfigCraft
             return null;
         }
 
-        /// <summary>文字コードで表せない文字がある設定を、直せるように知らせます。値は機密情報かもしれないため含めません。</summary>
+        /// <summary>Shift-JIS で表せない文字がある設定を、直せるように知らせます。値は機密情報かもしれないため含めません。</summary>
         private static string GetEncodingError(ConfigDocument document)
         {
-            EntryLine entry = document.Entries.FirstOrDefault(e => !document.Encoding.CanEncode(e.ToText()));
+            EntryLine entry = document.Entries.FirstOrDefault(e => !ConfigEncoding.CanEncodeShiftJis(e.ToText()));
             string place = string.Empty;
             if (entry != null)
             {
@@ -80,12 +80,11 @@ namespace ConfigCraft
             }
             else
             {
-                // 「記載済」のコメントに書く、カテゴリの名称のことがある。
-                int index = document.Lines.ToList().FindIndex(l => !document.Encoding.CanEncode(l.ToText()));
+                // UTF-8 から読み込んだコメントか、「記載済」のコメントに書くカテゴリの名称のことがある。
+                int index = document.Lines.ToList().FindIndex(l => !ConfigEncoding.CanEncodeShiftJis(l.ToText()));
                 place = index < 0 ? place : string.Format("{0}行目のコメントに、", index + 1);
             }
-            return string.Format(
-                "{0}ファイルの文字コード（{1}）で保存できない文字が含まれています。", place, document.Encoding.Name);
+            return place + "Shift-JIS で保存できない文字が含まれています。";
         }
 
         private static ConfigFileException CreateException(

@@ -260,7 +260,7 @@ namespace ConfigCraft.Tests
             try
             {
                 File.WriteAllText(
-                    path, @"{""settings"":[{""key"":""名前"",""type"":""text""}]}", new UTF8Encoding(true));
+                    path, @"{""settings"":[{""key"":""名前"",""type"":""text""}]}", Encoding.GetEncoding(932));
 
                 Assert.IsNotNull(SettingDefinitions.Load(path).Find("名前"));
             }

@@ -22,12 +22,12 @@ namespace ConfigCraft.Dependencies
                 { ComparisonOperator.AtMost, "max" }
             };
 
-        /// <summary>UTF-8 のファイルを読み込みます。BOM の有無は問いません。</summary>
-        /// <exception cref="DecoderFallbackException">UTF-8 として読み込めません。</exception>
+        /// <summary>Shift-JIS のファイルを読み込みます。</summary>
+        /// <exception cref="DecoderFallbackException">Shift-JIS として読み込めません。</exception>
         /// <exception cref="DependencyException">依存関係に誤りがあります。</exception>
         public static DependencyRuleSet Load(string path, SettingDefinitions definitions)
         {
-            return Parse(Utf8File.ReadAllText(path), definitions);
+            return Parse(ShiftJisFile.ReadAllText(path), definitions);
         }
 
         /// <summary>JSON の文字列を解析します。</summary>

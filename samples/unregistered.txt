@@ -1,19 +1,19 @@
-# settings.json に定義がない設定を含むサンプルです。開くと、登録する画面を表示します。
-key_only=定義のある設定,
+# settings.json �ɒ�`���Ȃ��ݒ���܂ރT���v���ł��B�J���ƁA�o�^�����ʂ�\�����܂��B
+key_only=��`�̂���ݒ�,
 
-# 種類の初期値の確認用
+# ��ނ̏����l�̊m�F�p
 new_flag=1,
 new_number=-20,
 new_decimal=1.50,
-new_text=文字,
+new_text=����,
 new_zip_code=0123456,
 new_empty=,
 
-# まとめて変える操作の確認用
+# �܂Ƃ߂ĕς��鑀��̊m�F�p
 new_level_1=0,
 new_level_2=1,
 new_level_3=2,
 
-# 同じキーで値が違う設定
+# �����L�[�Œl���Ⴄ�ݒ�
 new_option=100,
 new_option=200,

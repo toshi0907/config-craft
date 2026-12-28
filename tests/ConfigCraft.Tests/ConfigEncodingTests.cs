@@ -25,7 +25,7 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
-        public void 日本語の文字コードを判定してバイト列を変えずに書き戻せる()
+        public void 日本語の文字コードを判定して読み込みShiftJISで保存できる()
         {
             var texts = new[]
             {
@@ -41,14 +41,15 @@ namespace ConfigCraft.Tests
             };
             foreach (string text in texts)
             {
-                foreach (ConfigEncoding encoding in new[] { ConfigEncoding.Utf8, ConfigEncoding.ShiftJis, ConfigEncoding.EucJp })
+                foreach (int codePage in new[] { 65001, 932, 51932 })
                 {
-                    byte[] bytes = GetEncoding(encoding).GetBytes(text);
-                    AssertLoad(encoding, text, bytes);
+                    AssertLoad(text, Encoding.GetEncoding(codePage).GetBytes(text));
 
                     ConfigDocument.Load(_path).Save(_path);
 
-                    CollectionAssert.AreEqual(bytes, File.ReadAllBytes(_path), encoding.Name + ": " + text);
+                    CollectionAssert.AreEqual(
+                        Encoding.GetEncoding(932).GetBytes(text), File.ReadAllBytes(_path), codePage + ": " + text);
+                    Assert.AreEqual(text, ConfigDocument.Load(_path).ToText());
                 }
             }
         }
@@ -56,35 +57,47 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void 決まったバイト列を読み込める()
         {
-            AssertLoad(ConfigEncoding.ShiftJis, "a=あ,\r\n", Bytes("a=", 0x82, 0xA0, ","));
-            AssertLoad(ConfigEncoding.EucJp, "a=あ,\r\n", Bytes("a=", 0xA4, 0xA2, ","));
+            AssertLoad("a=あ,\r\n", Bytes("a=", 0x82, 0xA0, ","));
+            AssertLoad("a=あ,\r\n", Bytes("a=", 0xA4, 0xA2, ","));
             // Windows と同じく、「～」は U+301C ではなく U+FF5E にする。
-            AssertLoad(ConfigEncoding.ShiftJis, "a=～あ,\r\n", Bytes("a=", 0x81, 0x60, 0x82, 0xA0, ","));
-            AssertLoad(ConfigEncoding.EucJp, "a=～あ,\r\n", Bytes("a=", 0xA1, 0xC1, 0xA4, 0xA2, ","));
+            AssertLoad("a=～あ,\r\n", Bytes("a=", 0x81, 0x60, 0x82, 0xA0, ","));
+            AssertLoad("a=～あ,\r\n", Bytes("a=", 0xA1, 0xC1, 0xA4, 0xA2, ","));
             // EUC-JP の半角カタカナは2バイト。
-            AssertLoad(ConfigEncoding.EucJp, "a=ﾃｽﾄ,\r\n", Bytes("a=", 0x8E, 0xC3, 0x8E, 0xBD, 0x8E, 0xC4, ","));
+            AssertLoad("a=ﾃｽﾄ,\r\n", Bytes("a=", 0x8E, 0xC3, 0x8E, 0xBD, 0x8E, 0xC4, ","));
         }
 
         [TestMethod]
         public void 両方の文字コードとして読める短い文字列は自然な方にする()
         {
             // Shift-JIS なら「ﾌｾﾁｰ」。
-            AssertLoad(ConfigEncoding.EucJp, "a=名前,\r\n", Bytes("a=", 0xCC, 0xBE, 0xC1, 0xB0, ","));
+            AssertLoad("a=名前,\r\n", Bytes("a=", 0xCC, 0xBE, 0xC1, 0xB0, ","));
             // Shift-JIS なら「､ｱ」。
-            AssertLoad(ConfigEncoding.EucJp, "a=い,\r\n", Bytes("a=", 0xA4, 0xA4, ","));
+            AssertLoad("a=い,\r\n", Bytes("a=", 0xA4, 0xA4, ","));
             // EUC-JP なら、漢字2文字。
-            AssertLoad(ConfigEncoding.ShiftJis, "a=ﾃﾞｰﾀ,\r\n", Bytes("a=", 0xC3, 0xDE, 0xB0, 0xC0, ","));
+            AssertLoad("a=ﾃﾞｰﾀ,\r\n", Bytes("a=", 0xC3, 0xDE, 0xB0, 0xC0, ","));
             // EUC-JP なら、半角カタカナ2文字。
-            AssertLoad(ConfigEncoding.ShiftJis, "a=実車,\r\n", Bytes("a=", 0x8E, 0xC0, 0x8E, 0xD4, ","));
+            AssertLoad("a=実車,\r\n", Bytes("a=", 0x8E, 0xC0, 0x8E, 0xD4, ","));
         }
 
         [TestMethod]
-        public void ASCIIだけのファイルはUTF8として扱う()
+        public void UTF8としても読める短い半角カタカナはShiftJISとして扱う()
         {
-            AssertLoad(ConfigEncoding.Utf8, "a=1,\r\n", Bytes("a=1,\r\n"));
-            AssertLoad(ConfigEncoding.Utf8, "", new byte[0]);
-            Assert.AreSame(ConfigEncoding.Utf8, new ConfigDocument().Encoding);
-            Assert.AreSame(ConfigEncoding.Utf8, ConfigDocument.Parse("a=あ,").Encoding);
+            // UTF-8 なら「ý」。
+            AssertLoad("a=ﾃｽ,\r\n", Bytes("a=", 0xC3, 0xBD, ","));
+            ConfigDocument.Load(_path).Save(_path);
+            Assert.AreEqual("a=ﾃｽ,\r\n", ConfigDocument.Load(_path).ToText());
+
+            // BOM があるか、Shift-JIS として正しくないか、3バイトの文字があれば UTF-8。
+            AssertLoad("a=ý,\r\n", Bytes("", 0xEF, 0xBB, 0xBF, "a=", 0xC3, 0xBD, ","));
+            AssertLoad("a=×,\r\n", Bytes("a=", 0xC3, 0x97, ","));
+            AssertLoad("a=±あ,\r\n", Bytes("a=", 0xC2, 0xB1, 0xE3, 0x81, 0x82, ","));
+        }
+
+        [TestMethod]
+        public void ASCIIだけのファイルと空のファイルを読み込める()
+        {
+            AssertLoad("a=1,\r\n", Bytes("a=1,\r\n"));
+            AssertLoad("", new byte[0]);
         }
 
         [TestMethod]
@@ -115,11 +128,12 @@ namespace ConfigCraft.Tests
         {
             byte[] shiftJis = Bytes("a=", 0x82, 0xA0, ",");
             byte[] eucJp = Bytes("a=", 0xA4, 0xA2, ",");
+            byte[] utf8 = Bytes("a=", 0xE3, 0x81, 0x82, ",");
             // 似た文字に置き換えられやすい文字、読み込めないバイト列になりうる文字、JIS にない文字。
             foreach (string value in new[]
                 { "\u301C", "\u00A5", "1\u00A02", "\u0080", "\uF8F1", "é", "😀", "한", "\uD800" })
             {
-                foreach (byte[] original in new[] { shiftJis, eucJp })
+                foreach (byte[] original in new[] { shiftJis, eucJp, utf8 })
                 {
                     File.WriteAllBytes(_path, original);
                     ConfigDocument document = ConfigDocument.Load(_path);
@@ -134,16 +148,9 @@ namespace ConfigCraft.Tests
                         CollectionAssert.AreEqual(original, File.ReadAllBytes(_path));
                         continue;
                     }
-                    Assert.Fail(document.Encoding.Name + " で保存できました: " + (int)value[0]);
+                    Assert.Fail("保存できました: " + (int)value[0]);
                 }
             }
-        }
-
-        private static Encoding GetEncoding(ConfigEncoding encoding)
-        {
-            return encoding == ConfigEncoding.Utf8
-                ? new UTF8Encoding(false)
-                : Encoding.GetEncoding(encoding == ConfigEncoding.ShiftJis ? 932 : 51932);
         }
 
         /// <summary>ASCII の文字列と、バイトの値を並べたバイト列を作ります。</summary>
@@ -154,11 +161,10 @@ namespace ConfigCraft.Tests
                 .ToArray();
         }
 
-        private void AssertLoad(ConfigEncoding encoding, string text, byte[] bytes)
+        private void AssertLoad(string text, byte[] bytes)
         {
             File.WriteAllBytes(_path, bytes);
             ConfigDocument document = ConfigDocument.Load(_path);
-            Assert.AreEqual(encoding.Name, document.Encoding.Name, text);
             Assert.AreEqual(text, document.ToText());
         }
 

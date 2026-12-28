@@ -1,5 +1,5 @@
-# settings.json ã«å®šç¾©ãŒãªã„è¨­å®šã‚’å«ã‚€ä¾‹
-app_name=å—ä»˜ã‚·ã‚¹ãƒ†ãƒ ,
+# settings.json ‚É’è‹`‚ª‚È‚¢İ’è‚ğŠÜ‚Ş—á
+app_name=ó•tƒVƒXƒeƒ€,
 mode=standard,
 host=server.example.com,
 port=8080,

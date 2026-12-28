@@ -73,7 +73,7 @@ namespace ConfigCraft
                 original = _dependenciesJson != null && File.Exists(settingsPath)
                     ? File.ReadAllBytes(settingsPath)
                     : null;
-                Utf8File.WriteAllText(settingsPath, _settingsJson);
+                ShiftJisFile.WriteAllText(settingsPath, _settingsJson);
             });
             if (_dependenciesJson == null)
             {
@@ -81,7 +81,7 @@ namespace ConfigCraft
             }
             try
             {
-                Write(DefinitionFiles.DependenciesFileName, () => Utf8File.WriteAllText(
+                Write(DefinitionFiles.DependenciesFileName, () => ShiftJisFile.WriteAllText(
                     Path.Combine(_folder, DefinitionFiles.DependenciesFileName), _dependenciesJson));
             }
             catch (DefinitionFileException ex)
@@ -120,7 +120,7 @@ namespace ConfigCraft
             catch (EncoderFallbackException ex)
             {
                 throw DefinitionFileException.CreateForSaving(
-                    fileName, "UTF-8 で保存できない文字が含まれています。", ex);
+                    fileName, "Shift-JIS で保存できない文字が含まれています。", ex);
             }
             catch (IOException ex)
             {

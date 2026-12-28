@@ -188,12 +188,12 @@ namespace ConfigCraft.Definitions
                 : _childrenByParentName[parent.Name];
         }
 
-        /// <summary>UTF-8 のファイルを読み込みます。BOM の有無は問いません。</summary>
-        /// <exception cref="DecoderFallbackException">UTF-8 として読み込めません。</exception>
+        /// <summary>Shift-JIS のファイルを読み込みます。</summary>
+        /// <exception cref="DecoderFallbackException">Shift-JIS として読み込めません。</exception>
         /// <exception cref="SettingDefinitionException">定義に誤りがあります。</exception>
         public static SettingDefinitions Load(string path)
         {
-            string json = Utf8File.ReadAllText(path);
+            string json = ShiftJisFile.ReadAllText(path);
             SettingDefinitions definitions = Parse(json);
             definitions.SourceJson = json;
             return definitions;
