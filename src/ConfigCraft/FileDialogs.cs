@@ -41,18 +41,7 @@ namespace ConfigCraft
             }
         }
 
-        public bool Confirm(IWin32Window owner, string message)
-        {
-            return MessageBox.Show(
-                owner, message, "ConfigCraft", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) == DialogResult.OK;
-        }
-
         public void ShowSettingsEditor(IWin32Window owner, SettingsEditorForm editor)
-        {
-            editor.ShowDialog(owner);
-        }
-
-        public void ShowDependencyEditor(IWin32Window owner, DependencyEditorForm editor)
         {
             editor.ShowDialog(owner);
         }

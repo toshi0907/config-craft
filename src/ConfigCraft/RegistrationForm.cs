@@ -3,13 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
 using ConfigCraft.Definitions;
-using ConfigCraft.Dependencies;
 
 namespace ConfigCraft
 {
     /// <summary>
     /// 開いた設定ファイルにあり、設定定義ファイル（settings.json）に定義がない設定を、まとめて登録する画面です。
-    /// 登録すると画面を閉じ、<see cref="SavedRuleSet"/> で保存した定義を取得できます。
+    /// 登録すると画面を閉じ、<see cref="SavedDefinitions"/> で保存した定義を取得できます。
     /// </summary>
     public partial class RegistrationForm : Form
     {
@@ -64,8 +63,8 @@ namespace ConfigCraft
             ActiveControl = _listView;
         }
 
-        /// <summary>保存した定義と依存関係。登録していなければ null。</summary>
-        public DependencyRuleSet SavedRuleSet { get; private set; }
+        /// <summary>保存した定義。登録していなければ null。</summary>
+        public SettingDefinitions SavedDefinitions { get; private set; }
 
         /// <summary>
         /// チェックを付けた設定を登録します。値が種類に合わないか、キーが重なる設定があれば、理由を表示してその行を選び、何も登録しません。
@@ -100,13 +99,8 @@ namespace ConfigCraft
             }
             try
             {
-                DefinitionUpdate update = DefinitionFiles.PrepareUpdate(
-                    _folder,
-                    _settings.Definitions,
-                    _settings.CreateDefinitions(rows.Select(GetSetting)),
-                    NameChanges.None);
-                update.Save();
-                SavedRuleSet = update.RuleSet;
+                SavedDefinitions = DefinitionFile.Save(
+                    _folder, _settings.CreateDefinitions(rows.Select(GetSetting)));
             }
             catch (DefinitionDraftException ex)
             {

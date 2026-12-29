@@ -16,10 +16,9 @@ namespace ConfigCraft.Definitions
         /// <param name="label">画面に表示する名前。前後の空白は無視します。キーを使う場合は null。</param>
         /// <param name="description">設定の説明。前後の空白は無視します。ない場合は null。</param>
         /// <param name="initialValue">
-        /// 初期値。種類ごとの初期値を使う場合は null。依存関係で範囲や選択肢が変わると合わなくなることがあるため、
-        /// 定義に合うかどうかはここでは検査しません。
+        /// 初期値。種類ごとの初期値を使う場合は null。定義に合うかどうかはここでは検査しません。
         /// </param>
-        /// <param name="isRequired">依存関係によらず、常に必須かどうか。</param>
+        /// <param name="isRequired">必須かどうか。</param>
         /// <param name="isCheckedInitially">新しいファイルで、設定のチェックを最初から付けるかどうか。</param>
         /// <param name="fixedValue">値も含めて設定を区別する場合の、固定値。キーだけで区別する場合は null。</param>
         protected SettingDefinition(
@@ -65,7 +64,7 @@ namespace ConfigCraft.Definitions
             get { return SpecifiedInitialValue ?? StandardInitialValue; }
         }
 
-        /// <summary>依存関係によらず、常に必須かどうか。</summary>
+        /// <summary>必須かどうか。</summary>
         public bool IsRequired { get; private set; }
 
         /// <summary>
@@ -234,14 +233,6 @@ namespace ConfigCraft.Definitions
             get { return Format(Math.Max(Minimum, Math.Min(Maximum, 0))); }
         }
 
-        /// <summary>範囲だけを変えた定義を作成します。指定された初期値は、範囲から外れてもそのまま引き継ぎます。</summary>
-        public NumberDefinition WithRange(decimal minimum, decimal maximum)
-        {
-            return new NumberDefinition(
-                Key, minimum, maximum, Step, DecimalPlaces,
-                Label, Description, SpecifiedInitialValue, IsRequired, IsCheckedInitially);
-        }
-
         /// <summary>設定ファイルの値を数字として読み取ります。正確に表せない桁数の値は読み取りません。</summary>
         public static bool TryParse(string value, out decimal number)
         {
@@ -320,7 +311,7 @@ namespace ConfigCraft.Definitions
         /// <param name="label">画面に表示する名前。キーを使う場合は null。</param>
         /// <param name="description">設定の説明。ない場合は null。</param>
         /// <param name="initialValue">初期値。空にする場合は null。</param>
-        /// <param name="isRequired">依存関係によらず、常に必須かどうか。</param>
+        /// <param name="isRequired">必須かどうか。</param>
         /// <param name="isCheckedInitially">新しいファイルで、設定のチェックを最初から付けるかどうか。</param>
         public TextDefinition(
             string key,
@@ -395,13 +386,6 @@ namespace ConfigCraft.Definitions
         protected override string StandardInitialValue
         {
             get { return Options[0]; }
-        }
-
-        /// <summary>選択肢だけを変えた定義を作成します。指定された初期値は、選択肢になくてもそのまま引き継ぎます。</summary>
-        public ChoiceDefinition WithOptions(IEnumerable<string> options)
-        {
-            return new ChoiceDefinition(
-                Key, options, Label, Description, SpecifiedInitialValue, IsRequired, IsCheckedInitially);
         }
 
         public override string Validate(string value)

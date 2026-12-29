@@ -27,7 +27,7 @@ namespace ConfigCraft.Config
         /// <summary>ファイルに書き込むバイト列を返します。書き込んだ後に読み込めることは確認済みです。</summary>
         /// <exception cref="IOException">保存すると UTF-8 と区別できず、読み込めなくなります。</exception>
         /// <exception cref="EncoderFallbackException">Shift-JIS で表せない文字があります。</exception>
-        public static byte[] GetBytes(string text)
+        private static byte[] GetBytes(string text)
         {
             byte[] bytes = ConfigEncoding.EncodeShiftJis(text);
             try

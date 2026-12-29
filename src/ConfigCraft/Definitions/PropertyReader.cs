@@ -11,7 +11,7 @@ namespace ConfigCraft.Definitions
     /// </summary>
     internal sealed class PropertyReader
     {
-        // 読み込む JSON の最大の文字数。10万件の設定や依存関係を読み込めて、メモリを使い切らない大きさにする。
+        // 読み込む JSON の最大の文字数。10万件の設定を読み込めて、メモリを使い切らない大きさにする。
         private const int MaxJsonLength = 50000000;
 
         private readonly IDictionary<string, object> _properties;
@@ -38,9 +38,13 @@ namespace ConfigCraft.Definitions
         /// JSON の文字列を解析します。オブジェクトは IDictionary&lt;string, object&gt;、配列は object[] で返します。
         /// 内容は機密情報かもしれないため、誤りの通知に含めません。
         /// </summary>
-        public static object ParseObject(string json)
+        private static object ParseObject(string json)
         {
-            ThrowIfTooLong(json);
+            if (json.Length > MaxJsonLength)
+            {
+                throw new ArgumentException(
+                    string.Format("内容が大きすぎます。{0} 文字以内にしてください。", MaxJsonLength));
+            }
             object value;
             if (FastJsonParser.TryParse(json, out value))
             {
@@ -67,16 +71,6 @@ namespace ConfigCraft.Definitions
             }
             RejectRoundedNumbers(json);
             return root;
-        }
-
-        /// <summary>読み込めない大きさの JSON を例外にします。保存する前に確かめる時にも使います。</summary>
-        public static void ThrowIfTooLong(string json)
-        {
-            if (json.Length > MaxJsonLength)
-            {
-                throw new ArgumentException(
-                    string.Format("内容が大きすぎます。{0} 文字以内にしてください。", MaxJsonLength));
-            }
         }
 
         public bool Contains(string name)
@@ -165,16 +159,6 @@ namespace ConfigCraft.Definitions
                 throw new ArgumentException(string.Format("「{0}」に true か false を指定してください。", name));
             }
             return (bool)value;
-        }
-
-        /// <summary>オブジェクトを読み取ります。</summary>
-        public PropertyReader RequiredObject(string name)
-        {
-            if (!Contains(name))
-            {
-                throw new ArgumentException(string.Format("「{0}」を指定してください。", name));
-            }
-            return new PropertyReader(Take(name));
         }
 
         public decimal? OptionalNumber(string name)

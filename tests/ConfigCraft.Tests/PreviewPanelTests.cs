@@ -6,7 +6,6 @@ using System.Windows.Forms;
 using ConfigCraft.Config;
 using ConfigCraft.Controls;
 using ConfigCraft.Definitions;
-using ConfigCraft.Dependencies;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace ConfigCraft.Tests
@@ -47,7 +46,7 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void 保存する内容と同じ文字列を表示する()
         {
-            Create("");
+            Create();
 
             Assert.AreEqual("# 接続先\r\nhost=a,\r\n\r\ntls=0,\r\nlevel=2,\r\nother=z,\r\n", _preview.Text);
             Assert.AreEqual(_group.CreateDocument().ToText(), _preview.Text);
@@ -60,7 +59,7 @@ namespace ConfigCraft.Tests
             var definitions = new SettingDefinitions(
                 Enumerable.Range(0, 3000).Select(i => new TextDefinition("k" + i)));
             _group = new SettingInputGroup(
-                new DependencyRuleSet(definitions, new DependencyRule[0]), new ConfigDocument());
+                definitions, new ConfigDocument());
             _preview.Source = _group;
             LargeTextView view = _preview.Controls.OfType<LargeTextView>().Single();
             view.SelectAll();
@@ -90,7 +89,7 @@ namespace ConfigCraft.Tests
             var definitions = new SettingDefinitions(
                 Enumerable.Range(0, 3000).Select(i => new TextDefinition("k" + i)));
             _group = new SettingInputGroup(
-                new DependencyRuleSet(definitions, new DependencyRule[0]), new ConfigDocument());
+                definitions, new ConfigDocument());
             _preview.Source = _group;
             // まだ表示していない変更も、編集する内容に含める。
             _group.Find("k2999").Value = "a";
@@ -109,7 +108,7 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void 直接の編集を取り消すと元の表示に戻る()
         {
-            Create("");
+            Create();
             string before = _preview.Text;
             TextBox textBox = _preview.Controls.OfType<TextBox>().Single();
             _preview.BeginEdit();
@@ -130,7 +129,8 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void 保存できない間は直接編集できない()
         {
-            Create(@"{""target"":""level"",""min"":3,""when"":{""key"":""tls"",""equals"":0}}");
+            Create();
+            _group.Find("level").Value = "99";
             _preview.BeginEdit();
             Assert.IsFalse(_preview.IsEditing);
         }
@@ -166,7 +166,7 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void 文字は1文字ごとに反映する()
         {
-            Create("");
+            Create();
             Control host = _group.Find("host").Control;
 
             host.Text = "ab";
@@ -179,7 +179,7 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void 数字は確定した時に反映する()
         {
-            Create("");
+            Create();
             Control level = _group.Find("level").Control;
             Control levelText = level.Controls.OfType<TextBox>().Single();
 
@@ -193,40 +193,27 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
-        public void 依存関係による変更をまとめて反映する()
-        {
-            Create(@"{""target"":""host"",""disable"":true,""when"":{""key"":""tls"",""equals"":1}},
-                  {""target"":""level"",""value"":4,""when"":{""key"":""tls"",""equals"":1}}");
-            int count = 0;
-            _preview.TextChanged += (sender, e) => count++;
-
-            CheckTls(true);
-
-            Assert.AreEqual("# 接続先\r\n\r\ntls=1,\r\nlevel=4,\r\nother=z,\r\n", _preview.Text);
-            Assert.AreEqual(1, count);
-        }
-
-        [TestMethod]
         public void カテゴリのチェックを切り替えると反映する()
         {
-            Create(@"{""target"":""level"",""value"":4,""when"":{""key"":""tls"",""notEquals"":0}}", "tls", "host");
+            Create("tls", "host");
             string before = _preview.Text;
             int count = 0;
             _preview.TextChanged += (sender, e) => count++;
 
             _group.SetCategoryChecked("分類", false);
-            Assert.AreEqual("# 接続先\r\n\r\nlevel=4,\r\nother=z,\r\n", _preview.Text);
+            Assert.AreEqual("# 接続先\r\n\r\nlevel=2,\r\nother=z,\r\n", _preview.Text);
             Assert.AreEqual(1, count);
 
             _group.SetCategoryChecked("分類", true);
-            Assert.AreEqual(before.Replace("level=2", "level=4"), _preview.Text);
+            Assert.AreEqual(before, _preview.Text);
             Assert.AreEqual(2, count);
         }
 
         [TestMethod]
         public void 保存できない値を非表示にすると保存する内容を表示する()
         {
-            Create(@"{""target"":""level"",""min"":3,""when"":{""key"":""tls"",""equals"":0}}", "level");
+            Create("level");
+            _group.Find("level").Value = "99";
             StringAssert.StartsWith(_preview.Text, "次の設定を直すまで");
 
             _group.SetCategoryChecked("分類", false);
@@ -237,22 +224,22 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void 保存できない間は設定と理由を表示する()
         {
-            Create(@"{""target"":""level"",""min"":3,""when"":{""key"":""tls"",""equals"":1}}");
+            Create();
             string before = _preview.Text;
 
-            CheckTls(true);
+            _group.Find("level").Value = "99";
             Assert.AreEqual(
-                "次の設定を直すまで保存できません。\r\nlevel: 最小値 3 を下回っています。\r\n",
+                "次の設定を直すまで保存できません。\r\nlevel: 最大値 10 を超えています。\r\n",
                 _preview.Text);
 
-            CheckTls(false);
+            _group.Find("level").Value = "2";
             Assert.AreEqual(before, _preview.Text);
         }
 
         [TestMethod]
         public void 必須の設定が未入力でも保存する内容を表示する()
         {
-            Create(@"{""target"":""host"",""require"":true,""when"":{""key"":""tls"",""equals"":0}}");
+            Create();
 
             _group.Find("host").Control.Text = "";
 
@@ -263,7 +250,7 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void プレビューの更新中に変えた値も反映する()
         {
-            Create("");
+            Create();
             _preview.TextChanged += (sender, e) => _group.Find("level").Value = "5";
 
             _group.Find("host").Value = "b";
@@ -275,7 +262,7 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void プレビューの更新中に値が変わり続ける間は表示できないことを知らせる()
         {
-            Create("");
+            Create();
             SettingInput host = _group.Find("host");
             bool edits = true;
             _preview.TextChanged += (sender, e) =>
@@ -297,7 +284,7 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void 表示する設定を外すと空欄になり更新しない()
         {
-            Create("");
+            Create();
 
             _preview.Source = null;
             Assert.AreEqual("", _preview.Text);
@@ -309,7 +296,7 @@ namespace ConfigCraft.Tests
         [TestMethod]
         public void 破棄した後に値を変えても例外にならない()
         {
-            Create("");
+            Create();
 
             _preview.Dispose();
             _group.Find("host").Value = "b";
@@ -323,22 +310,16 @@ namespace ConfigCraft.Tests
                 .Invoke(control, new object[] { new KeyEventArgs(key) });
         }
 
-        private void CheckTls(bool isChecked)
-        {
-            ((CheckBox)_group.Find("tls").Control).CheckState =
-                isChecked ? CheckState.Checked : CheckState.Unchecked;
-        }
-
-        private void Create(string dependencies, params string[] categoryKeys)
+        private void Create(params string[] categoryKeys)
         {
             var definitions = new SettingDefinitions(new SettingDefinition[]
             {
                 new FlagDefinition("tls"),
-                new TextDefinition("host"),
+                new TextDefinition("host", isRequired: true),
                 new NumberDefinition("level", 0, 10)
             }, categoryKeys.Length == 0 ? null : new[] { new CategoryDefinition("分類", categoryKeys) });
             _group = new SettingInputGroup(
-                DependencyFile.Parse(@"{""dependencies"":[" + dependencies + "]}", definitions),
+                definitions,
                 ConfigDocument.Parse(Config));
             _preview.Source = _group;
         }

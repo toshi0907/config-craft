@@ -115,12 +115,6 @@ namespace ConfigCraft.Definitions
         /// <summary>すべてのカテゴリ。ファイル内の順序で並びます。</summary>
         public ReadOnlyCollection<CategoryDefinition> Categories { get; private set; }
 
-        /// <summary>
-        /// 読み込んだ設定定義ファイルの内容。ファイルから読み込んでいなければ null。
-        /// 編集している間に、ほかで変えられたかどうかを、読み込み直さずに確かめるために使います。
-        /// </summary>
-        internal string SourceJson { get; private set; }
-
         /// <summary>キーに対応する定義を返します。なければ null を返します。</summary>
         public SettingDefinition Find(string key)
         {
@@ -193,10 +187,7 @@ namespace ConfigCraft.Definitions
         /// <exception cref="SettingDefinitionException">定義に誤りがあります。</exception>
         public static SettingDefinitions Load(string path)
         {
-            string json = ShiftJisFile.ReadAllText(path);
-            SettingDefinitions definitions = Parse(json);
-            definitions.SourceJson = json;
-            return definitions;
+            return Parse(ShiftJisFile.ReadAllText(path));
         }
 
         /// <summary>JSON の文字列を解析します。</summary>

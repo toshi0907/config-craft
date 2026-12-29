@@ -12,7 +12,7 @@ namespace ConfigCraft.Controls
     public abstract class SettingInput
     {
         private readonly Control _control;
-        private SettingDefinition _definition;
+        private readonly SettingDefinition _definition;
         private string _value;
         private bool _updatingControl;
 
@@ -37,26 +37,10 @@ namespace ConfigCraft.Controls
             get { return _definition.Key; }
         }
 
-        /// <summary>
-        /// 項目の定義。同じキーと種類の定義を代入すると、値を保ったまま範囲や選択肢を差し替えます。
-        /// </summary>
+        /// <summary>項目の定義。</summary>
         public SettingDefinition Definition
         {
             get { return _definition; }
-            set
-            {
-                if (value == null)
-                {
-                    throw new ArgumentNullException("value");
-                }
-                if (value.Key != _definition.Key || value.GetType() != _definition.GetType())
-                {
-                    throw new ArgumentException("キーか種類が異なる定義には差し替えられません。", "value");
-                }
-                CommitPendingInput();
-                _definition = value;
-                UpdateControl(true);
-            }
         }
 
         /// <summary>設定ファイルに書く形式の値。前後の空白は取り除かれます。</summary>
@@ -78,12 +62,7 @@ namespace ConfigCraft.Controls
         /// <summary>現在の値が定義に合わない理由。問題がなければ null。</summary>
         public string Error
         {
-            get
-            {
-                // Value を読むと ValueChanged が発生し、その中で定義が差し替わることがあるため、先に読む。
-                string value = Value;
-                return _definition.Validate(value);
-            }
+            get { return _definition.Validate(Value); }
         }
 
         /// <summary>定義の種類に対応する Control を作成します。</summary>
@@ -115,18 +94,9 @@ namespace ConfigCraft.Controls
             {
                 throw new ArgumentException("対応する Control がありません。", "definition");
             }
-            input.UpdateControl(true);
+            input.ShowDefinition();
+            input.UpdateControl();
             return input;
-        }
-
-        /// <summary>値を置き換えて Control に反映します。<see cref="ValueChanged"/> は発生させません。</summary>
-        internal void ReplaceValue(string value)
-        {
-            if (value != _value.Trim())
-            {
-                _value = value;
-                UpdateControl(false);
-            }
         }
 
         /// <summary>定義の内容を Control に反映します。</summary>
@@ -146,7 +116,7 @@ namespace ConfigCraft.Controls
         /// <param name="convert">現在の値を受け取り、入力後の値を返す関数。</param>
         protected void AcceptInput(Func<string, string> convert)
         {
-            // 値や定義を Control に反映している間の変更イベントは、入力ではないので無視する。
+            // 値を Control に反映している間の変更イベントは、入力ではないので無視する。
             if (!_updatingControl)
             {
                 ChangeValue(convert(_value));
@@ -157,22 +127,18 @@ namespace ConfigCraft.Controls
         {
             bool changed = value.Trim() != _value.Trim();
             _value = value;
-            UpdateControl(false);
+            UpdateControl();
             if (changed && ValueChanged != null)
             {
                 ValueChanged(this, EventArgs.Empty);
             }
         }
 
-        private void UpdateControl(bool definitionChanged)
+        private void UpdateControl()
         {
             _updatingControl = true;
             try
             {
-                if (definitionChanged)
-                {
-                    ShowDefinition();
-                }
                 ShowValue(_value);
             }
             finally

@@ -4,7 +4,7 @@ using System.Windows.Forms;
 using ConfigCraft.Config;
 using ConfigCraft.Controls;
 using ConfigCraft.Definitions;
-using ConfigCraft.Dependencies;
+using ConfigCraft.Values;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace ConfigCraft.Tests
@@ -21,7 +21,7 @@ namespace ConfigCraft.Tests
             {""key"":""name"",""type"":""text""}]}";
 
         private DefinitionDraft _draft;
-        private DependencyEvaluator _evaluator;
+        private SettingValues _values;
 
         [TestMethod]
         public void 同じキーの固定値を別の設定として定義できる()
@@ -64,7 +64,7 @@ namespace ConfigCraft.Tests
         {
             Open("opt=123,\r\nopt=999,\r\n");
             AssertValues("1", "0", "0");
-            Assert.IsFalse(_evaluator.IsModified);
+            Assert.IsFalse(_values.IsModified);
             AssertText("opt=123,\r\nopt=999,\r\n");
 
             // 設定が1つもないファイルでは初期値にする。
@@ -77,77 +77,44 @@ namespace ConfigCraft.Tests
         public void 切り替えると行を加えるか取り除く()
         {
             Open("opt=123,\r\n# c\r\nopt=999,\r\nname=n,\r\n");
-            _evaluator.SetValue("opt=234", "1");
-            _evaluator.SetValue("opt=x=1;y", "1");
+            _values.SetValue("opt=234", "1");
+            _values.SetValue("opt=x=1;y", "1");
             AssertText("opt=123,\r\n# c\r\nopt=999,\r\nopt=234,\r\nopt=x=1;y,\r\nname=n,\r\n");
-            Assert.IsTrue(_evaluator.IsModified);
+            Assert.IsTrue(_values.IsModified);
 
-            _evaluator.SetValue("opt=123", "0");
+            _values.SetValue("opt=123", "0");
             AssertText("# c\r\nopt=999,\r\nopt=234,\r\nopt=x=1;y,\r\nname=n,\r\n");
-            _evaluator.MarkAsSaved();
-            Assert.IsFalse(_evaluator.IsModified);
+            _values.MarkAsSaved();
+            Assert.IsFalse(_values.IsModified);
 
             // 書かない設定を隠しても、保存する内容は変わらない。
-            _evaluator.SetCategoryChecked("分類", false);
-            Assert.IsFalse(_evaluator.IsModified);
-            _evaluator.SetCategoryChecked("分類", true);
+            _values.SetCategoryChecked("分類", false);
+            Assert.IsFalse(_values.IsModified);
+            _values.SetCategoryChecked("分類", true);
 
-            _evaluator.SetValue("opt=123", "1");
-            Assert.IsTrue(_evaluator.IsModified);
+            _values.SetValue("opt=123", "1");
+            Assert.IsTrue(_values.IsModified);
             AssertText("opt=123,\r\n# c\r\nopt=999,\r\nopt=234,\r\nopt=x=1;y,\r\nname=n,\r\n");
-            _evaluator.SetValue("opt=123", "0");
-            Assert.IsFalse(_evaluator.IsModified);
+            _values.SetValue("opt=123", "0");
+            Assert.IsFalse(_values.IsModified);
         }
 
         [TestMethod]
         public void 切り替えても行内コメントを維持する()
         {
             Open("opt=123, # a\r\nopt=234,\r\nopt=999,# c\r\nname=n,\r\n");
-            _evaluator.SetValue("opt=123", "0");
+            _values.SetValue("opt=123", "0");
             AssertText("opt=234,\r\nopt=999,# c\r\nname=n,\r\n");
-            _evaluator.SetValue("opt=123", "1");
+            _values.SetValue("opt=123", "1");
             Redefine(d => d.Settings[0].FixedValue = "456");
             AssertText("opt=456, # a\r\nopt=234,\r\nopt=999,# c\r\nname=n,\r\n");
-        }
-
-        [TestMethod]
-        public void 依存関係の対象と条件に使える()
-        {
-            SettingDefinitions definitions = SettingDefinitions.Parse(Settings);
-            DependencyRuleSet ruleSet = DependencyFile.Parse(
-                @"{""dependencies"":[
-                {""target"":""opt=234"",""when"":{""key"":""opt=123"",""equals"":1},""disable"":true},
-                {""target"":""opt=x=1;y"",""when"":{""key"":""name"",""equals"":""a""},""value"":1}]}",
-                definitions);
-            _evaluator = new DependencyEvaluator(ruleSet, ConfigDocument.Parse("opt=234,\r\nname=,\r\n"));
-            // 行が1つもないカテゴリは、オフで開く。
-            _evaluator.SetCategoryChecked("分類", true);
-            _evaluator.SetValue("opt=123", "1");
-            _evaluator.SetValue("name", "a");
-            AssertText("opt=123,\r\nopt=x=1;y,\r\nname=a,\r\n");
-
-            foreach (string effect in new[] { @"""require"":true", @"""options"":[""1""]", @"""min"":1", @"""value"":2" })
-            {
-                try
-                {
-                    DependencyFile.Parse(
-                        @"{""dependencies"":[{""target"":""opt=234"",""when"":{""key"":""name"",""equals"":""a""},"
-                            + effect + "}]}",
-                        definitions);
-                }
-                catch (DependencyException)
-                {
-                    continue;
-                }
-                Assert.Fail(effect);
-            }
         }
 
         [TestMethod]
         public void CheckBoxで切り替える()
         {
             using (var group = new SettingInputGroup(
-                new DependencyRuleSet(SettingDefinitions.Parse(Settings), new DependencyRule[0]),
+                SettingDefinitions.Parse(Settings),
                 ConfigDocument.Parse("opt=123,\r\n")))
             {
                 Assert.IsTrue(((CheckBox)group.Find("opt=123").Control).Checked);
@@ -164,7 +131,7 @@ namespace ConfigCraft.Tests
             Open("opt=123,\r\nname=n,\r\n");
             Redefine();
             AssertValues("1", "0", "0");
-            Assert.IsFalse(_evaluator.IsModified);
+            Assert.IsFalse(_values.IsModified);
 
             // 既存のファイルに加えた設定は、初期値が 1 でもオフにする。
             Redefine(d =>
@@ -176,25 +143,25 @@ namespace ConfigCraft.Tests
                 added.HasInitialValue = true;
                 added.InitialValue = "1";
             });
-            Assert.AreEqual("0", _evaluator.GetValue("opt=new"));
-            Assert.IsFalse(_evaluator.IsModified);
+            Assert.AreEqual("0", _values.GetValue("opt=new"));
+            Assert.IsFalse(_values.IsModified);
 
             // 初期値と同じオンにした場合も、変更を失わない。
-            _evaluator.SetValue("opt=234", "1");
+            _values.SetValue("opt=234", "1");
             Redefine(d => d.Settings[0].FixedValue = "1234");
             AssertText("opt=1234,\r\nopt=234,\r\nname=n,\r\n");
-            Assert.IsTrue(_evaluator.IsModified);
+            Assert.IsTrue(_values.IsModified);
 
             // 保存で加わった行は、保存した位置のまま引き継ぐ。
-            _evaluator.MarkAsSaved();
+            _values.MarkAsSaved();
             Redefine();
             AssertText("opt=1234,\r\nopt=234,\r\nname=n,\r\n");
-            Assert.IsFalse(_evaluator.IsModified);
+            Assert.IsFalse(_values.IsModified);
 
             // 定義から削除しても、書かれている行は残す。
             Redefine(d => d.Remove(d.Settings[1]));
             AssertText("opt=1234,\r\nopt=234,\r\nname=n,\r\n");
-            Assert.IsFalse(_evaluator.IsModified);
+            Assert.IsFalse(_values.IsModified);
         }
 
         [TestMethod]
@@ -213,10 +180,10 @@ namespace ConfigCraft.Tests
                 added.Type = SettingType.Fixed;
                 added.FixedValue = "234";
             });
-            Assert.AreEqual("1", _evaluator.GetValue("opt=123"));
-            Assert.AreEqual("1", _evaluator.GetValue("opt=234"));
+            Assert.AreEqual("1", _values.GetValue("opt=123"));
+            Assert.AreEqual("1", _values.GetValue("opt=234"));
             AssertText(Text);
-            Assert.IsFalse(_evaluator.IsModified);
+            Assert.IsFalse(_values.IsModified);
 
             // 戻すと、ほかの種類の設定と同じく最後の値を使う。
             Redefine(d =>
@@ -224,8 +191,8 @@ namespace ConfigCraft.Tests
                 d.Settings[0].Type = SettingType.Text;
                 d.Remove(d.Settings[1]);
             });
-            Assert.AreEqual("999", _evaluator.GetValue("opt"));
-            Assert.IsFalse(_evaluator.IsModified);
+            Assert.AreEqual("999", _values.GetValue("opt"));
+            Assert.IsFalse(_values.IsModified);
         }
 
         [TestMethod]
@@ -233,15 +200,15 @@ namespace ConfigCraft.Tests
         {
             const string Json = @"{""settings"":[{""key"":""name"",""type"":""text""}]}";
             Open("name=a,\r\n", Json);
-            _evaluator.SetValue("name", "b");
+            _values.SetValue("name", "b");
             Redefine();
-            _evaluator.SetValue("name", "a");
+            _values.SetValue("name", "a");
             Redefine(d => d.Remove(d.Settings[0]));
             AssertText("name=a,\r\n");
 
             Open("name=a,\r\n", Json);
-            _evaluator.SetValue("name", "b");
-            _evaluator.MarkAsSaved();
+            _values.SetValue("name", "b");
+            _values.MarkAsSaved();
             Redefine(d => d.Remove(d.Settings[0]));
             AssertText("name=b,\r\n");
         }
@@ -294,20 +261,20 @@ namespace ConfigCraft.Tests
         {
             CollectionAssert.AreEqual(
                 expected,
-                new[] { "opt=123", "opt=234", "opt=x=1;y" }.Select(k => _evaluator.GetValue(k)).ToArray());
+                new[] { "opt=123", "opt=234", "opt=x=1;y" }.Select(k => _values.GetValue(k)).ToArray());
         }
 
         private void AssertText(string expected)
         {
-            Assert.AreEqual(expected, _evaluator.CreateDocument().ToText());
+            Assert.AreEqual(expected, _values.CreateDocument().ToText());
         }
 
         private void Open(string text, string settings = Settings)
         {
             SettingDefinitions definitions = SettingDefinitions.Parse(settings);
             _draft = new DefinitionDraft(definitions);
-            _evaluator = new DependencyEvaluator(
-                new DependencyRuleSet(definitions, new DependencyRule[0]), ConfigDocument.Parse(text));
+            _values = new SettingValues(
+                definitions, ConfigDocument.Parse(text));
         }
 
         private void Redefine(Action<DefinitionDraft> edit = null)
@@ -317,8 +284,8 @@ namespace ConfigCraft.Tests
                 edit(_draft);
             }
             SettingDefinitions definitions = _draft.CreateDefinitions();
-            _evaluator = _evaluator.Redefine(
-                new DependencyRuleSet(definitions, new DependencyRule[0]),
+            _values = _values.Redefine(
+                definitions,
                 _draft.KeyChanges,
                 _draft.CategoryNameChanges);
             _draft = new DefinitionDraft(definitions);

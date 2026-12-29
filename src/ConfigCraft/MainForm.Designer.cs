@@ -40,7 +40,6 @@
             this._saveAsMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this._toolMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this._editDefinitionsMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            this._editDependenciesMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this._splitContainer = new System.Windows.Forms.SplitContainer();
             this._settingTreePanel = new ConfigCraft.Controls.SettingTreePanel();
             this._previewPanel = new ConfigCraft.Controls.PreviewPanel();
@@ -102,8 +101,7 @@
             // _toolMenuItem
             // 
             this._toolMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
-            this._editDefinitionsMenuItem,
-            this._editDependenciesMenuItem});
+            this._editDefinitionsMenuItem});
             this._toolMenuItem.Name = "_toolMenuItem";
             this._toolMenuItem.Text = "ツール(&T)";
             // 
@@ -112,12 +110,6 @@
             this._editDefinitionsMenuItem.Name = "_editDefinitionsMenuItem";
             this._editDefinitionsMenuItem.Text = "settings.json の編集(&E)...";
             this._editDefinitionsMenuItem.Click += new System.EventHandler(this.OnEditDefinitionsMenuItemClick);
-            // 
-            // _editDependenciesMenuItem
-            // 
-            this._editDependenciesMenuItem.Name = "_editDependenciesMenuItem";
-            this._editDependenciesMenuItem.Text = "dependencies.json の編集(&D)...";
-            this._editDependenciesMenuItem.Click += new System.EventHandler(this.OnEditDependenciesMenuItemClick);
             // 
             // _splitContainer
             // 
@@ -188,7 +180,6 @@
         private System.Windows.Forms.ToolStripMenuItem _saveAsMenuItem;
         private System.Windows.Forms.ToolStripMenuItem _toolMenuItem;
         private System.Windows.Forms.ToolStripMenuItem _editDefinitionsMenuItem;
-        private System.Windows.Forms.ToolStripMenuItem _editDependenciesMenuItem;
         private System.Windows.Forms.SplitContainer _splitContainer;
         private ConfigCraft.Controls.SettingTreePanel _settingTreePanel;
         private ConfigCraft.Controls.PreviewPanel _previewPanel;

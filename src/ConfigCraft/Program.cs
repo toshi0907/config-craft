@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Windows.Forms;
-using ConfigCraft.Dependencies;
+using ConfigCraft.Definitions;
 
 namespace ConfigCraft
 {
@@ -13,18 +13,18 @@ namespace ConfigCraft
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 
-            DependencyRuleSet ruleSet;
+            SettingDefinitions definitions;
             try
             {
                 // 作業フォルダーによらず、exe と同じフォルダーから読み込む。
-                ruleSet = DefinitionFiles.Load(Application.StartupPath);
+                definitions = DefinitionFile.Load(Application.StartupPath);
             }
             catch (DefinitionFileException ex)
             {
                 MessageBox.Show(ex.Message, "ConfigCraft", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
-            Application.Run(new MainForm(ruleSet, Application.StartupPath));
+            Application.Run(new MainForm(definitions, Application.StartupPath));
         }
     }
 }

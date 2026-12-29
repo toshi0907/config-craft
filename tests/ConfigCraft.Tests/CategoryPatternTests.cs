@@ -284,7 +284,7 @@ namespace ConfigCraft.Tests
             CollectionAssert.AreEqual(
                 new[]
                 {
-                    "new_level_1:依存関係", "new_level_2:依存関係", "new_level_3:依存関係",
+                    "new_level_1:設定のないカテゴリ", "new_level_2:設定のないカテゴリ", "new_level_3:設定のないカテゴリ",
                     "new_option:種類と入力の制限", "new_option:種類と入力の制限"
                 },
                 settings.Items.Where(s => s.Category != null).Select(s => s.Key + ":" + s.Category.Name).ToArray());
