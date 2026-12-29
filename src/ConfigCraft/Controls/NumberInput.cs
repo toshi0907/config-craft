@@ -29,7 +29,7 @@ namespace ConfigCraft.Controls
             bool isNumber = NumberDefinition.TryParse(value, out number);
             if (!isNumber)
             {
-                // 指定された初期値は、依存関係で変わった範囲から外れていることがある。
+                // 定義を作成しただけでは初期値を検査しないため、範囲から外れていることがある。
                 NumberDefinition.TryParse(definition.InitialValue, out number);
                 number = Math.Max(definition.Minimum, Math.Min(definition.Maximum, number));
             }

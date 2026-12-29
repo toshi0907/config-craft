@@ -39,19 +39,5 @@ namespace ConfigCraft.Definitions
             }
             return _currentByOriginal.ContainsKey(currentName) ? null : currentName;
         }
-
-        /// <summary>
-        /// 変更後の名称を返します。元のものが削除され、同じ名称がほかの名称の変更に使われていれば null を返します。
-        /// 削除されたかどうかは分からないため、変更後の定義にあるかどうかは別に確かめてください。
-        /// </summary>
-        public string GetCurrentName(string originalName)
-        {
-            string current;
-            if (_currentByOriginal.TryGetValue(originalName, out current))
-            {
-                return current;
-            }
-            return _originalByCurrent.ContainsKey(originalName) ? null : originalName;
-        }
     }
 }

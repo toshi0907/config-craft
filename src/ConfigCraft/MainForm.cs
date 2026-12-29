@@ -6,7 +6,6 @@ using System.Windows.Forms;
 using ConfigCraft.Config;
 using ConfigCraft.Controls;
 using ConfigCraft.Definitions;
-using ConfigCraft.Dependencies;
 
 namespace ConfigCraft
 {
@@ -20,8 +19,8 @@ namespace ConfigCraft
 
         private readonly IFileDialogs _dialogs;
 
-        // 設定の定義と依存関係。入力欄の作成に使う。
-        private DependencyRuleSet _ruleSet;
+        // 設定の定義。入力欄の作成に使う。
+        private SettingDefinitions _definitions;
 
         // 表示している設定ファイルの入力欄。
         private SettingInputGroup _inputGroup;
@@ -29,18 +28,18 @@ namespace ConfigCraft
         // 開いているファイル。まだ保存していない新しい設定ファイルなら null。
         private string _filePath;
 
-        /// <param name="ruleSet">設定の定義と依存関係。</param>
+        /// <param name="definitions">設定の定義。</param>
         /// <param name="definitionFolder">定義ファイルを置いたフォルダー。</param>
-        public MainForm(DependencyRuleSet ruleSet, string definitionFolder)
-            : this(ruleSet, definitionFolder, new FileDialogs())
+        public MainForm(SettingDefinitions definitions, string definitionFolder)
+            : this(definitions, definitionFolder, new FileDialogs())
         {
         }
 
-        public MainForm(DependencyRuleSet ruleSet, string definitionFolder, IFileDialogs dialogs)
+        public MainForm(SettingDefinitions definitions, string definitionFolder, IFileDialogs dialogs)
         {
-            if (ruleSet == null)
+            if (definitions == null)
             {
-                throw new ArgumentNullException("ruleSet");
+                throw new ArgumentNullException("definitions");
             }
             if (definitionFolder == null)
             {
@@ -50,7 +49,7 @@ namespace ConfigCraft
             {
                 throw new ArgumentNullException("dialogs");
             }
-            _ruleSet = ruleSet;
+            _definitions = definitions;
             _definitionFolder = definitionFolder;
             _dialogs = dialogs;
             InitializeComponent();
@@ -149,7 +148,7 @@ namespace ConfigCraft
                 ShowPreviewError(ex.LineNumber, ex.Message);
                 return false;
             }
-            IList<DuplicateEntry> duplicates = DuplicateEntry.Find(document, _ruleSet.Definitions);
+            IList<DuplicateEntry> duplicates = DuplicateEntry.Find(document, _definitions);
             if (duplicates.Count > 0)
             {
                 string message = "同じ設定の行が重複しています。使わない方の行を削除してください。"
@@ -183,43 +182,9 @@ namespace ConfigCraft
             using (var editor = new SettingsEditorForm(_definitionFolder, definitions, _dialogs))
             {
                 _dialogs.ShowSettingsEditor(this, editor);
-                if (editor.SavedRuleSet != null)
+                if (editor.SavedDefinitions != null)
                 {
-                    Redefine(editor.SavedRuleSet, editor.KeyChanges, editor.CategoryNameChanges);
-                }
-            }
-        }
-
-        /// <summary>
-        /// 依存関係ファイルを編集する画面を表示し、保存されたら、編集中の値を残したまま入力欄に反映します。
-        /// </summary>
-        public void EditDependencies()
-        {
-            SettingDefinitions definitions = LoadDefinitions();
-            if (definitions == null)
-            {
-                return;
-            }
-            if (!ConfirmLosingRemovedSettings(definitions))
-            {
-                return;
-            }
-            DependencyDraft draft;
-            try
-            {
-                draft = DefinitionFiles.LoadDependencyDraft(_definitionFolder, definitions);
-            }
-            catch (DefinitionFileException ex)
-            {
-                _dialogs.ShowError(this, ex.Message);
-                return;
-            }
-            using (var editor = new DependencyEditorForm(_definitionFolder, draft, _dialogs))
-            {
-                _dialogs.ShowDependencyEditor(this, editor);
-                if (editor.SavedRuleSet != null)
-                {
-                    Redefine(editor.SavedRuleSet, NameChanges.None, NameChanges.None);
+                    Redefine(editor.SavedDefinitions, editor.KeyChanges, editor.CategoryNameChanges);
                 }
             }
         }
@@ -247,7 +212,7 @@ namespace ConfigCraft
         /// </summary>
         private void RegisterUnregisteredSettings(ConfigDocument document)
         {
-            if (document.Entries.All(e => _ruleSet.Definitions.FindForEntry(e) != null))
+            if (document.Entries.All(e => _definitions.FindForEntry(e) != null))
             {
                 return;
             }
@@ -275,9 +240,9 @@ namespace ConfigCraft
             using (var form = new RegistrationForm(_definitionFolder, settings, _dialogs))
             {
                 _dialogs.ShowRegistration(this, form);
-                if (form.SavedRuleSet != null)
+                if (form.SavedDefinitions != null)
                 {
-                    Redefine(form.SavedRuleSet, NameChanges.None, NameChanges.None);
+                    Redefine(form.SavedDefinitions, NameChanges.None, NameChanges.None);
                 }
             }
         }
@@ -290,7 +255,7 @@ namespace ConfigCraft
         {
             var previousTexts = new HashSet<string>(previous.Entries.Select(e => e.Key + "=" + e.Value));
             List<EntryLine> entries = document.Entries
-                .Where(e => _ruleSet.Definitions.FindForEntry(e) == null).ToList();
+                .Where(e => _definitions.FindForEntry(e) == null).ToList();
             var addedKeys = new HashSet<string>(
                 entries.Where(e => !previousTexts.Contains(e.Key + "=" + e.Value)).Select(e => e.Key));
             var added = new ConfigDocument();
@@ -315,7 +280,7 @@ namespace ConfigCraft
         {
             try
             {
-                return DefinitionFiles.LoadSettings(_definitionFolder);
+                return DefinitionFile.Load(_definitionFolder);
             }
             catch (DefinitionFileException ex)
             {
@@ -324,38 +289,11 @@ namespace ConfigCraft
             }
         }
 
-        /// <summary>
-        /// 編集中の設定が、ほかで設定定義ファイルから取り除かれたか、キーが変えられていれば、続けてよいかを尋ねます。
-        /// 変更後のキーが分からず、保存していない入力を引き継げないためです。
-        /// </summary>
-        /// <returns>続けてよければ true。</returns>
-        private bool ConfirmLosingRemovedSettings(SettingDefinitions definitions)
-        {
-            _inputGroup.CommitPendingInputs();
-            List<string> removed = _ruleSet.Definitions.Items
-                .Where(d => definitions.Find(d.Key) == null).Select(GetDisplayName).ToList();
-            if (removed.Count == 0 || !_inputGroup.IsModified)
-            {
-                return true;
-            }
-            string message = string.Format(
-                "起動した後に、次の設定が「{0}」からなくなりました。続けて依存関係を保存すると、"
-                    + "これらの設定に入力した、保存していない値を失うことがあります。続けますか？{1}{1}{2}",
-                DefinitionFiles.SettingsFileName,
-                Environment.NewLine,
-                string.Join(Environment.NewLine, removed.Take(MaxShownErrors)));
-            if (removed.Count > MaxShownErrors)
-            {
-                message += Environment.NewLine + string.Format("ほか {0} 件", removed.Count - MaxShownErrors);
-            }
-            return _dialogs.Confirm(this, message);
-        }
-
         /// <summary>保存した新しい定義を、編集中の値を残したまま入力欄に反映します。</summary>
-        private void Redefine(DependencyRuleSet ruleSet, NameChanges keyChanges, NameChanges categoryNameChanges)
+        private void Redefine(SettingDefinitions definitions, NameChanges keyChanges, NameChanges categoryNameChanges)
         {
-            ShowInputGroup(_inputGroup.Redefine(ruleSet, keyChanges, categoryNameChanges));
-            _ruleSet = ruleSet;
+            ShowInputGroup(_inputGroup.Redefine(definitions, keyChanges, categoryNameChanges));
+            _definitions = definitions;
             UpdateTitle();
         }
 
@@ -426,26 +364,20 @@ namespace ConfigCraft
                 .Where(e => e.State.PreventsSaving)
                 .Select(e => e.Place.AddCategoryName(GetDisplayName(e.Place.Definition)) + ": " + e.State.Error)
                 .ToList();
-            string message = errors.Count == 0
-                ? "設定の値を反映できなかったため保存できません。"
-                : "次の設定を直すまで保存できません。" + Environment.NewLine + Environment.NewLine
-                    + string.Join(Environment.NewLine, errors.Take(MaxShownErrors));
+            string message = "次の設定を直すまで保存できません。" + Environment.NewLine + Environment.NewLine
+                + string.Join(Environment.NewLine, errors.Take(MaxShownErrors));
             if (errors.Count > MaxShownErrors)
             {
                 message += Environment.NewLine + string.Format("ほか {0} 件", errors.Count - MaxShownErrors);
             }
             // 選んでいないカテゴリの設定も、続けて直せるようにする。
-            SettingPlace place = _inputGroup.FindFirstBlockingPlace();
-            if (place != null)
-            {
-                _settingTreePanel.SelectSetting(place);
-            }
+            _settingTreePanel.SelectSetting(_inputGroup.FindFirstBlockingPlace());
             _dialogs.ShowError(this, message);
             return false;
         }
 
         // 入力欄には表示名、プレビューにはキーを表示しているため、どちらからも探せるようにする。
-        internal static string GetDisplayName(SettingDefinition definition)
+        private static string GetDisplayName(SettingDefinition definition)
         {
             return definition.Label == definition.Key
                 ? definition.Key
@@ -485,7 +417,6 @@ namespace ConfigCraft
             bool isEditing = _previewPanel.IsEditing;
             _settingTreePanel.Enabled = !isEditing;
             _editDefinitionsMenuItem.Enabled = !isEditing;
-            _editDependenciesMenuItem.Enabled = !isEditing;
             UpdateTitle();
         }
 
@@ -514,11 +445,6 @@ namespace ConfigCraft
             EditDefinitions();
         }
 
-        private void OnEditDependenciesMenuItemClick(object sender, EventArgs e)
-        {
-            EditDependencies();
-        }
-
         /// <summary>
         /// 設定ファイルの内容を表示します。入力欄はすべて作り直します。
         /// <paramref name="document"/> は保存する内容の元として使い続けるため、渡した後は変更しないでください。
@@ -531,7 +457,7 @@ namespace ConfigCraft
                 _inputGroup.CommitPendingInputs();
             }
             // 作成に失敗した時に、表示中の内容を失わないように先に作成する。
-            ShowInputGroup(new SettingInputGroup(_ruleSet, document));
+            ShowInputGroup(new SettingInputGroup(_definitions, document));
         }
 
         /// <summary>表示している入力欄を破棄し、新しい入力欄に置き換えます。</summary>

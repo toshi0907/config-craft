@@ -14,7 +14,7 @@ namespace ConfigCraft.Definitions
         // JavaScriptSerializer の RecursionLimit の既定値より小さくする。
         private const int MaxDepth = 50;
 
-        // 1つの設定や依存関係に書く項目の、おおよその数。
+        // 1つの設定に書く項目の、おおよその数。
         private const int PropertyCapacity = 7;
 
         private readonly string _json;

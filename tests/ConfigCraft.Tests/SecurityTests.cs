@@ -3,7 +3,6 @@ using System.Linq;
 using System.Reflection;
 using ConfigCraft.Config;
 using ConfigCraft.Definitions;
-using ConfigCraft.Dependencies;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace ConfigCraft.Tests
@@ -59,32 +58,6 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
-        public void 依存関係ファイルの誤りに値を含めない()
-        {
-            var definitions = new SettingDefinitions(new SettingDefinition[]
-            {
-                new TextDefinition("host"),
-                new FlagDefinition("tls"),
-                new NumberDefinition("port"),
-                new ChoiceDefinition("mode", new[] { "a" })
-            });
-            foreach (string rule in new[]
-            {
-                "\"target\":\"host\",\"disable\":true,\"when\":{\"key\":\"port\",\"equals\":\"" + Secret + "\"}",
-                "\"target\":\"host\",\"disable\":true,\"when\":{\"key\":\"tls\",\"equals\":\"" + Secret + "\"}",
-                "\"target\":\"mode\",\"value\":\"" + Secret + "\",\"when\":{\"key\":\"tls\",\"equals\":1}",
-                "\"target\":\"host\",\"value\":\"" + Secret + ",\",\"when\":{\"key\":\"tls\",\"equals\":1}",
-                "\"target\":\"host\",\"value\":\"" + Secret
-            })
-            {
-                AssertHidden(
-                    AssertError<DependencyException>(
-                        () => DependencyFile.Parse("{\"dependencies\":[{" + rule + "}]}", definitions)),
-                    Secret);
-            }
-        }
-
-        [TestMethod]
         public void 編集中の定義の誤りに値を含めない()
         {
             var draft = new DefinitionDraft(new SettingDefinitions(new[] { new NumberDefinition("k") }));
@@ -94,32 +67,6 @@ namespace ConfigCraft.Tests
             draft.Settings[0].Minimum = string.Empty;
             draft.Settings[0].DecimalPlaces = "98765.4";
             AssertHidden(AssertError<DefinitionDraftException>(() => draft.CreateDefinitions()), "98765");
-        }
-
-        [TestMethod]
-        public void 編集中の依存関係の誤りに値を含めない()
-        {
-            var draft = new DependencyDraft(new SettingDefinitions(new SettingDefinition[]
-            {
-                new NumberDefinition("port"),
-                new ChoiceDefinition("mode", new[] { "a" })
-            }));
-            DependencyRuleDraft rule = draft.AddRule(null);
-            ConditionDraft condition = rule.Condition.Children[0];
-            rule.TargetKey = "mode";
-            rule.HasAssignedValue = true;
-            rule.AssignedValue = Secret;
-            condition.Key = "port";
-            condition.Value = Secret;
-            AssertHidden(AssertError<DefinitionDraftException>(() => draft.ToJson()), Secret);
-
-            condition.Value = "1";
-            AssertHidden(AssertError<DefinitionDraftException>(() => draft.ToJson()), Secret);
-
-            rule.TargetKey = "port";
-            rule.Minimum = Secret;
-            condition.Key = "mode";
-            AssertHidden(AssertError<DefinitionDraftException>(() => draft.ToJson()), Secret);
         }
 
         [TestMethod]

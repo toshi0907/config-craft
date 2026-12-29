@@ -154,21 +154,6 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
-        public void 空欄の時も範囲から外れた初期値で入力範囲を広げない()
-        {
-            SettingInput input = SettingInput.Create(new NumberDefinition("k", 0, 100, initialValue: "50"));
-            var numeric = (NumericUpDown)input.Control;
-            Assert.AreEqual("50", input.Value);
-
-            input.Value = "";
-            input.Definition = new NumberDefinition("k", 0, 100, initialValue: "50").WithRange(0, 10);
-
-            Assert.AreEqual("", input.Value);
-            Assert.AreEqual("", numeric.Text);
-            Assert.AreEqual(10m, numeric.Maximum);
-        }
-
-        [TestMethod]
         public void 数字の元の書き方を残す()
         {
             var input = SettingInput.Create(new NumberDefinition("k"));
@@ -176,64 +161,6 @@ namespace ConfigCraft.Tests
             Type((NumericUpDown)input.Control, "7");
 
             Assert.AreEqual("007", input.Value);
-        }
-
-        [TestMethod]
-        public void 選択肢を差し替えても値を保つ()
-        {
-            var input = SettingInput.Create(new ChoiceDefinition("k", new[] { "a", "b" }));
-            var comboBox = (ComboBox)input.Control;
-            input.Value = "b";
-            int changes = 0;
-            input.ValueChanged += (sender, e) => changes++;
-
-            input.Definition = new ChoiceDefinition("k", new[] { "c" });
-            Assert.AreEqual("b", input.Value);
-            Assert.AreEqual(-1, comboBox.SelectedIndex);
-            Assert.IsNotNull(input.Error);
-
-            input.Definition = new ChoiceDefinition("k", new[] { "c", "b" });
-            Assert.AreEqual(1, comboBox.SelectedIndex);
-            Assert.IsNull(input.Error);
-            Assert.AreEqual(0, changes);
-        }
-
-        [TestMethod]
-        public void 範囲を差し替えても値を保つ()
-        {
-            var input = SettingInput.Create(new NumberDefinition("k", 0, 10));
-            var numeric = (NumericUpDown)input.Control;
-            input.Value = "8";
-
-            input.Definition = new NumberDefinition("k", 0, 5);
-            Assert.AreEqual("8", input.Value);
-            Assert.AreEqual(8m, numeric.Value);
-            Assert.IsNotNull(input.Error);
-
-            input.Value = "3";
-            Assert.AreEqual(5m, numeric.Maximum);
-            Assert.IsNull(input.Error);
-        }
-
-        [TestMethod]
-        public void 変更通知の中で差し替えた定義で検査する()
-        {
-            var input = SettingInput.Create(new NumberDefinition("k", 0, 10));
-            input.ValueChanged += (sender, e) => input.Definition = new NumberDefinition("k", 0, 5);
-
-            Type((NumericUpDown)input.Control, "8");
-
-            Assert.IsNotNull(input.Error);
-        }
-
-        [TestMethod]
-        public void 別の項目の定義への差し替えを拒否する()
-        {
-            var input = SettingInput.Create(new FlagDefinition("k"));
-
-            AssertArgumentError(() => input.Definition = new FlagDefinition("other"));
-            AssertArgumentError(() => input.Definition = new TextDefinition("k"));
-            AssertArgumentError(() => input.Definition = null);
         }
 
         [TestMethod]

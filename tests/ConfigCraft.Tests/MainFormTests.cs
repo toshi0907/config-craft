@@ -8,7 +8,6 @@ using System.Threading;
 using System.Windows.Forms;
 using ConfigCraft.Controls;
 using ConfigCraft.Definitions;
-using ConfigCraft.Dependencies;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace ConfigCraft.Tests
@@ -40,7 +39,7 @@ namespace ConfigCraft.Tests
                     new CategoryDefinition("通信", new[] { "host" }),
                     new CategoryDefinition("詳細", new[] { "port" }, false)
                 });
-            _form = new MainForm(new DependencyRuleSet(definitions, new DependencyRule[0]), _folder, _dialogs);
+            _form = new MainForm(definitions, _folder, _dialogs);
             SplitContainer split = _form.Controls.OfType<SplitContainer>().Single();
             _tree = split.Panel1.Controls.OfType<SettingTreePanel>().Single();
             _preview = split.Panel2.Controls.OfType<PreviewPanel>().Single();
@@ -238,7 +237,7 @@ namespace ConfigCraft.Tests
         {
             var definitions = new SettingDefinitions(
                 Enumerable.Range(1, 12).Select(i => new FlagDefinition("f" + i)), new CategoryDefinition[0]);
-            using (var form = new MainForm(new DependencyRuleSet(definitions, new DependencyRule[0]), _folder, _dialogs))
+            using (var form = new MainForm(definitions, _folder, _dialogs))
             {
                 _dialogs.PathToOpen = GetPath("app.txt");
                 File.WriteAllText(
@@ -594,7 +593,7 @@ namespace ConfigCraft.Tests
                 GetInput<CheckBox>(editor, "_initialValueCheckBox").Checked = true;
                 GetInput<TextBox>(editor, "_initialValueTextBox").Text = "x";
                 GetInput<Button>(editor, "_saveButton").PerformClick();
-                Assert.IsNotNull(editor.SavedRuleSet);
+                Assert.IsNotNull(editor.SavedDefinitions);
             };
 
             MenuStrip menu = _form.Controls.OfType<MenuStrip>().Single();
@@ -666,30 +665,6 @@ namespace ConfigCraft.Tests
             _form.EditDefinitions();
 
             Assert.IsNotNull(_tree.Source.Find("title"));
-        }
-
-        [TestMethod]
-        public void 削除した設定の依存関係を取り除く前に確認する()
-        {
-            WriteSettings();
-            string dependencies =
-                @"{""dependencies"":[{""target"":""name"",""when"":{""key"":""host"",""equals"":""a""},""disable"":true}]}";
-            File.WriteAllText(GetPath("dependencies.json"), dependencies);
-            _dialogs.EditSettings = editor =>
-            {
-                Select(editor, "host");
-                GetInput<Button>(editor, "_removeButton").PerformClick();
-                Assert.IsFalse(editor.SaveDefinitions());
-                StringAssert.Contains(_dialogs.Confirmations.Single(), "1番目");
-                Assert.AreEqual(dependencies, Read("dependencies.json"));
-                _dialogs.IsConfirmed = true;
-                Assert.IsTrue(editor.SaveDefinitions());
-            };
-
-            _form.EditDefinitions();
-
-            Assert.AreEqual("{\r\n  \"dependencies\": []\r\n}\r\n", Read("dependencies.json"));
-            Assert.AreEqual("name=,\r\n", _preview.Text);
         }
 
         [TestMethod]
@@ -831,181 +806,6 @@ namespace ConfigCraft.Tests
 
             StringAssert.Contains(_dialogs.Errors.Single(), "Shift-JIS で保存できない文字");
             Assert.AreEqual(original, Read("settings.json"));
-        }
-
-        [TestMethod]
-        public void 依存関係を画面で追加して入力欄に反映できる()
-        {
-            WriteSettings();
-            Open("app.txt", "host=a,\r\nname=b,\r\n");
-            _dialogs.EditDependencies = editor =>
-            {
-                editor.Show();
-                Assert.IsFalse(GetInput<Button>(editor, "_addConditionButton").Enabled);
-                GetInput<Button>(editor, "_addRuleButton").PerformClick();
-                Assert.IsFalse(editor.SaveDependencies());
-                StringAssert.Contains(_dialogs.Errors.Single(), "対象の設定を選んでください");
-                Assert.IsFalse(File.Exists(GetPath("dependencies.json")));
-                SelectSetting(editor, "_targetComboBox", "name");
-                GetInput<CheckBox>(editor, "_disablesCheckBox").Checked = true;
-                Assert.IsFalse(editor.SaveDependencies());
-
-                // 誤りのある条件を選ぶため、続けて直せる。
-                SelectSetting(editor, "_sourceComboBox", "host");
-                GetInput<ComboBox>(editor, "_valueComboBox").Text = "a";
-                LargeTreeNode rule = GetInput<LargeTreeView>(editor, "_treeView").Nodes[0];
-                StringAssert.EndsWith(rule.Text, "：無効");
-                StringAssert.EndsWith(rule.Nodes[0].Text, " ＝ a");
-                Assert.IsTrue(editor.SaveDependencies());
-            };
-
-            _form.EditDependencies();
-
-            StringAssert.Contains(
-                Read("dependencies.json"),
-                @"{ ""target"": ""name"", ""when"": { ""key"": ""host"", ""equals"": ""a"" }, ""disable"": true }");
-            Assert.IsFalse(_tree.Source.GetState("name").IsEnabled);
-            Assert.AreEqual("host=a,\r\n", _preview.Text);
-            Assert.AreEqual("app.txt* - ConfigCraft", _form.Text);
-        }
-
-        [TestMethod]
-        public void 依存関係の条件を画面で組み合わせて並べ替えられる()
-        {
-            WriteSettings();
-            const string Name = @"{ ""key"": ""name"", ""equals"": ""a"" }";
-            File.WriteAllText(
-                GetPath("dependencies.json"),
-                @"{""dependencies"":[{""target"":""host"",""when"":" + Name + @",""require"":true}]}");
-            _dialogs.EditDependencies = editor =>
-            {
-                editor.Show();
-                LargeTreeView tree = GetInput<LargeTreeView>(editor, "_treeView");
-                GetInput<ComboBox>(editor, "_combinationComboBox").SelectedIndex = 1;
-                GetInput<Button>(editor, "_addConditionButton").PerformClick();
-                GetInput<ComboBox>(editor, "_kindComboBox").SelectedIndex = (int)ConditionKind.All;
-                Assert.IsFalse(GetInput<Button>(editor, "_moveDownButton").Enabled);
-                GetInput<Button>(editor, "_moveUpButton").PerformClick();
-                Assert.AreEqual("【すべて満たす】", tree.Nodes[0].Nodes[0].Text);
-
-                // 組み合わせを選んでいればその中に、値を比べる条件を選んでいればすぐ後ろに加わる。
-                GetInput<Button>(editor, "_addConditionButton").PerformClick();
-                SelectSetting(editor, "_sourceComboBox", "name");
-                GetInput<ComboBox>(editor, "_comparisonComboBox").SelectedIndex = (int)ComparisonOperator.NotEqual;
-                GetInput<Button>(editor, "_addConditionButton").PerformClick();
-                Assert.AreEqual(2, tree.Nodes[0].Nodes[0].Nodes.Count);
-                GetInput<Button>(editor, "_removeButton").PerformClick();
-                Assert.AreSame(tree.Nodes[0].Nodes[0].Nodes[0], tree.SelectedNode);
-                Assert.IsTrue(editor.SaveDependencies());
-            };
-
-            _form.EditDependencies();
-
-            StringAssert.Contains(
-                Read("dependencies.json"),
-                @"""when"": { ""any"": [{ ""all"": [{ ""key"": ""name"", ""notEquals"": """" }] }, " + Name + "] }");
-        }
-
-        [TestMethod]
-        public void 依存関係の編集を保存せずに閉じる前に確認する()
-        {
-            WriteSettings();
-            string dependencies =
-                @"{""dependencies"":[{""target"":""host"",""when"":{""key"":""name"",""equals"":""a""},""disable"":true}]}";
-            File.WriteAllText(GetPath("dependencies.json"), dependencies);
-            _dialogs.EditDependencies = editor =>
-            {
-                editor.Show();
-                // 選んで表示しただけでは、変更したことにならない。
-                LargeTreeView tree = GetInput<LargeTreeView>(editor, "_treeView");
-                tree.SelectedNode = tree.Nodes[0].Nodes[0];
-                editor.Close();
-                Assert.IsFalse(editor.Visible);
-            };
-            _form.EditDependencies();
-            Assert.AreEqual(0, _dialogs.ConfirmedNames.Count);
-
-            _dialogs.EditDependencies = editor =>
-            {
-                editor.Show();
-                GetInput<CheckBox>(editor, "_requiresCheckBox").Checked = true;
-                _dialogs.Answer = DialogResult.Cancel;
-                editor.Close();
-                Assert.IsTrue(editor.Visible);
-                _dialogs.Answer = DialogResult.No;
-                editor.Close();
-                Assert.IsFalse(editor.Visible);
-            };
-            _form.EditDependencies();
-            CollectionAssert.AreEqual(
-                new[] { "dependencies.json", "dependencies.json" }, _dialogs.ConfirmedNames);
-            Assert.AreEqual(dependencies, Read("dependencies.json"));
-        }
-
-        [TestMethod]
-        public void 編集中にほかで変えられた定義ファイルを上書きしない()
-        {
-            WriteSettings();
-            const string Rule =
-                @"{""dependencies"":[{""target"":""host"",""when"":{""key"":""name"",""equals"":""a""},""disable"":true}]}";
-            string settings = Read("settings.json");
-            _dialogs.EditDependencies = editor =>
-            {
-                // 開いた時にはなかったファイルが作られた場合。
-                File.WriteAllText(GetPath("dependencies.json"), Rule);
-                Assert.IsFalse(editor.SaveDependencies());
-                StringAssert.Contains(_dialogs.Errors.Last(), "「dependencies.json」がほかで変えられた");
-                Assert.AreEqual(Rule, Read("dependencies.json"));
-                File.Delete(GetPath("dependencies.json"));
-
-                File.WriteAllText(GetPath("settings.json"), settings.Replace("\"name\", \"type\"", "\"x\", \"type\""), Encoding.GetEncoding(932));
-                Assert.AreNotEqual(settings, Read("settings.json"));
-                Assert.IsFalse(editor.SaveDependencies());
-                StringAssert.Contains(_dialogs.Errors.Last(), "「settings.json」がほかで変えられた");
-                Assert.IsFalse(File.Exists(GetPath("dependencies.json")));
-
-                File.WriteAllText(GetPath("settings.json"), settings, Encoding.GetEncoding(932));
-                Assert.IsTrue(editor.SaveDependencies());
-                Assert.IsTrue(editor.SaveDependencies());
-            };
-            _form.EditDependencies();
-            Assert.AreEqual(2, _dialogs.Errors.Count);
-        }
-
-        [TestMethod]
-        public void ほかで取り除かれた設定の入力を失う前に確認する()
-        {
-            WriteSettings();
-            File.WriteAllText(
-                GetPath("settings.json"),
-                Read("settings.json").Replace("\"name\", \"type\"", "\"x\", \"type\""),
-                Encoding.GetEncoding(932));
-            int count = 0;
-            _dialogs.EditDependencies = editor =>
-            {
-                count++;
-                Assert.IsTrue(editor.SaveDependencies());
-            };
-            _tree.Source.Find("name").Control.Text = "入力した値";
-
-            _form.EditDependencies();
-            StringAssert.Contains(_dialogs.Confirmations.Single(), "name");
-            Assert.AreEqual(0, count);
-            Assert.AreEqual("入力した値", _tree.Source.Find("name").Value);
-
-            _dialogs.IsConfirmed = true;
-            _form.EditDependencies();
-            Assert.AreEqual(1, count);
-            Assert.IsNotNull(_tree.Source.Find("x"));
-        }
-
-        [TestMethod]
-        public void 依存関係ファイルに誤りがあれば編集する画面を開かない()
-        {
-            WriteSettings();
-            File.WriteAllText(GetPath("dependencies.json"), "{");
-            _form.EditDependencies();
-            StringAssert.Contains(_dialogs.Errors.Single(), "「dependencies.json」を読み込めません。");
         }
 
         [TestMethod]
@@ -1351,6 +1151,7 @@ namespace ConfigCraft.Tests
         {
             WriteSettings();
             string original = Read("settings.json");
+            bool saves = false;
             _dialogs.EditSettings = editor =>
             {
                 Select(editor, "name");
@@ -1380,7 +1181,7 @@ namespace ConfigCraft.Tests
                 Assert.AreEqual("1 件の設定をカテゴリに振り分けました。", _dialogs.Messages.Last());
                 Assert.AreEqual(2, tree.Nodes.Count);
                 Assert.AreEqual(original, Read("settings.json"));
-                if (_dialogs.IsConfirmed)
+                if (saves)
                 {
                     Assert.IsTrue(editor.SaveDefinitions());
                 }
@@ -1397,7 +1198,7 @@ namespace ConfigCraft.Tests
 
             _dialogs.Errors.Clear();
             _dialogs.Messages.Clear();
-            _dialogs.IsConfirmed = true;
+            saves = true;
             _form.EditDefinitions();
             SettingDefinitions definitions = SettingDefinitions.Parse(Read("settings.json"));
             Assert.AreEqual("詳細", definitions.FindCategory("name").Name);
@@ -1446,13 +1247,6 @@ namespace ConfigCraft.Tests
             T input = GetDescendants(editor).OfType<T>().Single(c => c.Name == name);
             Assert.AreNotEqual(IntPtr.Zero, input.Handle);
             return input;
-        }
-
-        private static void SelectSetting(DependencyEditorForm editor, string inputName, string key)
-        {
-            var input = GetInput<ComboBox>(editor, inputName);
-            input.SelectedItem = input.Items.Cast<object>()
-                .Single(i => i.ToString() == key || i.ToString().EndsWith("（" + key + "）"));
         }
 
         private static void Select(SettingsEditorForm editor, string key)
@@ -1550,7 +1344,6 @@ namespace ConfigCraft.Tests
             {
                 Errors = new List<string>();
                 Messages = new List<string>();
-                Confirmations = new List<string>();
                 ConfirmedNames = new List<string>();
                 Answer = DialogResult.No;
             }
@@ -1574,19 +1367,10 @@ namespace ConfigCraft.Tests
             /// <summary>設定定義ファイルを編集する画面を表示した時に行う操作。</summary>
             public Action<SettingsEditorForm> EditSettings { get; set; }
 
-            /// <summary>依存関係ファイルを編集する画面を表示した時に行う操作。</summary>
-            public Action<DependencyEditorForm> EditDependencies { get; set; }
-
             /// <summary>設定定義ファイルにない設定を登録する画面を表示した時に行う操作。</summary>
             public Action<RegistrationForm> Register { get; set; }
 
             public int RegistrationCount { get; private set; }
-
-            /// <summary>操作を続けてよいかどうかの確認に答えたことにする結果。</summary>
-            public bool IsConfirmed { get; set; }
-
-            /// <summary>操作を続けてよいかどうかを尋ねた時のメッセージ。</summary>
-            public List<string> Confirmations { get; private set; }
 
             /// <summary>未保存の変更の確認に答えたことにする結果。</summary>
             public DialogResult Answer { get; set; }
@@ -1612,20 +1396,9 @@ namespace ConfigCraft.Tests
                 return Answer;
             }
 
-            public bool Confirm(IWin32Window owner, string message)
-            {
-                Confirmations.Add(message);
-                return IsConfirmed;
-            }
-
             public void ShowSettingsEditor(IWin32Window owner, SettingsEditorForm editor)
             {
                 EditSettings(editor);
-            }
-
-            public void ShowDependencyEditor(IWin32Window owner, DependencyEditorForm editor)
-            {
-                EditDependencies(editor);
             }
 
             public void ShowRegistration(IWin32Window owner, RegistrationForm form)

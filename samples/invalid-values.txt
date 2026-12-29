@@ -13,12 +13,5 @@ text_max_length=12345678901,
 choice_basic=none,
 choice_default=特大,
 
-# 依存関係で選択肢と範囲が変わり、合わなくなる値(2件)
-dep_level=90,
-dep_mode=safe,
-options_target=high,
-range_target=500,
-combined_target=限定,
-
 # 未入力の必須の設定。エラーを表示しますが、保存は妨げません。
 required_text=,

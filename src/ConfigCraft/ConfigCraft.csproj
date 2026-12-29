@@ -75,9 +75,8 @@
       <SubType>Component</SubType>
     </Compile>
     <Compile Include="Controls\TextInput.cs" />
+    <Compile Include="DefinitionFile.cs" />
     <Compile Include="DefinitionFileException.cs" />
-    <Compile Include="DefinitionFiles.cs" />
-    <Compile Include="DefinitionUpdate.cs" />
     <Compile Include="Definitions\CategoryDefinition.cs" />
     <Compile Include="Definitions\CategoryDraft.cs" />
     <Compile Include="Definitions\CategoryMatcher.cs" />
@@ -97,24 +96,6 @@
     <Compile Include="Definitions\UnregisteredSetting.cs" />
     <Compile Include="Definitions\UnregisteredSettings.cs" />
     <Compile Include="Definitions\WrittenSettings.cs" />
-    <Compile Include="Dependencies\ConditionDraft.cs" />
-    <Compile Include="Dependencies\DependencyCondition.cs" />
-    <Compile Include="Dependencies\DependencyDraft.cs" />
-    <Compile Include="Dependencies\DependencyEvaluator.cs" />
-    <Compile Include="Dependencies\DependencyException.cs" />
-    <Compile Include="Dependencies\DependencyFile.cs" />
-    <Compile Include="Dependencies\DependencyFileRewriter.cs" />
-    <Compile Include="Dependencies\DependencyRule.cs" />
-    <Compile Include="Dependencies\DependencyRuleDraft.cs" />
-    <Compile Include="Dependencies\DependencyRuleException.cs" />
-    <Compile Include="Dependencies\DependencyRuleSet.cs" />
-    <Compile Include="Dependencies\SettingState.cs" />
-    <Compile Include="DependencyEditorForm.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="DependencyEditorForm.Designer.cs">
-      <DependentUpon>DependencyEditorForm.cs</DependentUpon>
-    </Compile>
     <Compile Include="FileDialogs.cs" />
     <Compile Include="IFileDialogs.cs" />
     <Compile Include="LargeList.cs" />
@@ -144,8 +125,9 @@
     <Compile Include="SettingsEditorForm.Designer.cs">
       <DependentUpon>SettingsEditorForm.cs</DependentUpon>
     </Compile>
-    <Compile Include="SettingChoice.cs" />
     <Compile Include="UnexpectedErrors.cs" />
+    <Compile Include="Values\SettingState.cs" />
+    <Compile Include="Values\SettingValues.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config" />

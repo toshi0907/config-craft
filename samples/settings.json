@@ -1,9 +1,8 @@
 {
   "categories": [
     { "name": "種類と入力の制限", "patterns": ["^(flag|number|text|choice|fixed)_", "(?i)^NEW_OPTION$"] },
-    { "name": "依存関係", "checked": true, "patterns": ["^new_(level|option)"] },
     { "name": "最初はオフのカテゴリ", "checked": false },
-    { "name": "設定のないカテゴリ" },
+    { "name": "設定のないカテゴリ", "patterns": ["^new_(level|option)"] },
     { "name": "上位カテゴリ" },
     { "name": "下位カテゴリA", "parent": "上位カテゴリ" },
     { "name": "Aの下位カテゴリ", "parent": "下位カテゴリA" },
@@ -74,89 +73,12 @@
     },
 
     {
-      "key": "dep_switch", "type": "flag", "category": "依存関係",
-      "label": "【条件】スイッチ", "description": "下の設定の状態を変えるための、条件に使う設定です。"
-    },
-    {
-      "key": "dep_level", "type": "number", "category": "依存関係", "min": 0, "max": 100, "step": 10, "default": 30,
-      "label": "【条件】レベル", "description": "下の設定の状態を変えるための、条件に使う設定です。"
-    },
-    {
-      "key": "dep_mode", "type": "choice", "category": "依存関係",
-      "options": ["standard", "fast", "safe"],
-      "label": "【条件】モード", "description": "下の設定の状態を変えるための、条件に使う設定です。"
-    },
-    {
-      "key": "dep_name", "type": "text", "category": "依存関係",
-      "label": "【条件】名前", "description": "下の設定の状態を変えるための、条件に使う設定です。"
-    },
-    {
-      "key": "disable_target", "type": "text", "category": "依存関係", "required": true, "default": "有効",
-      "label": "disable", "description": "スイッチが 0 の間、無効になります。必須ですが、無効な間は「*」を付けません。"
-    },
-    {
-      "key": "disable_chain", "type": "text", "category": "依存関係",
-      "label": "disable（連鎖）", "description": "「disable」の値が空の間、無効になります。無効な設定の値は空として扱うため、「disable」と一緒に無効になります。"
-    },
-    {
-      "key": "require_target", "type": "text", "category": "依存関係",
-      "label": "require", "description": "モードが standard 以外の間、必須になります。"
-    },
-    {
-      "key": "options_target", "type": "choice", "category": "依存関係",
-      "options": ["low", "medium", "high"], "default": "high",
-      "label": "options", "description": "モードが safe の間、選択肢が low と medium だけになります。"
-    },
-    {
-      "key": "range_target", "type": "number", "category": "依存関係",
-      "min": 0, "max": 1000, "step": 50, "default": 500,
-      "label": "min・max", "description": "範囲は 0～1000 です。レベルが 80 以上の間は 0～100、20 以下の間は 600～900 に変わります。"
-    },
-    {
-      "key": "value_target", "type": "text", "category": "依存関係",
-      "label": "value", "description": "スイッチを 1 にした時に「自動設定」になります。その後は変更できます。"
-    },
-    {
-      "key": "value_chain", "type": "text", "category": "依存関係",
-      "label": "value（連鎖）", "description": "「value」の値が「自動設定」になった時に「連鎖して設定」になります。"
-    },
-    {
-      "key": "all_target", "type": "text", "category": "依存関係",
-      "label": "all", "description": "スイッチが 1 で、レベルが 50 以上 70 以下の間、無効になります。"
-    },
-    {
-      "key": "any_target", "type": "text", "category": "依存関係",
-      "label": "any（入れ子）", "description": "モードが fast か、スイッチが 1 で名前が空でない間、必須になります。"
-    },
-    {
-      "key": "combined_target", "type": "choice", "category": "依存関係",
-      "options": ["自由A", "自由B", "限定"],
-      "label": "複数の効果", "description": "モードが safe の間、選択肢が「限定」だけの必須の設定になります。値も自動で「限定」になります。"
-    },
-    {
-      "key": "priority_target", "type": "text", "category": "依存関係",
-      "label": "規則の優先順位", "description": "モードを fast にすると「1番目の規則」、スイッチを 1 にすると「2番目の規則」になります。モードが fast の間は、スイッチを 1 にしても変わりません。"
-    },
-    {
-      "key": "check_source", "type": "text", "category": "依存関係", "checked": false,
-      "label": "【条件】チェック", "description": "左のチェックボックスで、下の設定の状態を変えるための、条件に使う設定です。"
-    },
-    {
-      "key": "check_target", "type": "text", "category": "依存関係", "checked": false,
-      "label": "checked", "description": "「【条件】チェック」にチェックを付けた時に、チェックが付き、値が「自動でオン」になります。その後は変更できます。"
-    },
-    {
-      "key": "check_disable", "type": "text", "category": "依存関係",
-      "label": "disable（チェックが条件）", "description": "「【条件】チェック」にチェックが付いていない間、無効になります。"
-    },
-
-    {
       "key": "hidden_required", "type": "text", "category": "最初はオフのカテゴリ", "required": true,
       "label": "非表示の間は検査しない必須の設定", "description": "カテゴリのチェックを付けると、未入力のエラーを表示します。"
     },
     {
       "key": "hidden_flag", "type": "flag", "category": "最初はオフのカテゴリ", "default": 1,
-      "label": "非表示の間は値が空になる条件", "description": "カテゴリのチェックを付けると条件を満たし、「カテゴリの切り替えによる value」の値を設定します。"
+      "label": "非表示の間は書かない設定", "description": "カテゴリのチェックを付けると表示され、初期値の 1 をファイルに書きます。"
     },
 
     {
@@ -187,10 +109,6 @@
     {
       "key": "required_number", "type": "number", "required": true, "min": 1, "max": 10, "default": 5,
       "label": "必須（初期値あり）", "description": "初期値が入るため、最初からエラーにはなりません。"
-    },
-    {
-      "key": "category_value", "type": "text",
-      "label": "カテゴリの切り替えによる value", "description": "「最初はオフのカテゴリ」にチェックを付けると「表示された」になります。"
     },
     {
       "key": "long_label", "type": "text",

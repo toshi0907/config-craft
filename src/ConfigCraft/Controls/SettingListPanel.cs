@@ -4,7 +4,7 @@ using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 using ConfigCraft.Definitions;
-using ConfigCraft.Dependencies;
+using ConfigCraft.Values;
 
 namespace ConfigCraft.Controls
 {
@@ -182,12 +182,11 @@ namespace ConfigCraft.Controls
         /// <returns>選べれば true。</returns>
         internal bool SelectFirstInput()
         {
-            Row row = FindNextRow(-1, 1);
-            if (row == null)
+            if (_rows.Count == 0)
             {
                 return false;
             }
-            SelectRow(row, false);
+            SelectRow(_rows[0], false);
             return true;
         }
 
@@ -621,13 +620,10 @@ namespace ConfigCraft.Controls
         {
             if (row.Setting != null)
             {
-                SettingState state = _source.GetState(row.Place);
-                // 無効な設定は未入力でもエラーにならないため、必須として見せない。
-                row.RequiredMark.Visible = state.IsEnabled && state.IsRequired;
+                row.RequiredMark.Visible = row.Place.Definition.IsRequired;
                 if (row.Check != null)
                 {
                     row.Check.Checked = _source.IsSettingChecked(row.Place);
-                    row.Check.Enabled = state.IsEnabled;
                 }
             }
             else
@@ -691,20 +687,6 @@ namespace ConfigCraft.Controls
             return row.Setting == null || _source.GetState(row.Place).CanInput;
         }
 
-        /// <summary>操作できる次の行を返します。なければ null を返します。</summary>
-        private Row FindNextRow(int index, int step)
-        {
-            for (int i = index + step; i >= 0 && i < _rows.Count; i += step)
-            {
-                Row row = _rows[i];
-                if (row.Setting == null || _source.GetState(row.Place).IsEnabled)
-                {
-                    return row;
-                }
-            }
-            return null;
-        }
-
         /// <summary>設定の行ではチェックボックス、入力欄の順に、次に操作できるものを選びます。</summary>
         private bool SelectNext(Row focused, bool forward)
         {
@@ -715,12 +697,12 @@ namespace ConfigCraft.Controls
                 SelectRow(focused, !forward);
                 return true;
             }
-            Row row = FindNextRow(focused.Index, forward ? 1 : -1);
-            if (row == null)
+            int next = focused.Index + (forward ? 1 : -1);
+            if (next < 0 || next >= _rows.Count)
             {
                 return false;
             }
-            SelectRow(row, forward);
+            SelectRow(_rows[next], forward);
             return true;
         }
 

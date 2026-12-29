@@ -237,7 +237,7 @@ namespace ConfigCraft.Definitions
 
         /// <summary>入力された数字を読み取ります。空なら null を返します。</summary>
         /// <exception cref="ArgumentException">数字ではありません。</exception>
-        internal static decimal? ParseNumber(string name, string text)
+        private static decimal? ParseNumber(string name, string text)
         {
             text = text.Trim();
             if (text.Length == 0)

@@ -47,11 +47,7 @@
     <Compile Include="ConfigEncodingTests.cs" />
     <Compile Include="ConfigFileTests.cs" />
     <Compile Include="DefinitionDraftTests.cs" />
-    <Compile Include="DefinitionFilesTests.cs" />
-    <Compile Include="DefinitionUpdateTests.cs" />
-    <Compile Include="DependencyDraftTests.cs" />
-    <Compile Include="DependencyEvaluatorTests.cs" />
-    <Compile Include="DependencyFileTests.cs" />
+    <Compile Include="DefinitionFileTests.cs" />
     <Compile Include="DocumentEditTests.cs" />
     <Compile Include="FixedSettingTests.cs" />
     <Compile Include="LargeControlTests.cs" />
@@ -65,6 +61,7 @@
     <Compile Include="SettingInputGroupTests.cs" />
     <Compile Include="SettingInputTests.cs" />
     <Compile Include="SettingTreePanelTests.cs" />
+    <Compile Include="SettingValuesTests.cs" />
     <Compile Include="SharedSettingTests.cs" />
     <Compile Include="UnregisteredSettingsTests.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
@@ -72,10 +69,6 @@
   <ItemGroup>
     <None Include="..\..\samples\category.txt">
       <Link>samples\category.txt</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
-    <None Include="..\..\samples\dependencies.json">
-      <Link>samples\dependencies.json</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <None Include="..\..\samples\invalid-format.txt">

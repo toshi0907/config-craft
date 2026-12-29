@@ -21,15 +21,8 @@ namespace ConfigCraft
         /// <returns>保存するなら Yes、保存しないなら No、元の操作を取り消すなら Cancel。</returns>
         DialogResult ConfirmSave(IWin32Window owner, string fileName);
 
-        /// <summary>操作を続けてよいかどうかを尋ねます。</summary>
-        /// <returns>続けるなら true。取り消すなら false。</returns>
-        bool Confirm(IWin32Window owner, string message);
-
         /// <summary>設定定義ファイルを編集する画面を表示し、閉じるまで待ちます。</summary>
         void ShowSettingsEditor(IWin32Window owner, SettingsEditorForm editor);
-
-        /// <summary>依存関係ファイルを編集する画面を表示し、閉じるまで待ちます。</summary>
-        void ShowDependencyEditor(IWin32Window owner, DependencyEditorForm editor);
 
         /// <summary>設定定義ファイルにない設定を登録する画面を表示し、閉じるまで待ちます。</summary>
         void ShowRegistration(IWin32Window owner, RegistrationForm form);

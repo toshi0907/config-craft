@@ -7,7 +7,6 @@ using System.Windows.Forms;
 using ConfigCraft.Config;
 using ConfigCraft.Controls;
 using ConfigCraft.Definitions;
-using ConfigCraft.Dependencies;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace ConfigCraft.Tests
@@ -256,7 +255,7 @@ namespace ConfigCraft.Tests
             var definitions = new SettingDefinitions(
                 Enumerable.Range(0, 100).Select(i => new NumberDefinition("k" + i, 0, 1000)));
             _group = new SettingInputGroup(
-                new DependencyRuleSet(definitions, new DependencyRule[0]), new ConfigDocument());
+                definitions, new ConfigDocument());
             _panel.Source = _group;
             _panel.CreateControl();
             _group.Find("k0").Control.Controls.OfType<TextBox>().Single().Text = "7";
@@ -288,7 +287,7 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
-        public void 無効な設定はチェックも操作できない()
+        public void チェックを外した設定の入力欄を飛ばして移る()
         {
             ShowMany(60);
             _group.SetCategoryChecked("多い", true);
@@ -305,16 +304,6 @@ namespace ConfigCraft.Tests
                 Assert.IsTrue(Check("k1").Focused);
                 Assert.IsTrue(PressKey(Keys.Tab | Keys.Shift));
                 Assert.IsTrue(Check("k0").Focused);
-
-                _panel.SelectSetting(_panel.Source.Definitions.GetPlaces("k51")[0]);
-                Assert.IsTrue(Check("k51").Checked);
-                Assert.IsFalse(Check("k51").Enabled);
-                _group.SetSettingChecked("none", false);
-                // チェックを外した設定の値は、条件の中では空のまま変わらない。
-                Assert.IsFalse(Check("k51").Enabled);
-                _group.SetSettingChecked("none", true);
-                _group.Find("none").Value = "x";
-                Assert.IsTrue(Check("k51").Enabled);
                 form.Controls.Remove(_panel);
             }
         }
@@ -336,10 +325,8 @@ namespace ConfigCraft.Tests
                 {
                     // 行ごとに、チェックボックス、入力欄の順に移る。
                     Assert.IsTrue(PressKey(Keys.Tab));
-                    Assert.IsTrue(Check("k" + (i == 51 ? 52 : i)).Focused);
+                    Assert.IsTrue(Check("k" + i).Focused);
                     Assert.IsTrue(PressKey(Keys.Tab));
-                    // 無効な設定は飛ばす。
-                    i += i == 51 ? 1 : 0;
                     Assert.AreEqual("k" + i, FocusedKey);
                     Control input = _group.Find("k" + i).Control;
                     Assert.IsTrue(input.Top >= 0 && input.Bottom <= input.Parent.Height, "k" + i);
@@ -349,7 +336,6 @@ namespace ConfigCraft.Tests
                     Assert.IsTrue(PressKey(Keys.Tab | Keys.Shift));
                     Assert.IsTrue(Check(FocusedKey).Focused);
                     Assert.IsTrue(PressKey(Keys.Tab | Keys.Shift));
-                    i -= i == 51 ? 1 : 0;
                     Assert.AreEqual("k" + i, FocusedKey);
                 }
 
@@ -371,8 +357,7 @@ namespace ConfigCraft.Tests
                     "c" + i, i == 99 ? new[] { "k" } : new string[0], true, i == 0 ? null : "c" + (i - 1)))
                 .ToArray();
             _group = new SettingInputGroup(
-                new DependencyRuleSet(
-                    new SettingDefinitions(new[] { new TextDefinition("k") }, categories), new DependencyRule[0]),
+                new SettingDefinitions(new[] { new TextDefinition("k") }, categories),
                 new ConfigDocument());
             _panel.Source = _group;
             // スクロールバーは、ウィンドウを作るまで表示されない。
@@ -387,39 +372,15 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
-        public void 必須かどうかが変わると印も変わる()
+        public void 必須の設定にだけ印を表示する()
         {
-            Show("tls=0,", @"{""target"":""host"",""require"":true,""when"":{""key"":""tls"",""equals"":1}}");
-            Assert.IsFalse(IsMarked("host"));
-
-            _group.Find("tls").Value = "1";
-            Assert.IsTrue(IsMarked("host"));
-            Assert.AreEqual("*", Mark("host").Text);
-            Assert.AreEqual(Color.Red, Mark("host").ForeColor);
-            Assert.AreEqual(Name("host").Top, Mark("host").Top);
-
-            _group.Find("tls").Value = "0";
-            Assert.IsFalse(IsMarked("host"));
-
+            Show("name=,\nmemo=,");
             Select("（カテゴリなし）");
             Assert.IsTrue(IsMarked("name"));
+            Assert.AreEqual("*", Mark("name").Text);
+            Assert.AreEqual(Color.Red, Mark("name").ForeColor);
+            Assert.AreEqual(Name("name").Top, Mark("name").Top);
             Assert.IsFalse(IsMarked("memo"));
-        }
-
-        [TestMethod]
-        public void 無効な間は必須の印を表示しない()
-        {
-            Show("tls=0,\nlevel=1,", @"{""target"":""level"",""disable"":true,""when"":{""key"":""tls"",""equals"":1}}");
-            Select("詳細");
-            Assert.IsTrue(IsMarked("level"));
-
-            _group.Find("tls").Value = "1";
-            Assert.IsFalse(IsMarked("level"));
-            Assert.IsTrue(Name("level").Visible);
-            Assert.IsFalse(_group.Find("level").Control.Enabled);
-
-            _group.Find("tls").Value = "0";
-            Assert.IsTrue(IsMarked("level"));
         }
 
         [TestMethod]
@@ -449,7 +410,7 @@ namespace ConfigCraft.Tests
                 new TextDefinition("short")
             });
             _group = new SettingInputGroup(
-                new DependencyRuleSet(definitions, new DependencyRule[0]), new ConfigDocument());
+                definitions, new ConfigDocument());
             _panel.Source = _group;
 
             Assert.IsTrue(Name("long").Height >= Name("short").Height * 2);
@@ -465,7 +426,7 @@ namespace ConfigCraft.Tests
                 new TextDefinition("tall", null, string.Join("\n", Enumerable.Repeat("行", 100)))
             });
             _group = new SettingInputGroup(
-                new DependencyRuleSet(definitions, new DependencyRule[0]), new ConfigDocument());
+                definitions, new ConfigDocument());
             _panel.Source = _group;
             _panel.CreateControl();
 
@@ -538,7 +499,7 @@ namespace ConfigCraft.Tests
             SettingInputGroup previous = _group;
             Control input = previous.Find("name").Control;
 
-            _group = CreateGroup("name=new,", "");
+            _group = CreateGroup("name=new,");
             _panel.Source = _group;
 
             // 選んでいたカテゴリは引き継ぐ。
@@ -583,7 +544,7 @@ namespace ConfigCraft.Tests
         public void 設定が1つもない定義も表示できる()
         {
             _group = new SettingInputGroup(
-                new DependencyRuleSet(new SettingDefinitions(new SettingDefinition[0]), new DependencyRule[0]),
+                new SettingDefinitions(new SettingDefinition[0]),
                 new ConfigDocument());
 
             _panel.Source = _group;
@@ -592,9 +553,9 @@ namespace ConfigCraft.Tests
             Assert.AreEqual(0, ShownKeys.Length);
         }
 
-        private void Show(string config, string dependencies = "")
+        private void Show(string config)
         {
-            _group = CreateGroup(config, dependencies);
+            _group = CreateGroup(config);
             _panel.Source = _group;
         }
 
@@ -611,11 +572,11 @@ namespace ConfigCraft.Tests
                     new CategoryDefinition("子2", new[] { "c2" }, true, "親")
                 });
             _group = new SettingInputGroup(
-                new DependencyRuleSet(definitions, new DependencyRule[0]), new ConfigDocument());
+                definitions, new ConfigDocument());
             _panel.Source = _group;
         }
 
-        private static SettingInputGroup CreateGroup(string config, string dependencies)
+        private static SettingInputGroup CreateGroup(string config)
         {
             var definitions = new SettingDefinitions(
                 new SettingDefinition[]
@@ -635,25 +596,18 @@ namespace ConfigCraft.Tests
                     new CategoryDefinition("空", new string[0])
                 });
             return new SettingInputGroup(
-                DependencyFile.Parse(@"{""dependencies"":[" + dependencies + "]}", definitions),
+                definitions,
                 ConfigDocument.Parse(config));
         }
 
-        /// <summary>カテゴリ「多い」に count 件の文字の設定 k0、k1、… を持ち、k51 だけが無効な状態を表示します。</summary>
+        /// <summary>カテゴリ「多い」に count 件の文字の設定 k0、k1、… を持つ状態を表示します。</summary>
         private void ShowMany(int count)
         {
             List<TextDefinition> items = Enumerable.Range(0, count).Select(i => new TextDefinition("k" + i)).ToList();
-            var none = new TextDefinition("none");
-            var rules = new List<DependencyRule>
-            {
-                new DependencyRule(
-                    items[51], new ComparisonCondition(none, ComparisonOperator.Equal, string.Empty), true)
-            };
             _group = new SettingInputGroup(
-                new DependencyRuleSet(
-                    new SettingDefinitions(
-                        items.Concat(new[] { none }), new[] { new CategoryDefinition("多い", items.Select(d => d.Key)) }),
-                    rules),
+                new SettingDefinitions(
+                    items.Concat(new[] { new TextDefinition("none") }),
+                    new[] { new CategoryDefinition("多い", items.Select(d => d.Key)) }),
                 new ConfigDocument());
             _panel.Source = _group;
         }

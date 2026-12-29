@@ -4,24 +4,21 @@ using System.Linq;
 using ConfigCraft.Config;
 using ConfigCraft.Definitions;
 
-namespace ConfigCraft.Dependencies
+namespace ConfigCraft.Values
 {
     /// <summary>
-    /// 定義されたすべての設定の値を保持し、値やカテゴリのチェックの変更に応じて依存関係を処理します。
+    /// 定義されたすべての設定の値とチェック、カテゴリのチェックを保持します。
     /// 値と設定のチェックは、設定を登録したカテゴリごと（<see cref="SettingPlace"/>）に別々に持ちます。
-    /// 依存関係の効果は、対象の設定のすべての箇所に反映します。
-    /// 条件には、有効でチェックが付いている箇所のうち、最初のものの値を使います。
-    /// 属するカテゴリか、その上位のカテゴリのチェックが外れている設定は、無効な設定として扱います。
+    /// 属するカテゴリか、その上位のカテゴリのチェックが外れている設定は表示せず、保存もしません。
     /// 固定値の設定（<see cref="FixedDefinition"/>）の値は、行を書くなら 1、書かないなら 0 です。
-    /// 設定や依存関係が多くても遅くならないように、変更の影響がある設定だけを評価し直します。
+    /// 設定が多くても遅くならないように、変更の影響がある設定だけを調べ直します。
     /// </summary>
-    public sealed class DependencyEvaluator
+    public sealed class SettingValues
     {
         // 値が食い違う相手として、エラーに表示するカテゴリの数。多すぎるとメッセージが画面に収まらない。
         private const int MaxShownConflicts = 5;
 
         private readonly SettingDefinitions _definitions;
-        private readonly DependencyRuleSet _ruleSet;
         private readonly Dictionary<SettingPlace, string> _values;
         private readonly Dictionary<string, bool> _categoryChecked;
 
@@ -30,9 +27,6 @@ namespace ConfigCraft.Dependencies
 
         // 設定のチェックが付いているかどうか。固定値の設定は、値が行を書くかどうかを表すため、常に true。
         private readonly Dictionary<SettingPlace, bool> _checked;
-
-        private readonly Dictionary<SettingPlace, bool> _enabled;
-        private readonly HashSet<DependencyRule> _satisfied = new HashSet<DependencyRule>();
 
         // 今の状態から求めた、値に問題がある箇所と、保存を妨げる箇所。
         private readonly HashSet<SettingPlace> _errorPlaces = new HashSet<SettingPlace>();
@@ -54,12 +48,6 @@ namespace ConfigCraft.Dependencies
         // _source の、キーごとの最後の行の値。使うまで作成しない。
         private Dictionary<string, string> _lastSourceValues;
 
-        // 条件の評価に渡す GetEffectiveValue。呼び出すたびに作り直さないように、覚えておく。
-        private readonly Func<string, string> _getEffectiveValue;
-
-        // 変更を取り消す処理。変更していなければ null。
-        private List<Action> _undo;
-
         // 作成した時か、最後に保存した時に、保存の対象だった箇所の値。
         private Dictionary<SettingPlace, string> _savedValues;
 
@@ -75,30 +63,26 @@ namespace ConfigCraft.Dependencies
         /// <summary>
         /// 設定ファイルの値で作成します。ファイルにない設定は初期値にします。
         /// ただし、ファイルに設定が1つでもあれば、ファイルにない固定値の設定は 0 にします。
-        /// この時点で条件を満たしていても、値の自動設定は行いません。
         /// 設定のチェックは、ファイルに設定が1つもなければ定義の初期状態に、あれば、その設定がファイルにあるかどうかに合わせます。
-        /// ただし、無効か非表示のためファイルにない設定は、定義の初期状態にします。
+        /// ただし、非表示のためファイルにない設定は、定義の初期状態にします。
         /// 複数のカテゴリに登録した設定は、「記載済」の行があれば、それが示すカテゴリの箇所だけを、ファイルにあるものとして扱います。
-        /// ほかの箇所にも、後で有効にした時に食い違わないように、同じ値を入れます。
+        /// ほかの箇所にも、後でチェックを付けた時に食い違わないように、同じ値を入れます。
         /// カテゴリのチェックは、紐づく設定がファイルにあるかどうかに合わせます。
         /// ファイルに設定が1つもない場合と、紐づく設定がないカテゴリは、定義の初期状態にします。
         /// ただし、下位のカテゴリに紐づく設定がファイルにあるカテゴリは、常にチェックします。
         /// </summary>
-        public DependencyEvaluator(DependencyRuleSet ruleSet, ConfigDocument document)
+        public SettingValues(SettingDefinitions definitions, ConfigDocument document)
         {
-            if (ruleSet == null)
+            if (definitions == null)
             {
-                throw new ArgumentNullException("ruleSet");
+                throw new ArgumentNullException("definitions");
             }
             if (document == null)
             {
                 throw new ArgumentNullException("document");
             }
-            _definitions = ruleSet.Definitions;
-            _ruleSet = ruleSet;
-            _enabled = new Dictionary<SettingPlace, bool>(_definitions.Places.Count);
+            _definitions = definitions;
             _checked = new Dictionary<SettingPlace, bool>(_definitions.Places.Count);
-            _getEffectiveValue = GetEffectiveValue;
             _source = document;
             _sourceHasEntries = document.Entries.Any();
             bool isNewFile = !_sourceHasEntries;
@@ -121,26 +105,22 @@ namespace ConfigCraft.Dependencies
             {
                 _checked.Add(place, place.Definition.IsCheckedInitially || _writtenPlaces.Contains(place));
             }
-            EvaluateAll(isNewFile ? new HashSet<SettingPlace>() : FindUnwrittenPlaces(_writtenPlaces));
+            InitializeVisibility(isNewFile ? new HashSet<SettingPlace>() : FindUnwrittenPlaces(_writtenPlaces));
             KeepSavedValues();
             UpdateAllStatuses();
         }
 
         /// <summary>
-        /// 定義と依存関係だけを差し替え、編集中の値とカテゴリのチェックを引き継いで作成します。
-        /// ファイルを開いた時と同じく、条件を満たしていても値の自動設定は行いません。
+        /// 定義だけを差し替え、編集中の値とカテゴリのチェックを引き継いで作成します。
         /// </summary>
-        private DependencyEvaluator(
-            DependencyEvaluator previous,
-            DependencyRuleSet ruleSet,
+        private SettingValues(
+            SettingValues previous,
+            SettingDefinitions definitions,
             NameChanges keyChanges,
             NameChanges categoryNameChanges)
         {
-            _definitions = ruleSet.Definitions;
-            _ruleSet = ruleSet;
-            _enabled = new Dictionary<SettingPlace, bool>(_definitions.Places.Count);
+            _definitions = definitions;
             _checked = new Dictionary<SettingPlace, bool>(_definitions.Places.Count);
-            _getEffectiveValue = GetEffectiveValue;
             int count = _definitions.Items.Count;
             _values = new Dictionary<SettingPlace, string>(_definitions.Places.Count);
             _writtenPlaces = new HashSet<SettingPlace>();
@@ -223,7 +203,7 @@ namespace ConfigCraft.Dependencies
                 p => carried.ContainsKey(p.Key)
                     ? places.IsSuccessor(p) && previous.IsVisible(places.GetOrigin(p))
                     : _writtenPlaces.Contains(p)));
-            EvaluateAll(undecidedPlaces);
+            InitializeVisibility(undecidedPlaces);
 
             _savedValues = new Dictionary<SettingPlace, string>(_definitions.Places.Count);
             foreach (SettingPlace place in _definitions.Places)
@@ -267,16 +247,12 @@ namespace ConfigCraft.Dependencies
         }
 
         /// <summary>
-        /// 保存する内容を直接編集した結果に置き換え、編集に現れない、無効な設定の値と保存の基準を引き継いで作成します。
-        /// ファイルを開いた時と同じく、条件を満たしていても値の自動設定は行いません。
+        /// 保存する内容を直接編集した結果に置き換え、編集に現れない、非表示の設定の値と保存の基準を引き継いで作成します。
         /// </summary>
-        private DependencyEvaluator(DependencyEvaluator previous, ConfigDocument document)
+        private SettingValues(SettingValues previous, ConfigDocument document)
         {
             _definitions = previous._definitions;
-            _ruleSet = previous._ruleSet;
-            _enabled = new Dictionary<SettingPlace, bool>(_definitions.Places.Count);
             _checked = new Dictionary<SettingPlace, bool>(_definitions.Places.Count);
-            _getEffectiveValue = GetEffectiveValue;
             _source = document;
             _sourceHasEntries = document.Entries.Any();
             bool isNewFile = !_sourceHasEntries;
@@ -289,13 +265,13 @@ namespace ConfigCraft.Dependencies
             {
                 List<SettingPlace> savedPlaces =
                     _definitions.GetPlaces(definition.Key).Where(previous.IsSaved).ToList();
-                // 有効な箇所が1つだけなら、「記載済」の行はない。
+                // 保存の対象の箇所が1つだけなら、「記載済」の行はない。
                 IEnumerable<SettingPlace> namedPlaces = written.GetNamedPlaces(definition.Key);
                 if (savedPlaces.Count == 1
                     ? !namedPlaces.Any()
                     : savedPlaces.Count > 1 && new HashSet<SettingPlace>(savedPlaces).SetEquals(namedPlaces))
                 {
-                    // 有効な箇所が1つだけで「記載済」の行がなくても、関係のない編集で、ほかの箇所を有効にしない。
+                    // 保存の対象の箇所が1つだけで「記載済」の行がなくても、関係のない編集で、ほかの箇所のチェックを付けない。
                     keptKeys.Add(definition.Key);
                     writtenPlaces.ExceptWith(_definitions.GetPlaces(definition.Key));
                     writtenPlaces.UnionWith(savedPlaces);
@@ -339,25 +315,25 @@ namespace ConfigCraft.Dependencies
             CheckSelfAndAncestors(GetCategories(writtenPlaces), _categoryChecked);
             foreach (SettingPlace place in _definitions.Places)
             {
-                // 行を取り除いた設定が無効か非表示になれば、開いた時と同じく、定義の初期状態にする。
+                // 行を取り除いた設定が非表示になれば、開いた時と同じく、定義の初期状態にする。
                 bool isReset = isNewFile || changedKeys.Contains(place.Key)
                     || (written.Contains(place.Key) && !keptKeys.Contains(place.Key));
                 _checked[place] = writtenPlaces.Contains(place)
                     || (isReset ? place.Definition.IsCheckedInitially : previous._checked[place]);
             }
             // 編集した内容にない行が、適用した後に加わらないようにする。
-            EvaluateAll(isNewFile ? new HashSet<SettingPlace>() : FindUnwrittenPlaces(writtenPlaces));
+            InitializeVisibility(isNewFile ? new HashSet<SettingPlace>() : FindUnwrittenPlaces(writtenPlaces));
 
             _savedValues = new Dictionary<SettingPlace, string>(previous._savedValues);
             // 値の変更は保存の基準と比べて判定できるため、それ以外の、行の並びやコメントなどの変更だけを調べる。
-            // 加えても無効で保存されない設定の行は、変更に含めない。
+            // 加えても非表示で保存されない設定の行は、変更に含めない。
             _hasUnsavedLineChanges = previous._hasUnsavedLineChanges
                 || !previous.CreateDocument().Lines.Select(GetTextWithoutValue)
                     .SequenceEqual(document.Lines.Where(IsLineSaved).Select(GetTextWithoutValue));
             UpdateAllStatuses();
         }
 
-        /// <summary>元の設定ファイルの行を保存するかどうか。無効な設定の行は保存しません。</summary>
+        /// <summary>元の設定ファイルの行を保存するかどうか。非表示の設定と、チェックを外した設定の行は保存しません。</summary>
         private bool IsLineSaved(ConfigLine line)
         {
             var entry = line as EntryLine;
@@ -394,10 +370,10 @@ namespace ConfigCraft.Dependencies
         /// <summary>
         /// 作成した時か、最後に <see cref="MarkAsSaved"/> を呼び出した時から、保存する内容が変わったかどうか。
         /// 元に戻せば false に戻ります。保存できない値がある間も判定できます。
-        /// 複数のカテゴリに登録した設定は、有効な箇所が変わっても、ファイルに書く内容が同じなら変更と見なしません。
+        /// 複数のカテゴリに登録した設定は、保存の対象の箇所が変わっても、ファイルに書く内容が同じなら変更と見なしません。
         /// </summary>
         /// <remarks>
-        /// 無効な設定と、チェックを外した設定が保持している値は保存しないため、変わっても変更と見なしません。
+        /// 非表示の設定と、チェックを外した設定が保持している値は保存しないため、変わっても変更と見なしません。
         /// ファイルにない設定を初期値で補うことも、作成した時の状態と比べるため、変更には含まれません。
         /// </remarks>
         public bool IsModified
@@ -406,7 +382,7 @@ namespace ConfigCraft.Dependencies
         }
 
         /// <summary>
-        /// 定義と依存関係を差し替えたものを作成します。編集中の値、カテゴリのチェック、未保存の変更の有無を引き継ぎます。
+        /// 定義を差し替えたものを作成します。編集中の値、カテゴリのチェック、未保存の変更の有無を引き継ぎます。
         /// </summary>
         /// <remarks>
         /// ファイルに書かれておらず、編集もしていない設定は、新しい定義の初期値にします。
@@ -414,15 +390,15 @@ namespace ConfigCraft.Dependencies
         /// ファイルに書かれているか編集した、表示中の設定が、カテゴリの変更で非表示になる場合は、そのカテゴリをチェックします。
         /// 登録するカテゴリを加えた設定では、加えた箇所に、元の箇所の値とチェックを入れます。
         /// </remarks>
-        /// <param name="ruleSet">新しい定義と依存関係。</param>
+        /// <param name="definitions">新しい定義。</param>
         /// <param name="keyChanges">設定のキーの変更。</param>
         /// <param name="categoryNameChanges">カテゴリの名称の変更。</param>
-        public DependencyEvaluator Redefine(
-            DependencyRuleSet ruleSet, NameChanges keyChanges, NameChanges categoryNameChanges)
+        public SettingValues Redefine(
+            SettingDefinitions definitions, NameChanges keyChanges, NameChanges categoryNameChanges)
         {
-            if (ruleSet == null)
+            if (definitions == null)
             {
-                throw new ArgumentNullException("ruleSet");
+                throw new ArgumentNullException("definitions");
             }
             if (keyChanges == null)
             {
@@ -432,7 +408,7 @@ namespace ConfigCraft.Dependencies
             {
                 throw new ArgumentNullException("categoryNameChanges");
             }
-            return new DependencyEvaluator(this, ruleSet, keyChanges, categoryNameChanges);
+            return new SettingValues(this, definitions, keyChanges, categoryNameChanges);
         }
 
         /// <summary>
@@ -440,21 +416,21 @@ namespace ConfigCraft.Dependencies
         /// </summary>
         /// <remarks>
         /// 行を取り除いた設定は、チェックを外し、ファイルに書かれていない時の値にします。
-        /// 無効か非表示か、チェックが外れていて、行がなかった設定の値は引き継ぎます。
+        /// 非表示か、チェックが外れていて、行がなかった設定の値は引き継ぎます。
         /// ただし、すべての設定の行を取り除くと、それらの値も含めて、新しいファイルと同じ状態にします。
         /// カテゴリのチェックは、属する設定の行を加えると付け、属する設定の行をすべて取り除くと外します。
-        /// 複数のカテゴリに登録した設定は、「記載済」の行を変えていなければ、有効な箇所を変えません。
+        /// 複数のカテゴリに登録した設定は、「記載済」の行を変えていなければ、保存の対象の箇所を変えません。
         /// 同じ設定の行が複数ある内容は、先に <see cref="DuplicateEntry"/> で調べて取り除いてください。
         /// </remarks>
         /// <param name="document">編集した結果。元として使い続けるため、渡した後は変更しないでください。</param>
         /// <exception cref="InvalidOperationException">今の値が保存できないため、編集する前の内容がありません。</exception>
-        public DependencyEvaluator Edit(ConfigDocument document)
+        public SettingValues Edit(ConfigDocument document)
         {
             if (document == null)
             {
                 throw new ArgumentNullException("document");
             }
-            return new DependencyEvaluator(this, document);
+            return new SettingValues(this, document);
         }
 
         /// <summary>元の設定ファイルの行の数。</summary>
@@ -492,7 +468,7 @@ namespace ConfigCraft.Dependencies
             }
         }
 
-        /// <summary>値を返します。無効な設定でも、保持している値を返します。</summary>
+        /// <summary>値を返します。非表示の設定でも、保持している値を返します。</summary>
         public string GetValue(SettingPlace place)
         {
             ThrowIfUndefined(place);
@@ -505,32 +481,21 @@ namespace ConfigCraft.Dependencies
             return GetValue(GetFirstPlace(key));
         }
 
-        /// <summary>
-        /// 値を変更し、依存関係を処理します。この変更で新たに条件を満たした依存関係の値を自動設定します。
-        /// </summary>
-        /// <remarks>
-        /// 自動設定が別の自動設定を引き起こす場合も続けて処理します。
-        /// 互いに値を設定し合っても終わるように、1回の変更で自動設定するのは依存関係ごとに1度だけです。
-        /// 条件の評価で例外が出た場合は、変更する前の状態に戻します。
-        /// </remarks>
+        /// <summary>値を変更します。</summary>
         public void SetValue(SettingPlace place, string value)
         {
             ThrowIfUndefined(place);
-            string newValue = EntryLine.NormalizeInput(value);
-            RestoreOnError(() =>
-            {
-                Set(_values, place, newValue);
-                ProcessChange(new[] { place.Key }, new string[0]);
-            });
+            _values[place] = EntryLine.NormalizeInput(value);
+            UpdateStatuses(place.Key);
         }
 
-        /// <summary>設定を登録した最初の箇所の値を変更し、依存関係を処理します。</summary>
+        /// <summary>設定を登録した最初の箇所の値を変更します。</summary>
         public void SetValue(string key, string value)
         {
             SetValue(GetFirstPlace(key), value);
         }
 
-        /// <summary>設定がチェックされているかどうかを返します。無効な設定でも、保持している状態を返します。</summary>
+        /// <summary>設定がチェックされているかどうかを返します。非表示の設定でも、保持している状態を返します。</summary>
         public bool IsSettingChecked(SettingPlace place)
         {
             ThrowIfUndefined(place);
@@ -543,10 +508,7 @@ namespace ConfigCraft.Dependencies
             return IsSettingChecked(GetFirstPlace(key));
         }
 
-        /// <summary>
-        /// 設定のチェックを変更し、依存関係を処理します。外した設定は、値を保持しますが保存しません。
-        /// 値の変更と同じく、この変更で新たに条件を満たした依存関係の値とチェックを自動設定します。
-        /// </summary>
+        /// <summary>設定のチェックを変更します。外した設定は、値を保持しますが保存しません。</summary>
         /// <exception cref="ArgumentException">固定値の設定です。行を書くかどうかは、値で変えます。</exception>
         public void SetSettingChecked(SettingPlace place, bool isChecked)
         {
@@ -556,14 +518,11 @@ namespace ConfigCraft.Dependencies
                 throw new ArgumentException(
                     string.Format("「{0}」は、値でチェックを変えてください。", place.Key), "place");
             }
-            RestoreOnError(() =>
-            {
-                Set(_checked, place, isChecked);
-                ProcessChange(new[] { place.Key }, new string[0]);
-            });
+            _checked[place] = isChecked;
+            UpdateStatuses(place.Key);
         }
 
-        /// <summary>設定を登録した最初の箇所のチェックを変更し、依存関係を処理します。</summary>
+        /// <summary>設定を登録した最初の箇所のチェックを変更します。</summary>
         public void SetSettingChecked(string key, bool isChecked)
         {
             SetSettingChecked(GetFirstPlace(key), isChecked);
@@ -585,18 +544,18 @@ namespace ConfigCraft.Dependencies
         }
 
         /// <summary>
-        /// カテゴリのチェックを変更し、依存関係を処理します。下位のカテゴリのチェックは変えません。
-        /// 下位のカテゴリも含めて、紐づく設定の有効・無効が変わるため、
-        /// 値の変更と同じく、この変更で新たに条件を満たした依存関係の値を自動設定します。
+        /// カテゴリのチェックを変更します。下位のカテゴリも含めて、紐づく設定を表示するかどうかが変わりますが、
+        /// 下位のカテゴリのチェックは変えません。
         /// </summary>
         public void SetCategoryChecked(string name, bool isChecked)
         {
             ThrowIfUndefinedCategory(name);
-            RestoreOnError(() =>
+            _categoryChecked[name] = isChecked;
+            // 複数のカテゴリに登録した設定も、1度だけ調べ直す。
+            foreach (string key in UpdateCategoriesShown(_definitions.FindCategoryByName(name)).Distinct())
             {
-                Set(_categoryChecked, name, isChecked);
-                ProcessChange(new string[0], UpdateCategoriesShown(_definitions.FindCategoryByName(name)));
-            });
+                UpdateStatuses(key);
+            }
         }
 
         /// <summary>
@@ -623,22 +582,10 @@ namespace ConfigCraft.Dependencies
         public SettingState GetState(SettingPlace place)
         {
             ThrowIfUndefined(place);
-            bool isRequired = place.Definition.IsRequired;
-            SettingDefinition changedDefinition = null;
-            foreach (DependencyRule rule in _ruleSet.GetRulesFor(place.Key))
-            {
-                if (_satisfied.Contains(rule))
-                {
-                    isRequired |= rule.Requires;
-                    changedDefinition = changedDefinition ?? rule.Definition;
-                }
-            }
             return new SettingState(
                 IsVisible(place),
-                _enabled[place],
                 _checked[place],
-                isRequired,
-                changedDefinition ?? place.Definition,
+                place.Definition,
                 _values[place],
                 place.IsShared && _definitions.GetPlaces(place.Key).Any(p => p != place && IsActive(p)),
                 _conflictingKeys.Contains(place.Key) && IsActive(place) ? CreateConflictError(place) : null);
@@ -666,9 +613,9 @@ namespace ConfigCraft.Dependencies
 
         /// <summary>
         /// 現在の値で保存する内容を作成します。元の設定ファイルの文字コード、コメント、並び順、定義にない設定は維持します。
-        /// 無効な設定、チェックを外した設定、値が 0 の固定値の設定は含めません。元のファイルにない設定は末尾に加えます。
+        /// 非表示の設定、チェックを外した設定、値が 0 の固定値の設定は含めません。元のファイルにない設定は末尾に加えます。
         /// ただし、固定値の設定は、同じキーの行があればその最後の行の直後に加えます。
-        /// 複数のカテゴリに登録した設定は、有効な最初の箇所を設定の行に、残りを「記載済」のコメントにします。
+        /// 複数のカテゴリに登録した設定は、保存の対象の最初の箇所を設定の行に、残りを「記載済」のコメントにします。
         /// </summary>
         /// <exception cref="InvalidOperationException">保存できない値があります。</exception>
         public ConfigDocument CreateDocument()
@@ -859,12 +806,12 @@ namespace ConfigCraft.Dependencies
         }
 
         /// <summary>定義を差し替える時に、設定のチェックを引き継ぎます。</summary>
-        private static bool CarryCheck(DependencyEvaluator previous, SettingPlace original, SettingDefinition definition)
+        private static bool CarryCheck(SettingValues previous, SettingPlace original, SettingDefinition definition)
         {
             bool isChecked = previous._checked[original];
             // 切り替えていないチェックは、値と同じく新しい定義の初期状態に従う。
             bool followsDefinition = !previous._writtenPlaces.Contains(original)
-                && (previous.IsNewFile || !previous._enabled[original])
+                && (previous.IsNewFile || !previous.IsVisible(original))
                 && isChecked == original.Definition.IsCheckedInitially;
             return followsDefinition ? definition.IsCheckedInitially : isChecked;
         }
@@ -988,7 +935,7 @@ namespace ConfigCraft.Dependencies
         /// <param name="carried">値を引き継ぐ設定の、変更後のキーから元のキーへの対応。</param>
         /// <param name="currentKeys"><paramref name="carried"/> の逆の対応。</param>
         private EntryLine GetRemainingEntry(
-            DependencyEvaluator previous,
+            SettingValues previous,
             EntryLine entry,
             Dictionary<string, string> carried,
             Dictionary<string, string> currentKeys)
@@ -1017,7 +964,7 @@ namespace ConfigCraft.Dependencies
         /// <param name="currentKeys"><paramref name="carried"/> の逆の対応。</param>
         /// <param name="places">変更後の箇所と元の箇所の対応。</param>
         private ConfigDocument CreateRedefinedSource(
-            DependencyEvaluator previous,
+            SettingValues previous,
             IEnumerable<ConfigLine> previousLines,
             Dictionary<string, string> carried,
             Dictionary<string, string> currentKeys,
@@ -1105,7 +1052,7 @@ namespace ConfigCraft.Dependencies
         /// <param name="nameChanges">カテゴリの名称の変更。</param>
         /// <param name="visiblePlaces">非表示にしない箇所。</param>
         private Dictionary<string, bool> CarryCategoryChecks(
-            DependencyEvaluator previous, NameChanges nameChanges, IEnumerable<SettingPlace> visiblePlaces)
+            SettingValues previous, NameChanges nameChanges, IEnumerable<SettingPlace> visiblePlaces)
         {
             var checks = new Dictionary<string, bool>();
             foreach (CategoryDefinition category in _definitions.Categories)
@@ -1145,199 +1092,22 @@ namespace ConfigCraft.Dependencies
             }
         }
 
-        /// <summary>変更を行います。例外が出た場合は、すべての値とチェックを変更する前の状態に戻します。</summary>
-        internal void RestoreOnError(Action change)
-        {
-            bool isOutermost = _undo == null;
-            if (isOutermost)
-            {
-                _undo = new List<Action>();
-            }
-            int start = _undo.Count;
-            try
-            {
-                change();
-            }
-            catch
-            {
-                for (int i = _undo.Count - 1; i >= start; i--)
-                {
-                    _undo[i]();
-                }
-                _undo.RemoveRange(start, _undo.Count - start);
-                throw;
-            }
-            finally
-            {
-                if (isOutermost)
-                {
-                    _undo = null;
-                }
-            }
-        }
-
-        /// <summary>例外が出た時に戻せるように、値を置き換えます。キーは必ず含まれているものとします。</summary>
-        private void Set<TKey, T>(Dictionary<TKey, T> values, TKey key, T value)
-        {
-            T previous = values[key];
-            _undo.Add(() => values[key] = previous);
-            values[key] = value;
-        }
-
-        /// <summary>例外が出た時に戻せるように、集合に含めるかどうかを変えます。</summary>
+        /// <summary>集合に含めるかどうかを変えます。</summary>
         /// <returns>変われば true。</returns>
-        private bool Include<T>(HashSet<T> items, T item, bool isIncluded)
+        private static bool Include<T>(HashSet<T> items, T item, bool isIncluded)
         {
-            if (!(isIncluded ? items.Add(item) : items.Count > 0 && items.Remove(item)))
-            {
-                return false;
-            }
-            if (_undo != null)
-            {
-                _undo.Add(() =>
-                {
-                    if (isIncluded)
-                    {
-                        items.Remove(item);
-                    }
-                    else
-                    {
-                        items.Add(item);
-                    }
-                });
-            }
-            return true;
+            return isIncluded ? items.Add(item) : items.Remove(item);
         }
 
-        /// <summary>変更の影響がある設定と依存関係を評価し直し、新たに条件を満たした依存関係の値とチェックを自動設定します。</summary>
-        /// <param name="valueChangedKeys">値か設定のチェックが変わった設定。</param>
-        /// <param name="visibilityChangedKeys">表示するかどうかが変わった設定。</param>
-        private void ProcessChange(IEnumerable<string> valueChangedKeys, IEnumerable<string> visibilityChangedKeys)
+        /// <summary>値、チェック、表示するかどうかのどれかが変わった設定の、問題と変更の有無を求め直します。</summary>
+        private void UpdateStatuses(string key)
         {
-            var assignedValues = new HashSet<DependencyRule>();
-            var assignedChecks = new HashSet<DependencyRule>();
-            // 状態が変わったかもしれない設定。
-            var affectedKeys = new HashSet<string>(valueChangedKeys);
-            HashSet<DependencyRule> satisfied = Evaluate(
-                new HashSet<string>(affectedKeys), visibilityChangedKeys, affectedKeys);
-            while (true)
+            UpdateConflict(key);
+            foreach (SettingPlace place in _definitions.GetPlaces(key))
             {
-                List<DependencyRule> valueRules = FindTriggeredRules(satisfied, r => r.AssignedValue != null, assignedValues);
-                List<DependencyRule> checkRules = FindTriggeredRules(satisfied, r => r.AssignedChecked != null, assignedChecks);
-                if (valueRules.Count == 0 && checkRules.Count == 0)
-                {
-                    break;
-                }
-                foreach (DependencyRule rule in valueRules)
-                {
-                    foreach (SettingPlace place in _definitions.GetPlaces(rule.Target.Key))
-                    {
-                        Set(_values, place, rule.AssignedValue);
-                    }
-                }
-                foreach (DependencyRule rule in checkRules)
-                {
-                    foreach (SettingPlace place in _definitions.GetPlaces(rule.Target.Key))
-                    {
-                        Set(_checked, place, rule.AssignedChecked.Value);
-                    }
-                }
-                var changedKeys = new HashSet<string>(valueRules.Concat(checkRules).Select(r => r.Target.Key));
-                affectedKeys.UnionWith(changedKeys);
-                satisfied = Evaluate(changedKeys, new string[0], affectedKeys);
+                UpdateStatus(place, GetState(place));
             }
-            foreach (string key in affectedKeys)
-            {
-                UpdateConflict(key);
-                foreach (SettingPlace place in _definitions.GetPlaces(key))
-                {
-                    UpdateStatus(place, GetState(place));
-                }
-                Include(_modifiedKeys, key, IsSettingModified(key));
-            }
-        }
-
-        /// <summary>
-        /// 新たに条件を満たした依存関係のうち、自動設定に使うものを返します。
-        /// 成立中の依存関係のうち、対象ごとに先に書いたものだけを、1度だけ使います。
-        /// </summary>
-        /// <param name="satisfied">新たに条件を満たした依存関係。</param>
-        /// <param name="hasEffect">自動設定の効果があるかどうかを返す関数。</param>
-        /// <param name="assigned">この効果の自動設定に使った依存関係。返すものを加えます。</param>
-        private List<DependencyRule> FindTriggeredRules(
-            HashSet<DependencyRule> satisfied, Func<DependencyRule, bool> hasEffect, HashSet<DependencyRule> assigned)
-        {
-            return satisfied
-                .Where(hasEffect)
-                .Select(r => r.Target.Key)
-                .Distinct()
-                .Select(k => _ruleSet.GetRulesFor(k).First(r => hasEffect(r) && _satisfied.Contains(r)))
-                .Where(r => satisfied.Contains(r) && assigned.Add(r))
-                .ToList();
-        }
-
-        /// <summary>変わった設定を条件に使う依存関係だけを評価し直します。</summary>
-        /// <param name="valueChangedKeys">値か設定のチェックが変わった設定。</param>
-        /// <param name="visibilityChangedKeys">表示するかどうかが変わった設定。</param>
-        /// <param name="affectedKeys">状態が変わったかもしれない設定を加える集合。</param>
-        /// <returns>新たに条件を満たした依存関係。</returns>
-        private HashSet<DependencyRule> Evaluate(
-            HashSet<string> valueChangedKeys, IEnumerable<string> visibilityChangedKeys, HashSet<string> affectedKeys)
-        {
-            var changedRules = new HashSet<DependencyRule>();
-            // 条件に使う設定の有効・無効が先に決まるように、評価する順に取り出す。
-            var pending = new SortedSet<int>(
-                valueChangedKeys.Concat(visibilityChangedKeys).Select(_ruleSet.GetEvaluationIndex));
-            while (pending.Count > 0)
-            {
-                int index = pending.Min;
-                pending.Remove(index);
-                string key = _ruleSet.EvaluationOrder[index];
-                IList<SettingPlace> places = _definitions.GetPlaces(key);
-                bool isDisabled = IsDisabled(places);
-                bool isEnabled = false;
-                bool isChanged = false;
-                foreach (SettingPlace place in places)
-                {
-                    bool isPlaceEnabled = !isDisabled && IsVisible(place);
-                    isEnabled |= isPlaceEnabled;
-                    if (isPlaceEnabled != _enabled[place])
-                    {
-                        Set(_enabled, place, isPlaceEnabled);
-                        isChanged = true;
-                    }
-                }
-                if (isChanged)
-                {
-                    affectedKeys.Add(key);
-                }
-                // 無効なままの設定は、値が変わっても条件の中では空のまま変わらない。
-                if (isChanged || (isEnabled && valueChangedKeys.Contains(key)))
-                {
-                    foreach (DependencyRule rule in _ruleSet.GetRulesUsing(key).Where(changedRules.Add))
-                    {
-                        if (rule.Disables)
-                        {
-                            pending.Add(_ruleSet.GetEvaluationIndex(rule.Target.Key));
-                        }
-                    }
-                }
-            }
-
-            var satisfied = new HashSet<DependencyRule>();
-            foreach (DependencyRule rule in changedRules)
-            {
-                bool isSatisfied = rule.Condition.IsSatisfied(_getEffectiveValue);
-                if (Include(_satisfied, rule, isSatisfied))
-                {
-                    affectedKeys.Add(rule.Target.Key);
-                    if (isSatisfied)
-                    {
-                        satisfied.Add(rule);
-                    }
-                }
-            }
-            return satisfied;
+            Include(_modifiedKeys, key, IsSettingModified(key));
         }
 
         /// <summary>カテゴリと下位のカテゴリの設定を表示するかどうかを決め直し、変わった設定のキーを返します。</summary>
@@ -1356,7 +1126,7 @@ namespace ConfigCraft.Dependencies
                 {
                     continue;
                 }
-                Set(_categoryShown, category.Name, isShown);
+                _categoryShown[category.Name] = isShown;
                 keys.AddRange(category.SettingKeys);
                 foreach (CategoryDefinition child in _definitions.GetChildCategories(category))
                 {
@@ -1366,7 +1136,7 @@ namespace ConfigCraft.Dependencies
             return keys;
         }
 
-        /// <summary>有効でチェックが付いている箇所の値が、食い違っているかどうかを求め直します。</summary>
+        /// <summary>表示していてチェックも付いている箇所の値が、食い違っているかどうかを求め直します。</summary>
         private void UpdateConflict(string key)
         {
             IList<SettingPlace> places = _definitions.GetPlaces(key);
@@ -1385,12 +1155,7 @@ namespace ConfigCraft.Dependencies
             if (Include(_errorPlaces, place, state.Error != null))
             {
                 string name = place.Category == null ? string.Empty : place.Category.Name;
-                int count = state.Error == null ? -1 : 1;
-                _errorCounts[name] += count;
-                if (_undo != null)
-                {
-                    _undo.Add(() => _errorCounts[name] -= count);
-                }
+                _errorCounts[name] += state.Error == null ? -1 : 1;
             }
         }
 
@@ -1455,9 +1220,9 @@ namespace ConfigCraft.Dependencies
             }
         }
 
-        /// <summary>作成した時に、すべての設定と依存関係を評価します。</summary>
-        /// <param name="undecidedPlaces">有効ならチェックを外す箇所。無効か非表示なら、チェックを変えません。</param>
-        private void EvaluateAll(HashSet<SettingPlace> undecidedPlaces)
+        /// <summary>作成した時に、カテゴリのチェックに合わせて、設定を表示するかどうかを決めます。</summary>
+        /// <param name="undecidedPlaces">表示するならチェックを外す箇所。非表示なら、チェックを変えません。</param>
+        private void InitializeVisibility(HashSet<SettingPlace> undecidedPlaces)
         {
             var remaining = new Stack<CategoryDefinition>(_definitions.GetChildCategories(null));
             while (remaining.Count > 0)
@@ -1470,34 +1235,10 @@ namespace ConfigCraft.Dependencies
                     remaining.Push(child);
                 }
             }
-            foreach (string key in _ruleSet.EvaluationOrder)
+            foreach (SettingPlace place in undecidedPlaces.Where(IsVisible))
             {
-                IList<SettingPlace> places = _definitions.GetPlaces(key);
-                bool isDisabled = IsDisabled(places);
-                foreach (SettingPlace place in places)
-                {
-                    _enabled[place] = !isDisabled && IsVisible(place);
-                    if (_enabled[place] && undecidedPlaces.Contains(place))
-                    {
-                        // 後に続く設定の有効・無効に影響するため、ここで決める。
-                        _checked[place] = false;
-                    }
-                }
+                _checked[place] = false;
             }
-            _satisfied.UnionWith(_ruleSet.Rules.Where(r => r.Condition.IsSatisfied(_getEffectiveValue)));
-        }
-
-        // 無効な設定と、チェックを外した設定は保存されないため、条件の中では値がないものとして扱う。
-        private string GetEffectiveValue(string key)
-        {
-            foreach (SettingPlace place in _definitions.GetPlaces(key))
-            {
-                if (IsActive(place))
-                {
-                    return _values[place];
-                }
-            }
-            return null;
         }
 
         private bool IsVisible(SettingPlace place)
@@ -1505,10 +1246,10 @@ namespace ConfigCraft.Dependencies
             return place.Category == null || _categoryShown[place.Category.Name];
         }
 
-        /// <summary>有効で、設定のチェックも付いているかどうか。値の食い違いは、これに該当する箇所だけで比べる。</summary>
+        /// <summary>表示していて、設定のチェックも付いているかどうか。値の食い違いは、これに該当する箇所だけで比べる。</summary>
         private bool IsActive(SettingPlace place)
         {
-            return _enabled[place] && _checked[place];
+            return IsVisible(place) && _checked[place];
         }
 
         /// <summary>現在の値で、設定の行か「記載済」の行を書くかどうか。</summary>
@@ -1536,29 +1277,10 @@ namespace ConfigCraft.Dependencies
             return place.IsShared && IsSaved(place) && FindMainPlace(place.Key) != place;
         }
 
-        /// <summary>有効なら行を書く値かどうか。固定値の設定は、値が 1 の時だけ行を書く。</summary>
+        /// <summary>保存の対象なら行を書く値かどうか。固定値の設定は、値が 1 の時だけ行を書く。</summary>
         private bool WritesLine(SettingPlace place)
         {
             return !(place.Definition is FixedDefinition) || _values[place] == FlagDefinition.On;
-        }
-
-        /// <summary>依存関係によって無効かどうかを求めます。条件に使う設定の有効・無効は、先に決まっているものとします。</summary>
-        /// <param name="places">1つの設定の、すべての箇所。どれも表示しなければ、調べずに false を返します。</param>
-        private bool IsDisabled(IList<SettingPlace> places)
-        {
-            IList<DependencyRule> rules = _ruleSet.GetRulesFor(places[0].Key);
-            if (rules.Count == 0 || !places.Any(IsVisible))
-            {
-                return false;
-            }
-            foreach (DependencyRule rule in rules)
-            {
-                if (rule.Disables && rule.Condition.IsSatisfied(_getEffectiveValue))
-                {
-                    return true;
-                }
-            }
-            return false;
         }
 
         /// <summary>保存する内容の行と、それを書く箇所。</summary>
@@ -1580,12 +1302,12 @@ namespace ConfigCraft.Dependencies
         /// <summary>定義を差し替える時の、変更後の箇所と元の箇所の対応。</summary>
         private sealed class PlaceOrigins
         {
-            private readonly DependencyEvaluator _previous;
+            private readonly SettingValues _previous;
             private readonly NameChanges _categoryNameChanges;
             private readonly Dictionary<SettingPlace, SettingPlace> _origins;
             private readonly Dictionary<SettingPlace, SettingPlace> _successors;
 
-            public PlaceOrigins(DependencyEvaluator previous, NameChanges categoryNameChanges, int count)
+            public PlaceOrigins(SettingValues previous, NameChanges categoryNameChanges, int count)
             {
                 _previous = previous;
                 _categoryNameChanges = categoryNameChanges;

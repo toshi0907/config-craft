@@ -4,19 +4,15 @@ using System.Linq;
 using System.Windows.Forms;
 using ConfigCraft.Controls;
 using ConfigCraft.Definitions;
-using ConfigCraft.Dependencies;
 
 namespace ConfigCraft
 {
     /// <summary>
     /// 設定定義ファイル（settings.json）を編集する画面です。
-    /// 保存すると画面を閉じ、<see cref="SavedRuleSet"/> で保存した定義を取得できます。
+    /// 保存すると画面を閉じ、<see cref="SavedDefinitions"/> で保存した定義を取得できます。
     /// </summary>
     public partial class SettingsEditorForm : Form
     {
-        // 取り除く依存関係を1度に表示する数。多すぎるとメッセージが画面に収まらない。
-        private const int MaxShownDependencies = 10;
-
         // 「種類」に並べる名前。SettingType の順序に合わせる。
         internal static readonly string[] TypeNames =
         {
@@ -24,7 +20,6 @@ namespace ConfigCraft
         };
 
         private readonly string _folder;
-        private readonly SettingDefinitions _original;
         private readonly DefinitionDraft _draft;
         private readonly IFileDialogs _dialogs;
 
@@ -55,7 +50,6 @@ namespace ConfigCraft
                 throw new ArgumentNullException("dialogs");
             }
             _folder = folder;
-            _original = definitions;
             _draft = new DefinitionDraft(definitions);
             _dialogs = dialogs;
             InitializeComponent();
@@ -69,8 +63,8 @@ namespace ConfigCraft
             ActiveControl = _treeView;
         }
 
-        /// <summary>保存した定義と依存関係。保存していなければ null。</summary>
-        public DependencyRuleSet SavedRuleSet { get; private set; }
+        /// <summary>保存した定義。保存していなければ null。</summary>
+        public SettingDefinitions SavedDefinitions { get; private set; }
 
         /// <summary>設定のキーの変更。</summary>
         public NameChanges KeyChanges
@@ -84,23 +78,13 @@ namespace ConfigCraft
             get { return _draft.CategoryNameChanges; }
         }
 
-        /// <summary>
-        /// 保存します。誤りがあれば理由を表示し、その項目を選びます。
-        /// 削除した設定を使う依存関係があれば、取り除いてよいかを先に尋ねます。
-        /// </summary>
+        /// <summary>保存します。誤りがあれば理由を表示し、その項目を選びます。</summary>
         /// <returns>保存できれば true。</returns>
         public bool SaveDefinitions()
         {
             try
             {
-                DefinitionUpdate update = DefinitionFiles.PrepareUpdate(
-                    _folder, _original, _draft.CreateDefinitions(), _draft.KeyChanges);
-                if (!ConfirmRemovingDependencies(update.RemovedDependencies))
-                {
-                    return false;
-                }
-                update.Save();
-                SavedRuleSet = update.RuleSet;
+                SavedDefinitions = DefinitionFile.Save(_folder, _draft.CreateDefinitions());
             }
             catch (DefinitionDraftException ex)
             {
@@ -152,7 +136,7 @@ namespace ConfigCraft
             {
                 return;
             }
-            switch (_dialogs.ConfirmSave(this, DefinitionFiles.SettingsFileName))
+            switch (_dialogs.ConfirmSave(this, DefinitionFile.FileName))
             {
                 case DialogResult.Yes:
                     e.Cancel = !SaveDefinitions();
@@ -178,24 +162,6 @@ namespace ConfigCraft
                 LargeTreeNode node = _treeView.SelectedNode;
                 return node == null || node.Parent == null ? null : (CategoryDraft)node.Parent.Tag;
             }
-        }
-
-        private bool ConfirmRemovingDependencies(ICollection<string> removed)
-        {
-            if (removed.Count == 0)
-            {
-                return true;
-            }
-            string message = string.Format(
-                "削除した設定を使っているため、「{0}」から次の依存関係を取り除きます。よろしいですか？{1}{1}{2}",
-                DefinitionFiles.DependenciesFileName,
-                Environment.NewLine,
-                string.Join(Environment.NewLine, removed.Take(MaxShownDependencies)));
-            if (removed.Count > MaxShownDependencies)
-            {
-                message += Environment.NewLine + string.Format("ほか {0} 件", removed.Count - MaxShownDependencies);
-            }
-            return _dialogs.Confirm(this, message);
         }
 
         private void BindInputs()
