@@ -145,6 +145,62 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 反映中に例外が出ても残りのControlに反映する()
+        {
+            Create("host=x,\ntls=0,");
+            Control host = _group.Find("host").Control;
+            Control mode = _group.Find("mode").Control;
+            bool isModeEnabled = mode.Enabled;
+            host.EnabledChanged += (sender, e) =>
+            {
+                _group.SetSettingChecked("mode", !isModeEnabled);
+                throw new NotSupportedException();
+            };
+
+            try
+            {
+                _group.SetSettingChecked("host", false);
+                Assert.Fail("NotSupportedException が発生しませんでした。");
+            }
+            catch (NotSupportedException)
+            {
+            }
+
+            Assert.IsFalse(host.Enabled);
+            Assert.AreEqual(!isModeEnabled, mode.Enabled);
+        }
+
+        [TestMethod]
+        public void 反映中にチェックを付け直しても表示が食い違わない()
+        {
+            Create("host=x,\ntls=0,");
+            Control host = _group.Find("host").Control;
+            host.EnabledChanged += (sender, e) => _group.SetSettingChecked("host", true);
+
+            _group.SetSettingChecked("host", false);
+
+            Assert.IsTrue(_group.IsSettingChecked("host"));
+            Assert.IsTrue(host.Enabled);
+        }
+
+        [TestMethod]
+        public void 反映するたびにチェックが変わり続けても終わる()
+        {
+            Create("host=x,\ntls=0,");
+            Control host = _group.Find("host").Control;
+            host.EnabledChanged += (sender, e) => _group.SetSettingChecked("host", !_group.IsSettingChecked("host"));
+
+            try
+            {
+                _group.SetSettingChecked("host", false);
+                Assert.Fail("InvalidOperationException が発生しませんでした。");
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
+
+        [TestMethod]
         public void プレビューの更新で例外が出ても値の変更と残りのプレビューを妨げない()
         {
             Create("");

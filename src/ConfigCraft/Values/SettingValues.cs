@@ -551,7 +551,8 @@ namespace ConfigCraft.Values
         {
             ThrowIfUndefinedCategory(name);
             _categoryChecked[name] = isChecked;
-            foreach (string key in UpdateCategoriesShown(_definitions.FindCategoryByName(name)))
+            // 複数のカテゴリに登録した設定も、1度だけ調べ直す。
+            foreach (string key in UpdateCategoriesShown(_definitions.FindCategoryByName(name)).Distinct())
             {
                 UpdateStatuses(key);
             }

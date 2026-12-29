@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.Windows.Forms;
 using ConfigCraft.Config;
 using ConfigCraft.Definitions;
@@ -18,8 +19,8 @@ namespace ConfigCraft.Controls
     /// </summary>
     public sealed class SettingInputGroup : IDisposable
     {
-        // プレビューの更新中の変更を通知し直す回数の上限。
-        private const int MaxNotifications = 100;
+        // 反映している間や、プレビューの更新中に値が変わった時に、やり直す回数の上限。
+        private const int MaxRetries = 100;
 
         // 定義された設定と、開いたファイルの行の合計がこの数以上なら、プレビューの作成に時間がかかるものとして扱う。
         private const int LargePreviewCount = 2000;
@@ -39,6 +40,12 @@ namespace ConfigCraft.Controls
 
         // 変更を反映している間は true。
         private bool _updating;
+
+        // 状態を Control に表示している間は true。
+        private bool _showing;
+
+        // 表示している間に値かチェックが変わり、表示し直す必要があれば true。
+        private bool _changedWhileShowing;
 
         // プレビューの内容が変わったかもしれず、まだ通知していなければ true。
         private bool _previewOutdated;
@@ -116,6 +123,7 @@ namespace ConfigCraft.Controls
             _inputs.Add(input);
             _byPlace.Add(place, input);
             _places.Add(input, place);
+            // まだ誰も受け取っていないため、イベントによる例外は出ない。
             ShowState(input, false);
             input.ValueChanged += OnValueChanged;
             return input;
@@ -385,7 +393,7 @@ namespace ConfigCraft.Controls
             _notifying = true;
             _previewUnsettled = false;
             // 受け取った側が値を変え続けても終わるように、回数を制限する。
-            for (int i = 0; i < MaxNotifications && _previewOutdated; i++)
+            for (int i = 0; i < MaxRetries && _previewOutdated; i++)
             {
                 _previewOutdated = false;
                 RaisePreviewOutdated();
@@ -419,23 +427,65 @@ namespace ConfigCraft.Controls
             }
         }
 
+        /// <summary>すべての Control に状態を表示します。途中で例外が出ても残りの表示を続け、最初の例外を最後に発生させます。</summary>
+        /// <exception cref="InvalidOperationException">表示によるイベントを受け取った側が、値かチェックを変え続けています。</exception>
         private void ShowStates()
         {
-            // 反映によるイベントを受け取った側が、残りの Control を破棄することがある。
-            foreach (SettingInput input in _inputs.ToArray().Where(IsLive))
+            // 表示している間に変わった場合は、呼び出しを重ねずに、下の繰り返しで表示し直す。
+            _changedWhileShowing = true;
+            if (_showing)
             {
-                ShowState(input, true);
+                return;
+            }
+            _showing = true;
+            ExceptionDispatchInfo error = null;
+            for (int i = 0; i < MaxRetries && _changedWhileShowing; i++)
+            {
+                _changedWhileShowing = false;
+                // イベントを受け取った側が、残りの Control を破棄することがある。
+                foreach (SettingInput input in _inputs.ToArray().Where(IsLive))
+                {
+                    ExceptionDispatchInfo thrown = ShowState(input, true);
+                    error = error ?? thrown;
+                }
+            }
+            _showing = false;
+            if (error != null)
+            {
+                error.Throw();
+            }
+            if (_changedWhileShowing)
+            {
+                throw new InvalidOperationException("入力欄の表示を切り替えるたびに、値かチェックが変わり続けています。");
             }
         }
 
         /// <param name="input">入力用 Control。</param>
         /// <param name="blinks">新しいエラーに気付けるように、アイコンを点滅させるかどうか。</param>
-        private void ShowState(SettingInput input, bool blinks)
+        /// <returns>イベントを受け取った側で最初に出た例外。なければ null。</returns>
+        private ExceptionDispatchInfo ShowState(SettingInput input, bool blinks)
         {
             SettingState state = _settingValues.GetState(_places[input]);
-            input.Control.Enabled = state.CanInput;
-            input.Control.Visible = state.IsVisible;
-            ShowError(input, state.Error, blinks);
+            var steps = new Action[]
+            {
+                () => input.Control.Enabled = state.CanInput,
+                () => input.Control.Visible = state.IsVisible,
+                () => ShowError(input, state.Error, blinks)
+            };
+            ExceptionDispatchInfo error = null;
+            // イベントを受け取った側が、この Control を破棄することがある。
+            foreach (Action step in steps.TakeWhile(s => IsLive(input)))
+            {
+                try
+                {
+                    step();
+                }
+                catch (Exception ex)
+                {
+                    error = error ?? ExceptionDispatchInfo.Capture(ex);
+                }
+            }
+            return error;
         }
 
         private void ShowError(SettingInput input, string error, bool blinks)
