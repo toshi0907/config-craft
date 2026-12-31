@@ -72,15 +72,17 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
-        public void 設定は定義の順に表示名と入力欄を並べる()
+        public void 設定は定義の順にキーと表示名と入力欄を並べる()
         {
             Show("tls=1,\nlevel=1,");
             AssertRows("tls", "host");
-            Assert.AreEqual("暗号化", Name("tls").Text);
+            Assert.AreEqual("tls : (暗号化)", Name("tls").Text);
+            Assert.AreEqual("tls : (暗号化)", _group.Find("tls").Control.AccessibleName);
+            Assert.AreEqual("tls : (暗号化)を書く", Check("tls").AccessibleName);
 
             Select("（カテゴリなし）");
             AssertRows("name", "memo", "mode");
-            Assert.AreEqual("名前 & 別名", Name("name").Text);
+            Assert.AreEqual("name : (名前 & 別名)", Name("name").Text);
             Assert.IsFalse(Name("name").UseMnemonic);
             foreach (string key in new[] { "name", "memo", "mode" })
             {
@@ -419,6 +421,26 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 表示名の指定がないかキーと同じ設定はキーだけを表示する()
+        {
+            _group = new SettingInputGroup(
+                new SettingDefinitions(new SettingDefinition[]
+                {
+                    new TextDefinition("none"),
+                    new TextDefinition("same", null, "same"),
+                    new FixedDefinition("opt", "1"),
+                    new FixedDefinition("opt", "2", "名前")
+                }),
+                new ConfigDocument());
+            _panel.Source = _group;
+
+            Assert.AreEqual("none", Name("none").Text);
+            Assert.AreEqual("same", Name("same").Text);
+            Assert.AreEqual("opt=1", Name("opt=1").Text);
+            Assert.AreEqual("opt=2 : (名前)", Name("opt=2").Text);
+        }
+
+        [TestMethod]
         public void 表示名が画面より高くても入力欄が見える()
         {
             var definitions = new SettingDefinitions(new[]
@@ -455,7 +477,8 @@ namespace ConfigCraft.Tests
             Select("（カテゴリなし）");
             _panel.CreateControl();
             Control mode = _group.Find("mode").Control;
-            _panel.Height = 100;
+            // 横のスクロールバーが出ると、見える行が減る。フォントによらず出ない幅にする。
+            _panel.Size = new Size(800, 100);
             Assert.IsNotNull(mode.Parent);
             Assert.AreEqual(0, ScrollBar.Value);
 

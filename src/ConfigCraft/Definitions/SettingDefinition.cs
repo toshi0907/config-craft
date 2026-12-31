@@ -55,6 +55,12 @@ namespace ConfigCraft.Definitions
         /// <summary>画面に表示する名前。指定がなければキー。</summary>
         public string Label { get; private set; }
 
+        /// <summary>入力欄に表示する文字。「キー : (表示名)」とし、表示名の指定がないかキーと同じならキーだけにします。</summary>
+        public string InputLabel
+        {
+            get { return Label == Key ? Key : string.Format("{0} : ({1})", Key, Label); }
+        }
+
         /// <summary>設定の説明。なければ null。</summary>
         public string Description { get; private set; }
 
