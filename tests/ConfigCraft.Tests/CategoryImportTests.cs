@@ -179,6 +179,7 @@ namespace ConfigCraft.Tests
             catch (DefinitionDraftException ex)
             {
                 Assert.AreSame(draft.Categories[1], ex.Item);
+                StringAssert.StartsWith(ex.Message, "編集中のカテゴリに、同じ名称のものが");
             }
             AssertDraft(draft, "A A A1<A", "a:A b:A,A1 c:");
             // 使わない名称なら、重複していても読み込める。
@@ -194,8 +195,11 @@ namespace ConfigCraft.Tests
                 "行が多すぎます。");
             StringAssert.Contains(
                 AssertError(() => CategoryImport.Parse(
-                    CreateRows(CategoryImport.MaxCategoryCount / 2 + 1, i => "k,C" + i + ",P" + i))).Message,
+                    CreateRows(CategoryImport.MaxCategoryCount / 2 + 1, i => "k" + i + ",C" + i + ",P" + i))).Message,
                 "カテゴリが多すぎます。");
+            Assert.AreEqual(
+                "101行目: 同じ key の行が多すぎます。100 行までにしてください。",
+                AssertError(() => CategoryImport.Parse(CreateRows(101, i => "k,C" + i))).Message);
             StringAssert.Contains(
                 AssertError(() => CategoryImport.Parse(new string(',', CategoryImport.MaxFileSize))).Message,
                 "項目が多すぎます。");
@@ -211,9 +215,11 @@ namespace ConfigCraft.Tests
 
             // 同じキーの固定値の設定と、カテゴリの数の積で増えることも防ぐ。
             var draft = new DefinitionDraft(new SettingDefinitions(
-                Enumerable.Range(0, 1000).Select(i => new FixedDefinition("opt", i.ToString()))));
+                Enumerable.Range(0, 3001).Select(i => new FixedDefinition("opt", i.ToString()))));
             StringAssert.Contains(
-                AssertError(() => Import(draft, CreateRows(1000, i => "opt,C" + i))).Message, "組が多すぎます。");
+                AssertError(() => Import(draft, CreateRows(100, i => "opt,C" + i))).Message, "組が多すぎます。");
+            StringAssert.Contains(
+                AssertError(() => Import(draft, CreateRows(20, i => "opt," + i.ToString("D200")))).Message, "全体で長すぎます。");
             Assert.AreEqual(0, draft.Categories.Count);
             Assert.IsTrue(draft.Settings.All(s => s.Categories.Count == 0));
         }
@@ -270,19 +276,6 @@ namespace ConfigCraft.Tests
             Assert.AreEqual(settingCount, result.SettingCount);
             Assert.AreEqual(categoryCount, result.AddedCategoryCount);
             // 遅い環境でも失敗しないように、余裕を持たせる。
-            Assert.IsTrue(watch.Elapsed < TimeSpan.FromSeconds(10));
-        }
-
-        [TestMethod]
-        public void 紛らわしい名称のカテゴリが多くても待たせずに定義を作成する()
-        {
-            // 「記載済」の行が2通りに読めるかどうかの検査が、最も遅くなる名称にする。
-            var draft = new DefinitionDraft(new SettingDefinitions(new SettingDefinition[0]));
-            Import(draft, "k,A\r\n" + CreateRows(CategoryImport.MaxCategoryCount - 1, i => "k,A: " + i));
-
-            Stopwatch watch = Stopwatch.StartNew();
-            Assert.AreEqual(
-                CategoryImport.MaxCategoryCount, draft.CreateDefinitions().GetPlaces("k").Count);
             Assert.IsTrue(watch.Elapsed < TimeSpan.FromSeconds(10));
         }
 

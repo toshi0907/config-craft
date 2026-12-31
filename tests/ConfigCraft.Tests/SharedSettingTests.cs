@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Text;
@@ -302,6 +303,21 @@ namespace ConfigCraft.Tests
             {
                 Assert.AreSame(draft.Settings[0], ex.Item);
             }
+        }
+
+        [TestMethod]
+        public void 記載済の行が2通りに読めるかどうかをカテゴリが多くても待たせずに調べる()
+        {
+            var keys = new[] { "k" };
+            List<CategoryDefinition> categories = Enumerable.Range(0, 20000)
+                .Select(i => new CategoryDefinition("A: " + i, keys)).ToList();
+            categories.Add(new CategoryDefinition("A", keys));
+
+            Stopwatch watch = Stopwatch.StartNew();
+            Assert.AreEqual(
+                categories.Count, new SettingDefinitions(new[] { new TextDefinition("k") }, categories).GetPlaces("k").Count);
+            // 遅い環境でも失敗しないように、余裕を持たせる。
+            Assert.IsTrue(watch.Elapsed < TimeSpan.FromSeconds(10));
         }
 
         [TestMethod]

@@ -22,6 +22,16 @@ namespace ConfigCraft.Definitions
         /// <summary>カテゴリの数の上限。親カテゴリとしてだけ書かれたものも数えます。</summary>
         public const int MaxCategoryCount = 20000;
 
+        /// <summary>
+        /// 1つの設定を登録するカテゴリの数の上限。値の比較などに、この数の2乗に比例する時間がかかります。
+        /// </summary>
+        public const int MaxCategoryCountPerKey = 100;
+
+        /// <summary>
+        /// 登録する設定とカテゴリの組の、カテゴリの名称の長さの合計の上限。大きすぎて保存できない定義になることを防ぎます。
+        /// </summary>
+        public const int MaxTotalNameLength = 10000000;
+
         /// <summary>キーとカテゴリの名称の長さの上限。長すぎる名称は、保存する時の検査に時間がかかります。</summary>
         public const int MaxNameLength = 200;
 
@@ -72,7 +82,7 @@ namespace ConfigCraft.Definitions
             var rows = new List<Row>();
             var firstRows = new Dictionary<string, Row>();
             var categories = new HashSet<string>();
-            var places = new HashSet<string>();
+            var categoriesByKey = new Dictionary<string, HashSet<string>>();
             using (var reader = new StringReader(text))
             {
                 bool isFirst = true;
@@ -103,10 +113,20 @@ namespace ConfigCraft.Definitions
                         throw new CategoryImportException(lineNumber, string.Format(
                             "同じカテゴリの親カテゴリが、{0}行目と違います。", firstRow.LineNumber));
                     }
-                    // キーに改行は使えないため、違う組が同じ文字列になることはない。
-                    if (!places.Add(row.Key + "\n" + row.Category))
+                    HashSet<string> keyCategories;
+                    if (!categoriesByKey.TryGetValue(row.Key, out keyCategories))
+                    {
+                        keyCategories = new HashSet<string>();
+                        categoriesByKey.Add(row.Key, keyCategories);
+                    }
+                    if (!keyCategories.Add(row.Category))
                     {
                         throw new CategoryImportException(lineNumber, "同じ key とカテゴリの行が、前にもあります。");
+                    }
+                    if (keyCategories.Count > MaxCategoryCountPerKey)
+                    {
+                        throw new CategoryImportException(lineNumber, string.Format(
+                            "同じ key の行が多すぎます。{0} 行までにしてください。", MaxCategoryCountPerKey));
                     }
                     categories.Add(row.Category);
                     if (row.Parent != null)

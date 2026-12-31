@@ -201,7 +201,7 @@ namespace ConfigCraft.Definitions
         /// カテゴリの上位は変えません。
         /// 一覧では固定値を区別できないため、固定値の設定は、同じキーのすべてに反映します。
         /// </summary>
-        /// <exception cref="CategoryImportException">カテゴリの階層が循環するか、登録する箇所が多すぎます。何も変わりません。</exception>
+        /// <exception cref="CategoryImportException">カテゴリの階層が循環するか、登録する箇所か、その名称の長さの合計が上限を超えます。何も変わりません。</exception>
         /// <exception cref="DefinitionDraftException">
         /// 編集中の定義に、一覧に書かれた名称のカテゴリが2つ以上あります。何も変わりません。Item は、その2つ目のカテゴリです。
         /// </exception>
@@ -224,7 +224,7 @@ namespace ConfigCraft.Definitions
                     if (duplicate != null)
                     {
                         throw new DefinitionDraftException(
-                            duplicate, string.Format("カテゴリ「{0}」が重複しています。", name));
+                            duplicate, "編集中のカテゴリに、同じ名称のものが2つ以上あります。名称を変えてから読み込んでください。");
                     }
                     category = existing[name].FirstOrDefault();
                     if (category == null)
@@ -272,6 +272,14 @@ namespace ConfigCraft.Definitions
                 throw new CategoryImportException(string.Format(
                     "同じ key の設定が多いため、設定とカテゴリの組が多すぎます。{0} 組までにしてください。",
                     CategoryImport.MaxRowCount));
+            }
+            Dictionary<string, long> nameLengths = categoriesByKey.ToDictionary(
+                p => p.Key, p => p.Value.Sum(c => (long)c.Name.Length));
+            if (settings.Sum(s => nameLengths[s.Key.Trim()]) > CategoryImport.MaxTotalNameLength)
+            {
+                throw new CategoryImportException(string.Format(
+                    "設定に登録するカテゴリの名称が、全体で長すぎます。合わせて {0} 文字までにしてください。",
+                    CategoryImport.MaxTotalNameLength));
             }
 
             bool isChanged = addedSettings.Count > 0 || addedCategories.Count > 0;
