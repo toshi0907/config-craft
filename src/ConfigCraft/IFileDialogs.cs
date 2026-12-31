@@ -10,6 +10,9 @@ namespace ConfigCraft
         /// <summary>開くファイルを選びます。取り消された場合は null を返します。</summary>
         string SelectFileToOpen(IWin32Window owner);
 
+        /// <summary>読み込むカテゴリの一覧のファイルを選びます。取り消された場合は null を返します。</summary>
+        string SelectCategoryFile(IWin32Window owner);
+
         /// <summary>保存先のファイルを選びます。取り消された場合は null を返します。</summary>
         /// <param name="owner">親のウィンドウ。</param>
         /// <param name="currentPath">開いているファイル。まだなければ null。</param>

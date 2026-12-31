@@ -1,0 +1,4 @@
+key,カテゴリ,親カテゴリ
+retry_count,通信,
+log_level,ログの詳細,ログ
+log_file,ログの詳細,ログ

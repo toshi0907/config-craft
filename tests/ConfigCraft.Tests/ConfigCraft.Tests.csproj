@@ -41,6 +41,7 @@
     <Reference Include="System.Windows.Forms" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="CategoryImportTests.cs" />
     <Compile Include="CategoryPatternTests.cs" />
     <Compile Include="CategoryTests.cs" />
     <Compile Include="ConfigDocumentTests.cs" />
@@ -67,6 +68,14 @@
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="..\..\samples\categories-invalid.csv">
+      <Link>samples\categories-invalid.csv</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\..\samples\categories.csv">
+      <Link>samples\categories.csv</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <None Include="..\..\samples\category.txt">
       <Link>samples\category.txt</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

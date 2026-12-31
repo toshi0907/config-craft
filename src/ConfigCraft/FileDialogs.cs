@@ -9,10 +9,22 @@ namespace ConfigCraft
         // 先頭の種類が、ダイアログを開いた時の既定になる。
         private const string Filter = "すべてのファイル (*.*)|*.*|設定ファイル (*.txt)|*.txt";
 
+        private const string CategoryFilter = "カテゴリの一覧 (*.csv;*.txt)|*.csv;*.txt";
+
         public string SelectFileToOpen(IWin32Window owner)
         {
+            return SelectFileToOpen(owner, Filter);
+        }
+
+        public string SelectCategoryFile(IWin32Window owner)
+        {
+            return SelectFileToOpen(owner, CategoryFilter);
+        }
+
+        private static string SelectFileToOpen(IWin32Window owner, string filter)
+        {
             // 拡張子を補うと、拡張子のないファイルを指定した時に、同じ名前の .txt を開いてしまうことがある。
-            using (var dialog = new OpenFileDialog { AddExtension = false, Filter = Filter })
+            using (var dialog = new OpenFileDialog { AddExtension = false, Filter = filter })
             {
                 return dialog.ShowDialog(owner) == DialogResult.OK ? dialog.FileName : null;
             }
