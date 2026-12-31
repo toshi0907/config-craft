@@ -1,0 +1,9 @@
+key,カテゴリ,親カテゴリ
+tree_top,上位カテゴリ
+tree_b,下位カテゴリB,下位カテゴリA
+flag_basic,種類と入力の制限,
+flag_basic,上位カテゴリ
+fixed_option,設定のないカテゴリ
+
+key_only,"読み込んだカテゴリ, その1",上位カテゴリ
+imported_key,"読み込んだカテゴリ, その1",上位カテゴリ

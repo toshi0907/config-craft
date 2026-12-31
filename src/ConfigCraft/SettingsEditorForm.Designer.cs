@@ -40,6 +40,7 @@
             this._moveUpButton = new System.Windows.Forms.Button();
             this._moveDownButton = new System.Windows.Forms.Button();
             this._assignCategoriesButton = new System.Windows.Forms.Button();
+            this._importCategoriesButton = new System.Windows.Forms.Button();
             this._categoryNameLabel = new System.Windows.Forms.Label();
             this._categoryNameTextBox = new System.Windows.Forms.TextBox();
             this._parentLabel = new System.Windows.Forms.Label();
@@ -128,6 +129,7 @@
             this._treeButtonPanel.Controls.Add(this._moveUpButton);
             this._treeButtonPanel.Controls.Add(this._moveDownButton);
             this._treeButtonPanel.Controls.Add(this._assignCategoriesButton);
+            this._treeButtonPanel.Controls.Add(this._importCategoriesButton);
             this._treeButtonPanel.Dock = System.Windows.Forms.DockStyle.Bottom;
             this._treeButtonPanel.Location = new System.Drawing.Point(0, 459);
             this._treeButtonPanel.Name = "_treeButtonPanel";
@@ -193,6 +195,16 @@
             this._assignCategoriesButton.Text = "カテゴリを自動で振り分ける(&G)";
             this._assignCategoriesButton.UseVisualStyleBackColor = true;
             this._assignCategoriesButton.Click += new System.EventHandler(this.OnAssignCategoriesButtonClick);
+            // 
+            // _importCategoriesButton
+            // 
+            this._importCategoriesButton.AutoSize = true;
+            this._importCategoriesButton.MinimumSize = new System.Drawing.Size(96, 26);
+            this._importCategoriesButton.Name = "_importCategoriesButton";
+            this._importCategoriesButton.TabIndex = 6;
+            this._importCategoriesButton.Text = "カテゴリを読み込む(&F)";
+            this._importCategoriesButton.UseVisualStyleBackColor = true;
+            this._importCategoriesButton.Click += new System.EventHandler(this.OnImportCategoriesButtonClick);
             // 
             // _categoryPanel
             // 
@@ -636,6 +648,7 @@
         private System.Windows.Forms.Button _moveUpButton;
         private System.Windows.Forms.Button _moveDownButton;
         private System.Windows.Forms.Button _assignCategoriesButton;
+        private System.Windows.Forms.Button _importCategoriesButton;
         private System.Windows.Forms.Label _categoryNameLabel;
         private System.Windows.Forms.TextBox _categoryNameTextBox;
         private System.Windows.Forms.Label _parentLabel;

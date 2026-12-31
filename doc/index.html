@@ -317,6 +317,31 @@
 </ul>
 <p class="note">正規表現を保存した <code>settings.json</code> は、この機能がない前の版の ConfigCraft では開けません。</p>
 
+<h3 id="import">カテゴリをまとめて読み込む</h3>
+<p>設定とカテゴリの対応を表計算ソフトなどで作り、CSV ファイル（<code>.csv</code> か <code>.txt</code>）にしておくと、まとめて登録できます。1行に、設定のキー、カテゴリ、親カテゴリ（上位カテゴリ）の順に書きます。</p>
+<pre><code>key,カテゴリ,親カテゴリ
+retry_count,通信,
+log_level,ログの詳細,ログ
+log_file,ログの詳細,ログ</code></pre>
+<ol class="steps">
+  <li>「カテゴリを読み込む」を押し、ファイルを選びます。</li>
+  <li>左の一覧で結果を確かめ、「保存」を押します。保存するまで <code>settings.json</code> は変わりません。</li>
+</ol>
+<figure>
+  <img src="images/editor-import.png" alt="「通信」に「再試行の回数」が、「ログ」の下の新しいカテゴリ「ログの詳細」に「ログの詳しさ」と log_file が並んだ画面">
+  <figcaption>上の内容の <code>categories.csv</code> を読み込んだ画面。なかったカテゴリ「ログの詳細」と設定 <code>log_file</code> が加わる</figcaption>
+</figure>
+<ul>
+  <li>ファイルに書いた設定は、今のカテゴリから外れ、ファイルに書いたカテゴリだけに入ります。ファイルに書いていない設定は変わりません。</li>
+  <li>同じキーの行をいくつも書くと、<a href="#shared">そのすべてのカテゴリに入ります</a>。</li>
+  <li>親カテゴリを空にするか省略すると、最上位のカテゴリになります。今ほかのカテゴリの下にあっても、最上位に移ります。</li>
+  <li>まだないカテゴリと設定は、自動で加わります。設定の種類は <code>text</code> になるため、必要なら後で変えます。</li>
+  <li><a href="#fixed">種類が <code>fixed</code> の設定</a>は、同じキーのすべてが移ります。</li>
+  <li><code>,</code> を含む名称は、<code>"時間, 回数"</code> のように <code>"</code> で囲みます。</li>
+  <li>1行目の <code>key,カテゴリ,親カテゴリ</code> は見出しです。なくても構いません。</li>
+</ul>
+<p class="note">「読み込めません。」と表示された時は、何も変わっていません。表示された行を直してから、もう一度読み込んでください。文字コードは Shift-JIS（メモ帳では「ANSI」）で保存します。同じカテゴリには、どの行でも同じ親カテゴリを書きます。</p>
+
 <h3 id="fixed">同じキーの行を別々に切り替える</h3>
 <p>設定ファイルに <code>opt=123,</code> と <code>opt=234,</code> のように同じキーの行をいくつも書く時は、行ごとに設定を追加し、種類を <code>fixed</code> にします。「キー」にはどれも <code>opt</code>、「固定値」には <code>123</code> や <code>234</code> を入力します。</p>
 <ul>

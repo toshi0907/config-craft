@@ -1207,6 +1207,98 @@ namespace ConfigCraft.Tests
                 new[] { "^na", "^host$" }, definitions.FindCategoryByName("詳細").Patterns.ToArray());
         }
 
+        [TestMethod]
+        public void カテゴリの一覧を画面で読み込める()
+        {
+            WriteSettings();
+            string original = Read("settings.json");
+            string path = GetPath("list.csv");
+            _dialogs.EditSettings = editor =>
+            {
+                Select(editor, "host");
+                var tree = GetInput<LargeTreeView>(editor, "_treeView");
+                Button import = GetInput<Button>(editor, "_importCategoriesButton");
+
+                // 選ばなければ何もしない。
+                import.PerformClick();
+                Assert.AreEqual(0, _dialogs.Errors.Count + _dialogs.Messages.Count);
+
+                _dialogs.CategoryPath = path;
+                File.WriteAllText(path, "host,詳細\r\nname\r\n", Encoding.GetEncoding(932));
+                import.PerformClick();
+                Assert.AreEqual(
+                    "「list.csv」を読み込めません。" + Environment.NewLine + Environment.NewLine
+                        + "2行目: 「key,カテゴリ,親カテゴリ」の形ではありません。",
+                    _dialogs.Errors.Single());
+                Assert.AreEqual("【通信】", tree.SelectedNode.Parent.Text);
+
+                File.WriteAllText(path, "host,通信\r\n", Encoding.GetEncoding(932));
+                import.PerformClick();
+                StringAssert.Contains(_dialogs.Messages.Single(), "何も変わりませんでした。");
+                Assert.IsTrue(CloseEditor(editor));
+                Assert.AreEqual(0, _dialogs.ConfirmedNames.Count);
+            };
+            _form.EditDefinitions();
+
+            _dialogs.EditSettings = editor =>
+            {
+                Select(editor, "host");
+                var tree = GetInput<LargeTreeView>(editor, "_treeView");
+                File.WriteAllText(path, "host,詳細\r\nadded,新,詳細\r\n", Encoding.GetEncoding(932));
+                editor.ImportCategories();
+                StringAssert.Contains(_dialogs.Messages.Last(), "2 件の設定のカテゴリを読み込みました。");
+                StringAssert.Contains(_dialogs.Messages.Last(), "設定: 1 件、カテゴリ: 1 件");
+                Assert.AreEqual("host", tree.SelectedNode.Text);
+                Assert.AreEqual("【詳細】", tree.SelectedNode.Parent.Text);
+                CollectionAssert.AreEqual(new[] { "通信", "詳細", "新" }, GetCategoryTexts(editor));
+                Assert.AreEqual(original, Read("settings.json"));
+                Assert.IsTrue(editor.SaveDefinitions());
+            };
+            _form.EditDefinitions();
+            SettingDefinitions definitions = SettingDefinitions.Parse(Read("settings.json"));
+            Assert.AreEqual("詳細", definitions.FindCategory("host").Name);
+            Assert.AreEqual("新", definitions.FindCategory("added").Name);
+            Assert.AreEqual("詳細", definitions.FindCategory("added").ParentName);
+        }
+
+        [TestMethod]
+        public void 階層がとても深いカテゴリも上位カテゴリの選択肢に短く表示する()
+        {
+            File.WriteAllText(GetPath("settings.json"), "{\"settings\":[]}");
+            File.WriteAllText(GetPath("list.csv"), "k,Z\r\n" + string.Join("\r\n", Enumerable.Range(0, 900)
+                .Select(i => string.Format("k{0},C{0},{1}", i, i == 0 ? string.Empty : "C" + (i - 1)))));
+            _dialogs.CategoryPath = GetPath("list.csv");
+            _dialogs.EditSettings = editor =>
+            {
+                editor.Show();
+                editor.ImportCategories();
+                string[] texts = GetInput<ComboBox>(editor, "_parentComboBox").Items.Cast<object>()
+                    .Select(c => c.ToString()).ToArray();
+                Assert.AreEqual(901, texts.Length);
+                Assert.AreEqual("C0 > C1 > C2", texts[3]);
+                StringAssert.StartsWith(texts[900], "… > C");
+                Assert.IsTrue(texts[900].EndsWith("C897 > C898 > C899") && texts.All(t => t.Length < 1000));
+            };
+            _form.EditDefinitions();
+            Assert.AreEqual(1, _dialogs.Messages.Count);
+        }
+
+        [TestMethod]
+        public void 何もない定義にもカテゴリの一覧を読み込める()
+        {
+            File.WriteAllText(GetPath("settings.json"), "{\"settings\":[]}");
+            File.WriteAllText(GetPath("list.csv"), "a,A,B\r\n");
+            _dialogs.CategoryPath = GetPath("list.csv");
+            _dialogs.EditSettings = editor =>
+            {
+                editor.Show();
+                editor.ImportCategories();
+                Assert.AreEqual("【B】", GetInput<LargeTreeView>(editor, "_treeView").SelectedNode.Text);
+            };
+            _form.EditDefinitions();
+            Assert.AreEqual(1, _dialogs.Messages.Count);
+        }
+
         /// <summary>「詳細」のカテゴリに正規表現を加えた設定定義ファイルを書きます。</summary>
         private void WritePatterns(params string[] patterns)
         {
@@ -1351,6 +1443,9 @@ namespace ConfigCraft.Tests
             /// <summary>選んだことにするファイル。null なら取り消したことにします。</summary>
             public string PathToOpen { get; set; }
 
+            /// <summary>選んだことにする、カテゴリの一覧のファイル。null なら取り消したことにします。</summary>
+            public string CategoryPath { get; set; }
+
             /// <summary>選んだことにする保存先。null なら取り消したことにします。</summary>
             public string PathToSave { get; set; }
 
@@ -1381,6 +1476,11 @@ namespace ConfigCraft.Tests
             public string SelectFileToOpen(IWin32Window owner)
             {
                 return PathToOpen;
+            }
+
+            public string SelectCategoryFile(IWin32Window owner)
+            {
+                return CategoryPath;
             }
 
             public string SelectFileToSave(IWin32Window owner, string currentPath)

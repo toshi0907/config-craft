@@ -195,6 +195,114 @@ namespace ConfigCraft.Definitions
             return matches.Count;
         }
 
+        /// <summary>
+        /// 一覧にある設定のカテゴリと、カテゴリの上位カテゴリを、一覧のとおりに置き換えます。
+        /// 編集中の定義にない設定とカテゴリは、末尾に追加します。一覧にない設定と、上位カテゴリとしてだけ書かれた
+        /// カテゴリの上位は変えません。
+        /// 一覧では固定値を区別できないため、固定値の設定は、同じキーのすべてに反映します。
+        /// </summary>
+        /// <exception cref="CategoryImportException">カテゴリの階層が循環するか、登録する箇所か、その名称の長さの合計が上限を超えます。何も変わりません。</exception>
+        /// <exception cref="DefinitionDraftException">
+        /// 編集中の定義に、一覧に書かれた名称のカテゴリが2つ以上あります。何も変わりません。Item は、その2つ目のカテゴリです。
+        /// </exception>
+        public CategoryImportResult ImportCategories(CategoryImport import)
+        {
+            if (import == null)
+            {
+                throw new ArgumentNullException("import");
+            }
+            // 途中で例外が発生しても何も変えないように、すべて調べてから反映する。
+            ILookup<string, CategoryDraft> existing = _categories.ToLookup(c => c.Name.Trim());
+            var byName = new Dictionary<string, CategoryDraft>();
+            var addedCategories = new List<CategoryDraft>();
+            Func<string, CategoryDraft> getCategory = name =>
+            {
+                CategoryDraft category;
+                if (!byName.TryGetValue(name, out category))
+                {
+                    CategoryDraft duplicate = existing[name].Skip(1).FirstOrDefault();
+                    if (duplicate != null)
+                    {
+                        throw new DefinitionDraftException(
+                            duplicate, "編集中のカテゴリに、同じ名称のものが2つ以上あります。名称を変えてから読み込んでください。");
+                    }
+                    category = existing[name].FirstOrDefault();
+                    if (category == null)
+                    {
+                        category = new CategoryDraft(name);
+                        addedCategories.Add(category);
+                    }
+                    byName.Add(name, category);
+                }
+                return category;
+            };
+
+            var parents = new Dictionary<CategoryDraft, CategoryDraft>();
+            var lineNumbers = new Dictionary<CategoryDraft, int>();
+            var categoriesByKey = new Dictionary<string, List<CategoryDraft>>();
+            var keys = new List<string>();
+            foreach (CategoryImport.Row row in import.Rows)
+            {
+                CategoryDraft parent = row.Parent == null ? null : getCategory(row.Parent);
+                CategoryDraft category = getCategory(row.Category);
+                if (!parents.ContainsKey(category))
+                {
+                    parents.Add(category, parent);
+                    lineNumbers.Add(category, row.LineNumber);
+                }
+                List<CategoryDraft> categories;
+                if (!categoriesByKey.TryGetValue(row.Key, out categories))
+                {
+                    categories = new List<CategoryDraft>();
+                    categoriesByKey.Add(row.Key, categories);
+                    keys.Add(row.Key);
+                }
+                categories.Add(category);
+            }
+            ValidateParents(parents, lineNumbers);
+
+            List<SettingDraft> settings = _settings.Where(s => categoriesByKey.ContainsKey(s.Key.Trim())).ToList();
+            var existingKeys = new HashSet<string>(settings.Select(s => s.Key.Trim()));
+            List<SettingDraft> addedSettings =
+                keys.Where(k => !existingKeys.Contains(k)).Select(k => new SettingDraft(k)).ToList();
+            settings.AddRange(addedSettings);
+            // 同じキーの固定値の設定が多いと、行の数よりずっと多くなることがある。
+            if (settings.Sum(s => (long)categoriesByKey[s.Key.Trim()].Count) > CategoryImport.MaxRowCount)
+            {
+                throw new CategoryImportException(string.Format(
+                    "同じ key の設定が多いため、設定とカテゴリの組が多すぎます。{0} 組までにしてください。",
+                    CategoryImport.MaxRowCount));
+            }
+            Dictionary<string, long> nameLengths = categoriesByKey.ToDictionary(
+                p => p.Key, p => p.Value.Sum(c => (long)c.Name.Length));
+            if (settings.Sum(s => nameLengths[s.Key.Trim()]) > CategoryImport.MaxTotalNameLength)
+            {
+                throw new CategoryImportException(string.Format(
+                    "設定に登録するカテゴリの名称が、全体で長すぎます。合わせて {0} 文字までにしてください。",
+                    CategoryImport.MaxTotalNameLength));
+            }
+
+            bool isChanged = addedSettings.Count > 0 || addedCategories.Count > 0;
+            _categories.AddRange(addedCategories);
+            foreach (KeyValuePair<CategoryDraft, CategoryDraft> pair in parents.Where(p => p.Key.Parent != p.Value))
+            {
+                pair.Key.Parent = pair.Value;
+                isChanged = true;
+            }
+            _settings.AddRange(addedSettings);
+            foreach (SettingDraft setting in settings)
+            {
+                List<CategoryDraft> categories = categoriesByKey[setting.Key.Trim()];
+                if (!setting.Categories.SequenceEqual(categories))
+                {
+                    setting.Categories.Clear();
+                    categories.ForEach(setting.Categories.Add);
+                    isChanged = true;
+                }
+            }
+            return new CategoryImportResult(settings.Count, addedSettings.Count, addedCategories.Count, isChanged);
+        }
+
         /// <summary>カテゴリ自身と、そのすべての上位カテゴリを、下位から順に返します。</summary>
         public static IEnumerable<CategoryDraft> GetSelfAndAncestors(CategoryDraft category)
         {
@@ -277,6 +385,45 @@ namespace ConfigCraft.Definitions
                     c.GetPatterns())),
                 sharedSettings.ToDictionary(
                     s => s.CurrentKey, s => (IList<string>)s.Categories.Select(c => c.Name.Trim()).ToArray()));
+        }
+
+        /// <summary>上位カテゴリを置き換えても、階層が循環しないことを確かめます。</summary>
+        /// <param name="parents">置き換えるカテゴリと、その新しい上位カテゴリ。</param>
+        /// <param name="lineNumbers">置き換えるカテゴリが最初に書かれた行。</param>
+        private static void ValidateParents(
+            Dictionary<CategoryDraft, CategoryDraft> parents, Dictionary<CategoryDraft, int> lineNumbers)
+        {
+            Func<CategoryDraft, CategoryDraft> getParent = c =>
+            {
+                CategoryDraft parent;
+                return parents.TryGetValue(c, out parent) ? parent : c.Parent;
+            };
+            // 最上位までたどれると確かめたカテゴリ。
+            var valid = new HashSet<CategoryDraft>();
+            foreach (CategoryDraft category in parents.Keys)
+            {
+                var path = new HashSet<CategoryDraft>();
+                CategoryDraft current = category;
+                while (current != null && !valid.Contains(current) && path.Add(current))
+                {
+                    current = getParent(current);
+                }
+                if (current != null && !valid.Contains(current))
+                {
+                    var cycle = new List<CategoryDraft> { current };
+                    for (CategoryDraft c = getParent(current); c != current; c = getParent(c))
+                    {
+                        cycle.Add(c);
+                    }
+                    // 今の階層だけでは循環しないため、一覧に書かれたカテゴリが必ず含まれる。
+                    throw new CategoryImportException(
+                        cycle.Where(lineNumbers.ContainsKey).Max(c => lineNumbers[c]),
+                        cycle.All(lineNumbers.ContainsKey)
+                            ? "親カテゴリの指定が循環しています。"
+                            : "親カテゴリの指定が、編集中のカテゴリの階層と合わせると循環します。");
+                }
+                valid.UnionWith(path);
+            }
         }
 
         /// <returns>作成した定義。作成できなければ、代わりにその理由の例外。</returns>

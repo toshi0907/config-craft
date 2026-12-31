@@ -79,6 +79,9 @@
     <Compile Include="DefinitionFileException.cs" />
     <Compile Include="Definitions\CategoryDefinition.cs" />
     <Compile Include="Definitions\CategoryDraft.cs" />
+    <Compile Include="Definitions\CategoryImport.cs" />
+    <Compile Include="Definitions\CategoryImportException.cs" />
+    <Compile Include="Definitions\CategoryImportResult.cs" />
     <Compile Include="Definitions\CategoryMatcher.cs" />
     <Compile Include="Definitions\DefinitionDraft.cs" />
     <Compile Include="Definitions\DefinitionDraftException.cs" />

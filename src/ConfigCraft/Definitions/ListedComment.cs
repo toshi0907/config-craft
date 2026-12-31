@@ -84,16 +84,32 @@ namespace ConfigCraft.Definitions
         public static string FindAmbiguity(IEnumerable<string> categoryNames)
         {
             var names = new HashSet<string>(categoryNames);
+            // 「前: 後」と読める名称の、前の部分ごとの後の部分。後の部分もカテゴリの名称であるものだけを集める。
+            // カテゴリが多くても遅くならないように、名称の組み合わせをすべて比べることはしない。
+            var endsByStart = new Dictionary<string, List<string>>();
+            foreach (KeyValuePair<string, string> parts in names.SelectMany(Split).Where(p => names.Contains(p.Value)))
+            {
+                List<string> ends;
+                if (!endsByStart.TryGetValue(parts.Key, out ends))
+                {
+                    ends = new List<string>();
+                    endsByStart.Add(parts.Key, ends);
+                }
+                ends.Add(parts.Value);
+            }
+            if (endsByStart.Count == 0)
+            {
+                return null;
+            }
             foreach (string name in names)
             {
-                for (int i = name.IndexOf(Separator, StringComparison.Ordinal);
-                    i >= 0;
-                    i = name.IndexOf(Separator, i + 1, StringComparison.Ordinal))
+                foreach (KeyValuePair<string, string> parts in Split(name).Where(p => names.Contains(p.Key)))
                 {
-                    string start = name.Substring(0, i);
-                    string end = name.Substring(i + Separator.Length);
-                    string other = !names.Contains(start) ? null : names.FirstOrDefault(
-                        n => n != name && end + Separator + n != start && names.Contains(end + Separator + n));
+                    string start = parts.Key;
+                    string end = parts.Value;
+                    List<string> others;
+                    string other = !endsByStart.TryGetValue(end, out others) ? null : others.FirstOrDefault(
+                        n => n != name && end + Separator + n != start);
                     if (other != null)
                     {
                         return string.Format(
@@ -104,6 +120,18 @@ namespace ConfigCraft.Definitions
                 }
             }
             return null;
+        }
+
+        /// <summary>名称を「: 」で2つに分ける、すべての分け方を返します。</summary>
+        private static IEnumerable<KeyValuePair<string, string>> Split(string name)
+        {
+            for (int i = name.IndexOf(Separator, StringComparison.Ordinal);
+                i >= 0;
+                i = name.IndexOf(Separator, i + 1, StringComparison.Ordinal))
+            {
+                yield return new KeyValuePair<string, string>(
+                    name.Substring(0, i), name.Substring(i + Separator.Length));
+            }
         }
 
         /// <remarks>

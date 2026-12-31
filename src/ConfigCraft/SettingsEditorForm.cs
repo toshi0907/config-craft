@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using ConfigCraft.Controls;
@@ -126,6 +127,51 @@ namespace ConfigCraft
             _dialogs.ShowInformation(this, count > 0
                 ? string.Format("{0} 件の設定をカテゴリに振り分けました。", count)
                 : "カテゴリのない設定に、正規表現と一致するものはありませんでした。");
+        }
+
+        /// <summary>
+        /// 選んだファイルのカテゴリの一覧を、編集中の内容に反映し、その結果を表示します。
+        /// 反映できなければ、理由を表示して何も変えません。
+        /// </summary>
+        public void ImportCategories()
+        {
+            string path = _dialogs.SelectCategoryFile(this);
+            if (path == null)
+            {
+                return;
+            }
+            CategoryImportResult result;
+            try
+            {
+                result = _draft.ImportCategories(CategoryImport.Load(path));
+            }
+            catch (CategoryImportException ex)
+            {
+                ShowImportError(path, ex.Message);
+                return;
+            }
+            catch (DefinitionDraftException ex)
+            {
+                SelectItem(ex.Item);
+                ShowImportError(path, ex.Message);
+                return;
+            }
+            if (result.IsChanged)
+            {
+                _isModified = true;
+                RebuildTree(SelectedItem ?? _draft.Categories.First(c => c.Parent == null), SelectedCategory);
+            }
+            _dialogs.ShowInformation(this, result.IsChanged
+                ? string.Format(
+                    "{0} 件の設定のカテゴリを読み込みました。{1}（新しく追加した設定: {2} 件、カテゴリ: {3} 件）",
+                    result.SettingCount, Environment.NewLine, result.AddedSettingCount, result.AddedCategoryCount)
+                : "編集中の内容と同じため、何も変わりませんでした。");
+        }
+
+        private void ShowImportError(string path, string reason)
+        {
+            _dialogs.ShowError(this, string.Format(
+                "「{0}」を読み込めません。{1}{1}{2}", Path.GetFileName(path), Environment.NewLine, reason));
         }
 
         /// <summary>未保存の変更があれば、閉じる前に保存するかどうかを尋ねます。</summary>
@@ -540,6 +586,11 @@ namespace ConfigCraft
         private void OnAssignCategoriesButtonClick(object sender, EventArgs e)
         {
             AssignCategories();
+        }
+
+        private void OnImportCategoriesButtonClick(object sender, EventArgs e)
+        {
+            ImportCategories();
         }
 
         private void OnSaveButtonClick(object sender, EventArgs e)
