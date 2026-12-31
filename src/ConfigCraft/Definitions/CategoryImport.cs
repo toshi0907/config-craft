@@ -22,6 +22,9 @@ namespace ConfigCraft.Definitions
         /// <summary>カテゴリの数の上限。親カテゴリとしてだけ書かれたものも数えます。</summary>
         public const int MaxCategoryCount = 20000;
 
+        /// <summary>キーとカテゴリの名称の長さの上限。長すぎる名称は、保存する時の検査に時間がかかります。</summary>
+        public const int MaxNameLength = 200;
+
         private static readonly string[] Header = { "key", "カテゴリ", "親カテゴリ" };
 
         private CategoryImport(IList<Row> rows)
@@ -81,7 +84,8 @@ namespace ConfigCraft.Definitions
                         continue;
                     }
                     List<string> fields = SplitFields(line, lineNumber);
-                    bool isHeader = isFirst && fields.SequenceEqual(Header);
+                    // 行と同じく、見出しの親カテゴリの列も省略できる。
+                    bool isHeader = isFirst && fields.Count > 1 && fields.SequenceEqual(Header.Take(fields.Count));
                     isFirst = false;
                     if (isHeader)
                     {
@@ -174,6 +178,11 @@ namespace ConfigCraft.Definitions
                 if (field.Any(char.IsControl))
                 {
                     throw new CategoryImportException(lineNumber, "タブなどの制御文字は使えません。");
+                }
+                if (field.Length > MaxNameLength)
+                {
+                    throw new CategoryImportException(
+                        lineNumber, string.Format("項目が長すぎます。{0} 文字までにしてください。", MaxNameLength));
                 }
                 fields.Add(field);
                 if (end < 0)

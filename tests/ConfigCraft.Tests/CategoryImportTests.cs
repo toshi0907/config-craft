@@ -107,6 +107,7 @@ namespace ConfigCraft.Tests
                 Assert.AreEqual("x, \"y\"", row.Category);
                 Assert.AreEqual("P", row.Parent);
             }
+            Assert.AreEqual("a", CategoryImport.Parse("key,カテゴリ\r\na,A\r\n").Rows.Single().Key);
             // 見出しは先頭だけを読み飛ばし、キーが key の設定も登録できる。
             Assert.AreEqual(2, CategoryImport.Parse("key,A\nkey,カテゴリ,親カテゴリ\n").Rows.Count);
             foreach (string text in new[] { "a,A", "a,A,", "a,A, ", "a,A,\"\"" })
@@ -199,6 +200,15 @@ namespace ConfigCraft.Tests
                 AssertError(() => CategoryImport.Parse(new string(',', CategoryImport.MaxFileSize))).Message,
                 "項目が多すぎます。");
 
+            string longName = new string('a', CategoryImport.MaxNameLength);
+            Assert.AreEqual(longName, CategoryImport.Parse("k," + longName).Rows.Single().Category);
+            foreach (string text in new[] { "k," + longName + "a", longName + "a,A", "k,A," + longName + "a" })
+            {
+                Assert.AreEqual(
+                    "1行目: 項目が長すぎます。200 文字までにしてください。",
+                    AssertError(() => CategoryImport.Parse(text)).Message);
+            }
+
             // 同じキーの固定値の設定と、カテゴリの数の積で増えることも防ぐ。
             var draft = new DefinitionDraft(new SettingDefinitions(
                 Enumerable.Range(0, 1000).Select(i => new FixedDefinition("opt", i.ToString()))));
@@ -260,6 +270,19 @@ namespace ConfigCraft.Tests
             Assert.AreEqual(settingCount, result.SettingCount);
             Assert.AreEqual(categoryCount, result.AddedCategoryCount);
             // 遅い環境でも失敗しないように、余裕を持たせる。
+            Assert.IsTrue(watch.Elapsed < TimeSpan.FromSeconds(10));
+        }
+
+        [TestMethod]
+        public void 紛らわしい名称のカテゴリが多くても待たせずに定義を作成する()
+        {
+            // 「記載済」の行が2通りに読めるかどうかの検査が、最も遅くなる名称にする。
+            var draft = new DefinitionDraft(new SettingDefinitions(new SettingDefinition[0]));
+            Import(draft, "k,A\r\n" + CreateRows(CategoryImport.MaxCategoryCount - 1, i => "k,A: " + i));
+
+            Stopwatch watch = Stopwatch.StartNew();
+            Assert.AreEqual(
+                CategoryImport.MaxCategoryCount, draft.CreateDefinitions().GetPlaces("k").Count);
             Assert.IsTrue(watch.Elapsed < TimeSpan.FromSeconds(10));
         }
 
