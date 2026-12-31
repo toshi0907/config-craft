@@ -283,7 +283,7 @@ namespace ConfigCraft.Controls
                 _checkWidth = checkBox.PreferredSize.Width + CheckSpacing;
             }
             int nameWidth = GetWidestRows(_allRows.Where(r => r.Setting != null), Font.Height * 16)
-                .Select(r => r.Level * Indent + MeasureText(r.Setting.Label, Font.Height * 16).Width)
+                .Select(r => r.Level * Indent + MeasureText(r.Setting.InputLabel, Font.Height * 16).Width)
                 .DefaultIfEmpty().Max();
             _inputLeft = Spacing * 2 + _checkWidth + nameWidth + _requiredMarkSize.Width;
             // 幅が足りない時は、入力欄をつぶさずに横にスクロールさせる。チェックボックスの四角と余白の幅も加える。
@@ -307,7 +307,7 @@ namespace ConfigCraft.Controls
 
         private int EstimateWidth(Row row)
         {
-            string text = row.Category != null ? row.Category.Name : row.Setting.Label;
+            string text = row.Category != null ? row.Category.Name : row.Setting.InputLabel;
             // 半角の文字の幅は、全角の半分とする。
             return text.Sum(c => c < 0x100 ? 1 : 2) * Font.Height / 2;
         }
@@ -333,7 +333,7 @@ namespace ConfigCraft.Controls
         private Size MeasureName(Row row)
         {
             int available = _inputLeft - Spacing * 2 - row.Level * Indent - _checkWidth - _requiredMarkSize.Width;
-            return MeasureText(row.Setting.Label, Math.Max(Font.Height, available));
+            return MeasureText(row.Setting.InputLabel, Math.Max(Font.Height, available));
         }
 
         private int GetHeight(Row row)
@@ -491,7 +491,7 @@ namespace ConfigCraft.Controls
             {
                 Name = name + ".Label",
                 Size = MeasureName(row),
-                Text = definition.Label,
+                Text = definition.InputLabel,
                 // 表示名の「&」をアクセスキーの指定にせず、そのまま表示する。
                 UseMnemonic = false
             };
@@ -505,7 +505,7 @@ namespace ConfigCraft.Controls
             SettingInput input = _source.Find(row.Place);
             row.SettingInput = input;
             row.Input = input.Control;
-            row.Input.AccessibleName = definition.Label;
+            row.Input.AccessibleName = definition.InputLabel;
             row.Input.Enter += OnInputEnter;
             if (row.Input is ComboBox)
             {
@@ -528,7 +528,7 @@ namespace ConfigCraft.Controls
             SettingPlace place = row.Place;
             var checkBox = new CheckBox
             {
-                AccessibleName = row.Setting.Label + "を書く",
+                AccessibleName = row.Setting.InputLabel + "を書く",
                 AutoSize = true,
                 Checked = _source.IsSettingChecked(place),
                 Name = GetControlName(place) + ".Check"
