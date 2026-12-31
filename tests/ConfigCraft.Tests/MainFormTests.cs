@@ -1262,6 +1262,28 @@ namespace ConfigCraft.Tests
         }
 
         [TestMethod]
+        public void 階層がとても深いカテゴリも上位カテゴリの選択肢に短く表示する()
+        {
+            File.WriteAllText(GetPath("settings.json"), "{\"settings\":[]}");
+            File.WriteAllText(GetPath("list.csv"), "k,Z\r\n" + string.Join("\r\n", Enumerable.Range(0, 900)
+                .Select(i => string.Format("k{0},C{0},{1}", i, i == 0 ? string.Empty : "C" + (i - 1)))));
+            _dialogs.CategoryPath = GetPath("list.csv");
+            _dialogs.EditSettings = editor =>
+            {
+                editor.Show();
+                editor.ImportCategories();
+                string[] texts = GetInput<ComboBox>(editor, "_parentComboBox").Items.Cast<object>()
+                    .Select(c => c.ToString()).ToArray();
+                Assert.AreEqual(901, texts.Length);
+                Assert.AreEqual("C0 > C1 > C2", texts[3]);
+                StringAssert.StartsWith(texts[900], "… > C");
+                Assert.IsTrue(texts[900].EndsWith("C897 > C898 > C899") && texts.All(t => t.Length < 1000));
+            };
+            _form.EditDefinitions();
+            Assert.AreEqual(1, _dialogs.Messages.Count);
+        }
+
+        [TestMethod]
         public void 何もない定義にもカテゴリの一覧を読み込める()
         {
             File.WriteAllText(GetPath("settings.json"), "{\"settings\":[]}");

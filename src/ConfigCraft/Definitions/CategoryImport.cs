@@ -94,8 +94,9 @@ namespace ConfigCraft.Definitions
                         continue;
                     }
                     List<string> fields = SplitFields(line, lineNumber);
-                    // 行と同じく、見出しの親カテゴリの列も省略できる。
-                    bool isHeader = isFirst && fields.Count > 1 && fields.SequenceEqual(Header.Take(fields.Count));
+                    // 行と同じく、見出しの親カテゴリも、空にするか列ごと省略できる。
+                    bool isHeader = isFirst && fields.Count > 1 && fields.Take(2).SequenceEqual(Header.Take(2))
+                        && (fields.Count == 2 || fields[2].Length == 0 || fields[2] == Header[2]);
                     isFirst = false;
                     if (isHeader)
                     {

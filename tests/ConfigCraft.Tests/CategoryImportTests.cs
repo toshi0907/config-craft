@@ -107,7 +107,11 @@ namespace ConfigCraft.Tests
                 Assert.AreEqual("x, \"y\"", row.Category);
                 Assert.AreEqual("P", row.Parent);
             }
-            Assert.AreEqual("a", CategoryImport.Parse("key,カテゴリ\r\na,A\r\n").Rows.Single().Key);
+            foreach (string header in new[] { "key,カテゴリ", "key,カテゴリ," })
+            {
+                Assert.AreEqual("a", CategoryImport.Parse(header + "\r\na,A\r\n").Rows.Single().Key);
+            }
+            Assert.AreEqual(2, CategoryImport.Parse("key,カテゴリ,A\r\na,A\r\n").Rows.Count);
             // 見出しは先頭だけを読み飛ばし、キーが key の設定も登録できる。
             Assert.AreEqual(2, CategoryImport.Parse("key,A\nkey,カテゴリ,親カテゴリ\n").Rows.Count);
             foreach (string text in new[] { "a,A", "a,A,", "a,A, ", "a,A,\"\"" })
@@ -219,7 +223,7 @@ namespace ConfigCraft.Tests
             StringAssert.Contains(
                 AssertError(() => Import(draft, CreateRows(100, i => "opt,C" + i))).Message, "組が多すぎます。");
             StringAssert.Contains(
-                AssertError(() => Import(draft, CreateRows(20, i => "opt," + i.ToString("D200")))).Message, "全体で長すぎます。");
+                AssertError(() => Import(draft, CreateRows(20, i => "opt," + i.ToString().PadLeft(200, 'x')))).Message, "全体で長すぎます。");
             Assert.AreEqual(0, draft.Categories.Count);
             Assert.IsTrue(draft.Settings.All(s => s.Categories.Count == 0));
         }
